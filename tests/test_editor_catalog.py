@@ -1,10 +1,10 @@
-"""Copy-from-catalog helpers (``edibert.editor.catalog``) and the optional ``regions`` tariff field."""
+"""Copy-from-catalog helpers (``tared.editor.catalog``) and the optional ``regions`` tariff field."""
 
 import json
 
 import pytest
 
-from edibert.editor.catalog import (
+from tared.editor.catalog import (
     CatalogEntry,
     filter_entries,
     lands_of,
@@ -13,9 +13,9 @@ from edibert.editor.catalog import (
     type_key,
     type_keys_of,
 )
-from edibert.editor.model import TariffDraft
-from edibert.errors import EdibertError, ErrorCode
-from edibert.tariff import EXPORT, IMPORT, parse_tariff
+from tared.editor.model import TariffDraft
+from tared.errors import ErrorCode, TaredError
+from tared.tariff import EXPORT, IMPORT, parse_tariff
 
 
 def tariff(tariff_id: str, label: str, tariff_type: str = "fixed_cent", land: str = "AT", **extra) -> dict:
@@ -45,7 +45,7 @@ def test_type_keys_use_the_price_kinds_and_split_market_prices_by_interval():
 def test_settlement_interval_only_for_market_prices():
     assert settlement_interval(ENTRIES[2].raw, IMPORT) == "60min"
     assert settlement_interval(ENTRIES[1].raw, IMPORT) is None
-    with pytest.raises(EdibertError):
+    with pytest.raises(TaredError):
         settlement_interval(tariff("x", "x", "spot_hourly", settlement_mtu="30min"), IMPORT)
 
 
@@ -97,6 +97,6 @@ def test_regions_are_parsed_and_kept_by_the_form_model():
 def test_invalid_regions_are_rejected(changes, code):
     raw = {**tariff("at_vlbg", "Vorarlberg", fix_cent_kwh=10.0), **changes}
     raw = {key: value for key, value in raw.items() if value is not None}
-    with pytest.raises(EdibertError) as err:
+    with pytest.raises(TaredError) as err:
         parse_tariff(raw, IMPORT)
     assert err.value.code == code

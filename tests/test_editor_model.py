@@ -5,12 +5,12 @@ import json
 import pytest
 from conftest import load_example
 
-from edibert.editor.model import RuleDraft, TariffDraft, slugify, validate
-from edibert.editor.templates import TEMPLATES, rules_for_template
-from edibert.errors import EdibertError, ErrorCode
-from edibert.gridfee import GridFeeCatalog
-from edibert.i18n import Translator
-from edibert.tariff import EXPORT, IMPORT, parse_tariff
+from tared.editor.model import RuleDraft, TariffDraft, slugify, validate
+from tared.editor.templates import TEMPLATES, rules_for_template
+from tared.errors import ErrorCode, TaredError
+from tared.gridfee import GridFeeCatalog
+from tared.i18n import Translator
+from tared.tariff import EXPORT, IMPORT, parse_tariff
 
 
 @pytest.mark.parametrize(
@@ -118,13 +118,13 @@ def test_a_tariff_needs_a_name():
 def test_own_grid_values_are_the_user_area_user_house(ctx_plain):
     from conftest import at
 
-    from edibert.editor.house import (
+    from tared.editor.house import (
         HOUSE_GRID_AREA,
         GridDraft,
         HouseSettings,
         PartDraft,
     )
-    from edibert.gridfee import USER, parse_grid_fee_catalog
+    from tared.gridfee import USER, parse_grid_fee_catalog
 
     night = RuleDraft(id="night", start="00:00", end="06:00", value=2.0)
     draft = GridDraft(base={"unmetered_power": 8.0, "metered_power": 8.0}, rules=[night],
@@ -142,18 +142,18 @@ def test_own_grid_values_are_the_user_area_user_house(ctx_plain):
     grids = parse_grid_fee_catalog(document, USER)
     assert HouseSettings(grid_area_id=None).grid_fee(grids) is None  # no grid fee
     metered = HouseSettings(grid_area_id=HOUSE_GRID_AREA, power_metering="metered_power")
-    with pytest.raises(EdibertError) as err:
+    with pytest.raises(TaredError) as err:
         metered.grid_fee(grids)  # the base fee of metered power is not modeled: an error, never 0
     assert err.value.code == ErrorCode.GRID_METERING_NOT_MODELED
 
 
 def test_legacy_house_grid_fee_is_not_read_silently(tmp_path):
-    from edibert.editor.house import load_house
+    from tared.editor.house import load_house
 
     path = tmp_path / "house.json"
     path.write_text(json.dumps({"land": "AT", "grid_enabled": True, "grid_base_cent": 5.0, "grid_rules": []}), encoding="utf-8")
     house = load_house(path)
-    with pytest.raises(EdibertError) as err:
+    with pytest.raises(TaredError) as err:
         house.grid_fee(GridFeeCatalog({}, {}))
     assert err.value.code == ErrorCode.HOUSE_GRID_LEGACY
     areas, rule_sets, own = house.legacy_migration_input()

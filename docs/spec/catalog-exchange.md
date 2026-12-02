@@ -1,8 +1,8 @@
 # Catalog exchange with the tariff database server (contract v2)
 
-Technical contract between the Edibert client (`src/edibert/exchange.py`) and the tariff database server.
+Technical contract between the Earnie-TarEd client (`src/tared/exchange.py`) and the tariff database server.
 The server is not part of this repository; this file is the contract both sides build against. Package
-format and import: [tariff-format.md](tariff-format.md) section 11. Payload of a shared tariff: `edibert.contribution`.
+format and import: [tariff-format.md](tariff-format.md) section 11. Payload of a shared tariff: `tared.contribution`.
 
 **Contract v2** (`0.1.d` D3, 2026-10-31) replaces the two databases (free and verified) of v1 with **one** tariff
 database in which every version carries a check state. v1 was never used by a published client; its package
@@ -26,7 +26,7 @@ same release), so no version bump is needed.
   | lifecycle | current, superseded (a newer version exists), blocked (moderation removed it), merged into another ID | server, moderation |
 
 * **Trust level** for display, derived on the client and never stored: `released_by_supplier` > `checked` >
-  `reliable` > `unchecked` (`edibert.trust.trust_level`).
+  `reliable` > `unchecked` (`tared.trust.trust_level`).
 * **Two views**, both free, no key:
   * **Catalog** (route 1): the current `checked` and `released_by_supplier` versions as one signed package. A
     signed package never carries an unchecked version.
@@ -41,15 +41,15 @@ same release), so no version bump is needed.
   and stays in the catalog until moderation checks it again.
 * **Check overdue:** a `checked` or `released_by_supplier` version whose check date is older than the check
   interval (target quarterly, 91 days) plus 30 days is shown as "check overdue"; a grid fee also when 1 January
-  has passed and its check date is from an earlier year (`edibert.trust.check_overdue`).
+  has passed and its check date is from an earlier year (`tared.trust.check_overdue`).
 
 ## Principles
 
-* **Edibert computes locally and offline.** The server only delivers packages and templates and counts use. An
+* **Earnie-TarEd computes locally and offline.** The server only delivers packages and templates and counts use. An
   outage, a slow answer or a wrong answer never changes a price; every exchange runs beside the calculation.
-* **Hard off switch:** `EDIBERT_EXCHANGE_OFF=1` stops every request, whatever a host configured
+* **Hard off switch:** `TARED_EXCHANGE_OFF=1` stops every request, whatever a host configured
   (`EXCHANGE_OFF`). A host (Earnie) builds its own `ExchangeConfig` and asks for its own consent.
-* **No installation ID**, on any route. Edibert never sends one; a host must not add one.
+* **No installation ID**, on any route. Earnie-TarEd never sends one; a host must not add one.
 * **No IP log** on the routes `usage`, `status` and `templates`: the server and its reverse proxy keep no client
   address for them (no access log line with IP, no rate-limit table kept longer than the limit window).
 * Package signatures are checked offline (Catalog P4). The server only holds signed files; the signing key
@@ -59,10 +59,10 @@ same release), so no version bump is needed.
 
 | Item | Value |
 |---|---|
-| Base URL | `https://cloudserver.earnie-hems.com` (`DEFAULT_BASE_URL`); `EDIBERT_EXCHANGE_URL` overrides it |
-| Prefix | `/edibert/v1` |
+| Base URL | `https://cloudserver.earnie-hems.com` (`DEFAULT_BASE_URL`); `TARED_EXCHANGE_URL` overrides it |
+| Prefix | `/tared/v1`; the server also answers every route under `/edibert/v1` (clients from before the rename Edibert -> Earnie-TarEd, Earnie 2.8), there with the package root key `edibert_package` |
 | Request body | JSON, UTF-8, `Content-Type: application/json`, at most 64 KiB (`413` above) |
-| User agent | `Edibert/<version> (tariff exchange)` |
+| User agent | `Earnie-TarEd/<version> (tariff exchange)` |
 | Error answer | any `4xx`/`5xx` with body `{"code": "<CODE>", "message": "<text>"}` |
 | Rate limit | `429` with `Retry-After` (seconds); the client does not retry on its own |
 | Timeout (client) | 20 s |
@@ -83,7 +83,7 @@ Identifiers:
 
 ## 1. Load catalog package
 
-`GET /edibert/v1/packages/catalog/latest`
+`GET /tared/v1/packages/catalog/latest`
 
 * `If-None-Match: "<package_id>"` (optional): `304` when that package is still the latest.
 * `200`: body is the package file (package format 2, `tariff-format.md` section 11), header `ETag: "<package_id>"`.
@@ -95,7 +95,7 @@ downloaded by hand goes through the same check.
 
 ## 2. Submit tariff
 
-`POST /edibert/v1/tariffs`, body:
+`POST /tared/v1/tariffs`, body:
 
 ```json
 {"contribution_format": 1, "direction": "import", "tariff": {...}, "version": "<64 hex>",
@@ -103,7 +103,7 @@ downloaded by hand goes through the same check.
 ```
 
 * `contribution_format`, `direction`, `tariff`: the P6 payload (`contribution_payload`), unchanged.
-* `version`: `tariff_version` of the local tariff. The server recomputes it with the Edibert version it pins
+* `version`: `tariff_version` of the local tariff. The server recomputes it with the Earnie-TarEd version it pins
   and rejects a mismatch (`VERSION_MISMATCH`).
 * `based_on`: the tariff's `db_ref`, only when it has one. It may name **any** entry, a shared one or a catalog
   entry. When it names an existing entry of the same land and direction, the submission becomes a new version of
@@ -119,7 +119,7 @@ downloaded by hand goes through the same check.
 
 ## 2b. Submit grid area
 
-`POST /edibert/v1/grid_areas`, body:
+`POST /tared/v1/grid_areas`, body:
 
 ```json
 {"contribution_format": 1, "direction": "grid", "grid_area": {...}, "version": "<64 hex>",
@@ -129,7 +129,7 @@ downloaded by hand goes through the same check.
 * `grid_area`: the payload of `contribution.grid_contribution_payload` unchanged: the whitelisted area (no ID) with
   its rules (`rules`) and levies (`levies`) inlined.
 * `version`: `grid_area_version` of the local area (`exchange.payload_version` of the payload). The server rebuilds the
-  area with the Edibert version it pins, rejects any field the pinned whitelist would not have sent
+  area with the Earnie-TarEd version it pins, rejects any field the pinned whitelist would not have sent
   (`TARIFF_INVALID`) and a version mismatch (`VERSION_MISMATCH`).
 * `based_on`, the answer, the answer codes and moderation are those of route 2; a new entry gets
   `<LAND>/grid/shared_…`, a submission based on an existing grid entry of the same land becomes a new version of it.
@@ -137,7 +137,7 @@ downloaded by hand goes through the same check.
 
 ## 3. Report use
 
-`POST /edibert/v1/usage`, body `{"db_id": "...", "version": "<64 hex>", "pseudonym": "<64 hex>"}`, answer `204`.
+`POST /tared/v1/usage`, body `{"db_id": "...", "version": "<64 hex>", "pseudonym": "<64 hex>"}`, answer `204`.
 
 * `pseudonym = HMAC-SHA256(install_secret, db_id)` in hex, computed **on the client**. `install_secret` is
   32 random bytes kept in the data folder (`exchange_secret`) and never sent. The pseudonym differs per
@@ -155,7 +155,7 @@ downloaded by hand goes through the same check.
 
 ## 4. Query status
 
-`POST /edibert/v1/status`, body `{"entries": [{"db_id": "...", "version": "..."}, ...]}` (1 to 100 entries, no ID).
+`POST /tared/v1/status`, body `{"entries": [{"db_id": "...", "version": "..."}, ...]}` (1 to 100 entries, no ID).
 
 Answer `200`: `{"entries": [...]}` in the same order, each
 
@@ -184,7 +184,7 @@ Ask at most daily.
 
 ## 5. List templates
 
-`GET /edibert/v1/templates?land=AT&direction=import[&grid_area=<id>][&supplier=<text>]`
+`GET /tared/v1/templates?land=AT&direction=import[&grid_area=<id>][&supplier=<text>]`
 
 * `land` (two letters) and `direction` (`import`, `export`, `grid`) are required. `grid_area` only with
   `direction=grid`: the local part of the grid area's database ID. `supplier`: case-insensitive search in the

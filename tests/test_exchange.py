@@ -9,16 +9,16 @@ from typing import ClassVar
 
 import pytest
 
-from edibert.cli import main
-from edibert.contribution import (
+from tared.cli import main
+from tared.contribution import (
     SendStatus,
     contribution_items,
     contribution_payload,
     send_selected,
 )
-from edibert.editor.userstore import read_document, save_user_tariff
-from edibert.errors import EdibertError, ErrorCode
-from edibert.exchange import (
+from tared.editor.userstore import read_document, save_user_tariff
+from tared.errors import ErrorCode, TaredError
+from tared.exchange import (
     ENV_OFF,
     ExchangeClient,
     ExchangeConfig,
@@ -32,8 +32,8 @@ from edibert.exchange import (
     usage_pseudonym,
     used_ref,
 )
-from edibert.identity import db_ref_for, differs_from_db, tariff_version
-from edibert.tariff import EXPORT, IMPORT, DbRef
+from tared.identity import db_ref_for, differs_from_db, tariff_version
+from tared.tariff import EXPORT, IMPORT, DbRef
 
 USER = {"id": "user_fix", "label": "Mine", "type": "fixed_cent", "supplier_id": "user_demo", "land": "AT", "fix_cent_kwh": 21, "vat_percent": 20}
 CATALOG = {"id": "at_x_fix", "label": "X Fix", "type": "fixed_cent", "supplier_id": "x", "land": "AT", "fix_cent_kwh": 20, "vat_percent": 20}
@@ -64,7 +64,7 @@ def client(*answers, env=None):
 
 def test_off_switch_stops_every_request():
     exchange, fake = client(env={ENV_OFF: "1"})
-    with pytest.raises(EdibertError) as err:
+    with pytest.raises(TaredError) as err:
         exchange.query_status([("AT/import/x", V1)])
     assert err.value.code is ErrorCode.EXCHANGE_OFF
     assert fake.requests == []
@@ -73,11 +73,11 @@ def test_off_switch_stops_every_request():
 
 
 def test_fetch_catalog_package_with_etag_and_unchanged_answer():
-    exchange, fake = client((200, {"edibert_package": 2}, {}), (304, b"", {}))
-    assert exchange.fetch_package() == {"edibert_package": 2}
+    exchange, fake = client((200, {"tared_package": 2}, {}), (304, b"", {}))
+    assert exchange.fetch_package() == {"tared_package": 2}
     assert exchange.fetch_package(known_package_id="p-7") is None
     first, second = fake.requests
-    assert first["url"] == "https://db.test/edibert/v1/packages/catalog/latest"
+    assert first["url"] == "https://db.test/tared/v1/packages/catalog/latest"
     assert "Authorization" not in first["headers"] and "If-None-Match" not in first["headers"]
     assert second["headers"]["If-None-Match"] == '"p-7"'
 
@@ -95,7 +95,7 @@ def test_fetch_catalog_package_with_etag_and_unchanged_answer():
 )
 def test_http_errors_are_coded(status, body, code, server_code):
     exchange, _ = client((status, body, {"retry-after": "60"}))
-    with pytest.raises(EdibertError) as err:
+    with pytest.raises(TaredError) as err:
         exchange.fetch_package()
     assert err.value.code is code
     if server_code is not None:
@@ -106,7 +106,7 @@ def test_network_failure_is_unreachable():
     def down(*_):
         raise OSError("connection refused")
 
-    with pytest.raises(EdibertError) as err:
+    with pytest.raises(TaredError) as err:
         ExchangeClient(ExchangeConfig(), down, env={}).fetch_package()
     assert err.value.code is ErrorCode.EXCHANGE_UNREACHABLE
 
@@ -130,7 +130,7 @@ def test_submit_rejection_and_invalid_answers():
     assert exchange.submit(payload).code == "VERSION_MISMATCH"
     for bad in ({"status": "maybe"}, {"status": "accepted", "db_id": "x", "version": V1}, {"status": "duplicate", "db_id": "AT/import/x", "version": "short"}):
         exchange, _ = client((200, bad, {}))
-        with pytest.raises(EdibertError) as err:
+        with pytest.raises(TaredError) as err:
             exchange.submit(payload)
         assert err.value.code is ErrorCode.EXCHANGE_ANSWER_INVALID
 
@@ -155,7 +155,7 @@ def test_usage_report_carries_exactly_three_fields():
     exchange, fake = client((204, b"", {}))
     exchange.report_usage("AT/import/x", V1, V2)
     assert fake.requests[0]["body"] == {"db_id": "AT/import/x", "version": V1, "pseudonym": V2}
-    assert fake.requests[0]["url"].endswith("/edibert/v1/usage")
+    assert fake.requests[0]["url"].endswith("/tared/v1/usage")
 
 
 def test_status_is_parsed_and_asked_in_chunks():
@@ -190,7 +190,7 @@ def test_status_v2_fields_are_checked(change):
     exchange, _ = client((200, {"entries": [item]}, {}))
     assert exchange.query_status([("AT/import/x", V1)])[0].checked_at == date(2026, 11, 2)
     exchange, _ = client((200, {"entries": [{**item, **change}]}, {}))
-    with pytest.raises(EdibertError) as err:
+    with pytest.raises(TaredError) as err:
         exchange.query_status([("AT/import/x", V1)])
     assert err.value.code is ErrorCode.EXCHANGE_ANSWER_INVALID
 
@@ -206,7 +206,7 @@ def template_item(tariff=None, **changes):
 def test_templates_are_listed_with_filters_and_checked_versions():
     exchange, fake = client((200, {"templates": [template_item()], "truncated": False}, {}))
     found = exchange.list_templates("AT", "import", supplier=" demo ")
-    assert fake.requests[0]["url"] == "https://db.test/edibert/v1/templates?land=AT&direction=import&supplier=demo"
+    assert fake.requests[0]["url"] == "https://db.test/tared/v1/templates?land=AT&direction=import&supplier=demo"
     assert fake.requests[0]["method"] == "GET" and fake.requests[0]["body"] is None
     [item] = found.templates
     assert item.db_ref == DbRef("AT/import/shared_abc", tariff_version(USER, IMPORT)) and not found.truncated
@@ -221,7 +221,7 @@ def test_templates_are_listed_with_filters_and_checked_versions():
 )
 def test_template_filters_are_checked_before_asking(args, kwargs):
     exchange, fake = client()
-    with pytest.raises(EdibertError) as err:
+    with pytest.raises(TaredError) as err:
         exchange.list_templates(*args, **kwargs)
     assert err.value.code is ErrorCode.VALUE_INVALID and fake.requests == []
 
@@ -229,18 +229,18 @@ def test_template_filters_are_checked_before_asking(args, kwargs):
 def test_template_whose_prices_do_not_match_its_version_is_refused():
     for bad in (template_item(version=V1), template_item(direction="export"), template_item(check_state="maybe")):
         exchange, _ = client((200, {"templates": [bad], "truncated": False}, {}))
-        with pytest.raises(EdibertError) as err:
+        with pytest.raises(TaredError) as err:
             exchange.list_templates("AT", "import")
         assert err.value.code is ErrorCode.EXCHANGE_ANSWER_INVALID
     exchange, _ = client((200, {"templates": []}, {}))
-    with pytest.raises(EdibertError) as err:
+    with pytest.raises(TaredError) as err:
         exchange.list_templates("AT", "import")
     assert err.value.code is ErrorCode.EXCHANGE_ANSWER_INVALID
 
 
 def test_template_copy_is_an_own_tariff_with_db_ref():
-    from edibert.exchange import _template
-    from edibert.ui.templates import template_copy
+    from tared.exchange import _template
+    from tared.ui.templates import template_copy
 
     item = _template(template_item(), IMPORT, "/templates")
     copy = template_copy(item, {"user_shared_abc"}, "(copy)")
@@ -250,7 +250,7 @@ def test_template_copy_is_an_own_tariff_with_db_ref():
 
 def test_status_answer_must_match_the_request():
     exchange, _ = client((200, {"entries": []}, {}))
-    with pytest.raises(EdibertError) as err:
+    with pytest.raises(TaredError) as err:
         exchange.query_status([("AT/import/x", V1)])
     assert err.value.code is ErrorCode.EXCHANGE_ANSWER_INVALID
 
@@ -263,7 +263,7 @@ def test_install_secret_is_kept_and_pseudonyms_differ_per_tariff(tmp_path):
     assert usage_pseudonym(secret, "AT/import/a") == first
     assert usage_pseudonym(b"other" * 7, "AT/import/a") != first
     (tmp_path / "exchange_secret").write_text("broken", encoding="ascii")
-    with pytest.raises(EdibertError) as err:
+    with pytest.raises(TaredError) as err:
         install_secret(tmp_path)
     assert err.value.code is ErrorCode.FILE_INVALID
 
@@ -287,9 +287,9 @@ def test_used_ref_counts_only_database_versions():
 
 
 def test_share_section_stores_the_db_ref_of_accepted_tariffs(tmp_path):
-    from edibert.contribution import SendResult, contribution_items
-    from edibert.ui.config import UiConfig
-    from edibert.ui.share import _take_db_refs
+    from tared.contribution import SendResult, contribution_items
+    from tared.ui.config import UiConfig
+    from tared.ui.share import _take_db_refs
 
     config = UiConfig(tmp_path, None, "en")
     save_user_tariff(config.user_file, USER, IMPORT)
@@ -336,14 +336,14 @@ def local_server():
 def test_urllib_transport_against_a_local_server(local_server):
     exchange = ExchangeClient(ExchangeConfig(local_server), urllib_send, env={})
     exchange.report_usage("AT/import/x", V1, V2)
-    assert _Handler.seen[0][0] == "/edibert/v1/usage" and _Handler.seen[0][2].startswith("Edibert/")
-    with pytest.raises(EdibertError) as err:
+    assert _Handler.seen[0][0] == "/tared/v1/usage" and _Handler.seen[0][2].startswith("Earnie-TarEd/")
+    with pytest.raises(TaredError) as err:
         exchange.fetch_package()
     assert err.value.params["server_code"] == "NO_PACKAGE"
 
 
 def test_cli_report_sends_one_request_per_tariff_in_use(tmp_path, local_server, monkeypatch, capsys):
-    monkeypatch.setenv("EDIBERT_EXCHANGE_URL", local_server)
+    monkeypatch.setenv("TARED_EXCHANGE_URL", local_server)
     monkeypatch.delenv(ENV_OFF, raising=False)
     catalog = tmp_path / "tariffs.json"
     catalog.write_text(json.dumps({"tariff_format": 1, "package": {"package_id": "p1"},
@@ -357,7 +357,7 @@ def test_cli_report_sends_one_request_per_tariff_in_use(tmp_path, local_server, 
     code = main(["exchange", "report", "--data-dir", str(tmp_path), "--catalog", str(catalog), "--no-delay"])
     assert code == 0, capsys.readouterr().err
     # catalog tariff and the unchanged copy are the same database version: one report, not two
-    assert [path for path, _, _ in _Handler.seen] == ["/edibert/v1/usage"]
+    assert [path for path, _, _ in _Handler.seen] == ["/tared/v1/usage"]
     assert set(_Handler.seen[0][1]) == {"db_id", "version", "pseudonym"}
 
 
@@ -369,10 +369,10 @@ def test_cli_stops_when_switched_off(tmp_path, monkeypatch, capsys):
 
 
 def test_standalone_editor_gets_the_server_transport_unless_switched_off(monkeypatch):
-    from edibert.ui.config import config_from_env
+    from tared.ui.config import config_from_env
 
-    assert config_from_env().contribution_transport is None  # EDIBERT_EXCHANGE_OFF=1 (conftest)
+    assert config_from_env().contribution_transport is None  # TARED_EXCHANGE_OFF=1 (conftest)
     monkeypatch.delenv(ENV_OFF)
-    monkeypatch.setenv("EDIBERT_EXCHANGE_URL", "https://db.test")
+    monkeypatch.setenv("TARED_EXCHANGE_URL", "https://db.test")
     transport = config_from_env().contribution_transport
     assert isinstance(transport, ServerTransport) and transport.client.config.base_url == "https://db.test"

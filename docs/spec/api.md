@@ -1,12 +1,12 @@
-# Library API (`edibert.api`)
+# Library API (`tared.api`)
 
 Technical description of the public library facade for Earnie and other callers. Architecture: [architecture.md](architecture.md).
 
 ```python
-from edibert import api
+from tared import api
 ```
 
-Only the names in `api.__all__` are covered by `api.API_VERSION` (currently `3`; raised from `1` to `2` by `0.1.i`: required `tariff_format`, required `netznutzung.area_id`, `GridFeeConfig` / `GridFee` without own values, `resolve_grid_fee` needs the area view, every tariff needs `vat_percent`; raised to `3` by `0.1.d` D1: `DbRef(id, version)` without `database`, `db_ref_for(raw, direction)`, package format 2; `0.1.d2` ships in the same release and stays `3`: a tariff with `grid_monthly_fee_eur` is `GRID_MONTHLY_FEE_LEGACY`, `grid_area_version` hashes the parsed area with its levy set, package grid areas need `check`). A breaking change to one of them raises the version; additions do not. Everything else in the package may change without notice. The API imports neither `edibert.ui` nor `edibert.publish` (checked by `tests/test_api.py`).
+Only the names in `api.__all__` are covered by `api.API_VERSION` (currently `3`; raised from `1` to `2` by `0.1.i`: required `tariff_format`, required `netznutzung.area_id`, `GridFeeConfig` / `GridFee` without own values, `resolve_grid_fee` needs the area view, every tariff needs `vat_percent`; raised to `3` by `0.1.d` D1: `DbRef(id, version)` without `database`, `db_ref_for(raw, direction)`, package format 2; `0.1.d2` ships in the same release and stays `3`: a tariff with `grid_monthly_fee_eur` is `GRID_MONTHLY_FEE_LEGACY`, `grid_area_version` hashes the parsed area with its levy set, package grid areas need `check`). A breaking change to one of them raises the version; additions do not. Everything else in the package may change without notice. The API imports neither `tared.ui` nor `tared.publish` (checked by `tests/test_api.py`).
 
 ## Functions
 
@@ -63,7 +63,7 @@ For Earnie's `MigrationStep` (`runtime_store/migration/types.py`): `detect` is `
 `PricePoint` (additive in `0.1.g`; both fields have defaults, so existing constructions keep working):
 
 * `market_cent: float | None`: the market price the tariff used, cent/kWh, after hourly settlement for `settlement_mtu: 60min` spot tariffs and averaged over the point at 30/60 minutes; `None` for a tariff that uses no market price (also no rule on it).
-* `method: str | None`: `exact` (`METHOD_EXACT`) for every point that is not a forecast; for a forecast point (`quality` `forecast`, at or after `forecast_from`) the `forecast_method` the caller passed, e.g. `mirror` (`METHOD_MIRROR`), `hold` (`METHOD_HOLD`) or a plug-in name. Without `forecast_method` it is `None`: Edibert does not invent a name. A 30/60-minute point with one forecast slot is a forecast point.
+* `method: str | None`: `exact` (`METHOD_EXACT`) for every point that is not a forecast; for a forecast point (`quality` `forecast`, at or after `forecast_from`) the `forecast_method` the caller passed, e.g. `mirror` (`METHOD_MIRROR`), `hold` (`METHOD_HOLD`) or a plug-in name. Without `forecast_method` it is `None`: Earnie-TarEd does not invent a name. A 30/60-minute point with one forecast slot is a forecast point.
 * `to_dict()` includes both.
 
 ## Market prices for ranges
@@ -88,16 +88,16 @@ For Earnie's `MigrationStep` (`runtime_store/migration/types.py`): `detect` is `
 
 ## Forecasters
 
-The library takes a forecaster **object** implementing `Forecaster.forecast(known, start, end) -> {slot_start_utc: cent/kWh}`. A caller hands in its own model directly (Earnie: OLS model), no key involved. Plug-ins loaded from the entry-point group `edibert.forecasters` and their key (`EDIBERT_FORECAST_KEY`) belong to the product layer (`edibert.publish.forecasters`), not to the library.
+The library takes a forecaster **object** implementing `Forecaster.forecast(known, start, end) -> {slot_start_utc: cent/kWh}`. A caller hands in its own model directly (Earnie: OLS model), no key involved. Plug-ins loaded from the entry-point group `tared.forecasters` and their key (`TARED_FORECAST_KEY`) belong to the product layer (`tared.publish.forecasters`), not to the library.
 
-## Editor embed (`edibert.ui.embed`)
+## Editor embed (`tared.ui.embed`)
 
-The Streamlit editor as a component of a host page (new in `0.1.m`; Earnie's *Tarife* page). Not part of `edibert.api` and not counted in `API_VERSION`; needs the `ui` extra (`streamlit`).
+The Streamlit editor as a component of a host page (new in `0.1.m`; Earnie's *Tarife* page). Not part of `tared.api` and not counted in `API_VERSION`; needs the `ui` extra (`streamlit`).
 
 * `render_editor(config, *, share_default, list_container=None, open_tariff=None)`: tariff list with new / copy / import, the share section, the four-step form and the preview with save. No `st.set_page_config`, no title, no language selector: the host owns the page and passes the language in `config`.
-* `share_default` (required, new in `0.1.d` Catalog P6): `ShareDefault.OPT_IN` (Earnie: nothing is selected until the user ticks it) or `ShareDefault.SHARE` (stand-alone Edibert: every shareable tariff starts selected). There is no default; a missing value is a `TypeError`, any other value too.
+* `share_default` (required, new in `0.1.d` Catalog P6): `ShareDefault.OPT_IN` (Earnie: nothing is selected until the user ticks it) or `ShareDefault.SHARE` (stand-alone Earnie-TarEd: every shareable tariff starts selected). There is no default; a missing value is a `TypeError`, any other value too.
 * `UiConfig(..., contribution_transport=None)` (new in `0.1.d` Catalog P6): the adapter that sends shared tariffs, see *Sharing with the tariff database*. `None` means no endpoint is configured: the share section says so (`CONTRIBUTION_TRANSPORT_OFF`) and its send button stays disabled. The share section uses the keys `share.<direction>.<tariff_id>` (checkbox) and `share.send`.
-* `UiConfig(..., exchange=None)` (new in `0.1.d` S3): the `ExchangeClient` of the tariff database server. The stand-alone page builds it from the environment (`None` with `EDIBERT_EXCHANGE_OFF=1`); a host passes its own or leaves it `None`. With a client the form of a tariff whose prices still match its `db_ref` shows the database status (trust level, check date and "check overdue", installations in 12 months, newer or checked version, merge hint with the confirmed re-link `db_status.relink_ask|yes|no.<db_id>`) and the button `db_status.ask.<db_id>`; without one it shows the status the publisher saved in `exchange_state.json` (state format 2), if any. With a client the tools row also shows the template list behind the opt-in `templates.opt_in` (`templates.land`, `templates.direction`, `templates.supplier`, `templates.load`, `templates.copy`). The package import of the stand-alone sidebar gets the button `package.fetch` (the catalog package, no key).
+* `UiConfig(..., exchange=None)` (new in `0.1.d` S3): the `ExchangeClient` of the tariff database server. The stand-alone page builds it from the environment (`None` with `TARED_EXCHANGE_OFF=1`); a host passes its own or leaves it `None`. With a client the form of a tariff whose prices still match its `db_ref` shows the database status (trust level, check date and "check overdue", installations in 12 months, newer or checked version, merge hint with the confirmed re-link `db_status.relink_ask|yes|no.<db_id>`) and the button `db_status.ask.<db_id>`; without one it shows the status the publisher saved in `exchange_state.json` (state format 2), if any. With a client the tools row also shows the template list behind the opt-in `templates.opt_in` (`templates.land`, `templates.direction`, `templates.supplier`, `templates.load`, `templates.copy`). The package import of the stand-alone sidebar gets the button `package.fetch` (the catalog package, no key).
 * `UiConfig(data_dir, catalog, language, key_prefix, host_house, delete_guard, on_change)`: the editor writes `<data_dir>/user_tariffs.json` (atomic, with `tariff_format`); `catalog` is the copy-as-template source (optional). `key_prefix` must be non-empty (`ValueError` otherwise); every session and widget key of the editor starts with it, so two embeds on one page keep separate state. `language` is `de` or `en` (`ValueError` otherwise) and is applied on every run.
 * `HostHouse(context, grid_fee, capabilities, description)`: house facts of the host (`PricingContext`, resolved `GridFee` or `None`, `REQUIRES` capabilities). With a host house, the editor shows these values read-only and reads or writes no `house.json`; without one, it keeps its own house settings as the standalone page does.
 * `delete_guard(direction, tariff_id) -> str | None` (optional, new in `0.1.o`): called when the user deletes a user tariff. A text is shown as a warning with *Delete anyway* / *Keep the tariff*, and the tariff is deleted only after the confirmation; `None` deletes right away (also the behaviour without a guard). Opening another tariff drops a pending confirmation.
@@ -107,11 +107,11 @@ The Streamlit editor as a component of a host page (new in `0.1.m`; Earnie's *Ta
 * `open_tariff=(direction, tariff_id)`: opens that user tariff once per distinct request; later reruns with the same request keep the user's edits. An unknown ID is shown as `TARIFF_NOT_FOUND` (`tariff_id`); an unknown direction is `ValueError`.
 * New tariffs start with `land` = the land of the host house (`host_house.context.land`), or of the editor's own house settings; the field is visible in step 1 and may be cleared (then `land` is not written).
 * `render_preview(tariff, house, *, language, key_prefix)`: hints and price curves of one parsed `Tariff` for a host house, for the host's preview of a selected tariff.
-* After a save the page reruns and shows the success notice once. The standalone page (`python -m edibert ui`) runs the same code with the empty prefix.
+* After a save the page reruns and shows the success notice once. The standalone page (`python -m tared ui`) runs the same code with the empty prefix.
 
-## Sharing with the tariff database (`edibert.contribution`)
+## Sharing with the tariff database (`tared.contribution`)
 
-New in `0.1.d` Catalog P6. Not part of `edibert.api` yet and not counted in `API_VERSION` until the server runs. Nothing in Edibert sends anything without a transport the caller passes in; the server transport is `edibert.exchange.ServerTransport` (below).
+New in `0.1.d` Catalog P6. Not part of `tared.api` yet and not counted in `API_VERSION` until the server runs. Nothing in Earnie-TarEd sends anything without a transport the caller passes in; the server transport is `tared.exchange.ServerTransport` (below).
 
 | Name | Purpose |
 |---|---|
@@ -120,30 +120,30 @@ New in `0.1.d` Catalog P6. Not part of `edibert.api` yet and not counted in `API
 | `contribution_items(document) -> list[ContributionItem]` | Every tariff of a user document, imports first: `direction`, `tariff_id`, `label`, and either `payload` or the coded `error` that keeps it from being shared; `db_ref` of the tariff (or `None`). |
 | `ShareDefault` | `SHARE` / `OPT_IN`; `check_share_default(value)` raises `TypeError` for anything else. |
 | `initially_selected(item, share_default) -> bool` | Start value of the per-tariff choice; always `False` for an item with an error. |
-| `ContributionTransport` | Protocol: `send(payload, db_ref) -> SendResult`; `db_ref` is the item's database entry (sent as `based_on`) or `None`. An implementation sends `payload_text(payload)` unchanged and raises a coded `EdibertError` when it cannot deliver. |
+| `ContributionTransport` | Protocol: `send(payload, db_ref) -> SendResult`; `db_ref` is the item's database entry (sent as `based_on`) or `None`. An implementation sends `payload_text(payload)` unchanged and raises a coded `TaredError` when it cannot deliver. |
 | `SendResult(status, code=None, db_ref=None)`, `SendStatus` | `accepted` / `duplicate` / `rejected` with an optional reason code; `db_ref` is the database entry an accepted or duplicate tariff now stands for. The share section writes it into the user tariff. |
 | `send_selected(transport, items) -> list[SendResult]` | One `send` per `ContributionItem` (payload and `db_ref`), in order; `transport=None` is `CONTRIBUTION_TRANSPORT_OFF`, an item that cannot be shared is a `ValueError`. |
 
-## Exchange with the tariff database server (`edibert.exchange`)
+## Exchange with the tariff database server (`tared.exchange`)
 
-New in `0.1.d` Catalog P7, contract v2 since `0.1.d` D3; contract [catalog-exchange.md](catalog-exchange.md). Not part of `edibert.api` yet. Every request raises `EXCHANGE_OFF` while `EDIBERT_EXCHANGE_OFF=1`, whatever the caller configured; no request carries an installation ID.
+New in `0.1.d` Catalog P7, contract v2 since `0.1.d` D3; contract [catalog-exchange.md](catalog-exchange.md). Not part of `tared.api` yet. Every request raises `EXCHANGE_OFF` while `TARED_EXCHANGE_OFF=1`, whatever the caller configured; no request carries an installation ID.
 
 | Name | Purpose |
 |---|---|
-| `ExchangeConfig(base_url, timeout_s=20)` | Server of the tariff database (free, no key). `exchange_config_from_env()`: `None` when switched off, else `EDIBERT_EXCHANGE_URL` (default `DEFAULT_BASE_URL`). |
+| `ExchangeConfig(base_url, timeout_s=20)` | Server of the tariff database (free, no key). `exchange_config_from_env()`: `None` when switched off, else `TARED_EXCHANGE_URL` (default `DEFAULT_BASE_URL`). |
 | `ExchangeClient(config, send=urllib_send)` | `fetch_package(known_package_id=None)` (route 1, the catalog package; `None` when unchanged; the caller verifies and imports), `submit(payload, db_ref=None) -> SubmitAnswer` (route 2), `report_usage(db_id, version, pseudonym)` (route 3), `query_status([(db_id, version)]) -> list[StatusEntry]` (route 4, chunks of 100; `check_state`, `checked_at`, `latest_checked_version`, `merged_into`, properties `outdated`, `checked_available`), `list_templates(land, direction, grid_area=None, supplier=None) -> TemplateList` (route 5; filters checked before asking, `VALUE_INVALID`; each `Template` with its recomputed version, `db_ref`). `send(method, url, body, headers, timeout) -> HttpAnswer` is injectable. |
 | `ServerTransport(client)` | The `ContributionTransport` of the share section. `ui.config.config_from_env()` (stand-alone editor) sets it unless switched off; a host passes its own or `None`. |
 | `install_secret(data_dir) -> bytes`, `usage_pseudonym(secret, db_id) -> str` | The installation's secret in `exchange_secret` (created on first use, never sent) and the per-tariff pseudonym `HMAC-SHA256(secret, db_id)`. |
 | `used_ref(raw, direction, from_package)` | The `DbRef` a tariff in use stands for, or `None`: a user tariff's unchanged `db_ref`, or a catalog tariff of a package catalog (`from_package`). |
 | `plan_usage_reports(refs, secret, start, rng=None) -> list[UsageReport]` | One report per distinct entry at a random time within 24 h, sorted by time; the caller sends each one alone. |
 | `payload_version(payload) -> str` | `tariff_version` of a share payload. |
-| `edibert.ui.templates.template_copy(template, taken, label_suffix)` | The user tariff a template becomes: new `user_` ID, the template's `db_ref`. |
+| `tared.ui.templates.template_copy(template, taken, label_suffix)` | The user tariff a template becomes: new `user_` ID, the template's `db_ref`. |
 
 Errors: `EXCHANGE_OFF` (`env`), `EXCHANGE_UNREACHABLE` (`route`), `EXCHANGE_ACCESS_DENIED` / `EXCHANGE_REJECTED` (`route`, `server_code`), `EXCHANGE_RATE_LIMITED` (`route`, `retry_after`), `EXCHANGE_ANSWER_INVALID` (`route`).
 
-## Number text per language (`edibert.i18n.numbers`)
+## Number text per language (`tared.i18n.numbers`)
 
-Decimal separator and number text for the UI languages, shared with hosts (new in `0.1.13`; Earnie writes its euro and cent amounts with it). Not part of `edibert.api` and not counted in `API_VERSION`; no Streamlit, no global state, the caller passes the language. Units stay with the caller: Edibert's own texts carry them in the catalogs.
+Decimal separator and number text for the UI languages, shared with hosts (new in `0.1.13`; Earnie writes its euro and cent amounts with it). Not part of `tared.api` and not counted in `API_VERSION`; no Streamlit, no global state, the caller passes the language. Units stay with the caller: Earnie-TarEd's own texts carry them in the catalogs.
 
 * `decimal_separator(language)`: `.` for `en`, `,` for `de`; `ValueError` for any other language. `Translator.number` uses it.
 * `format_fixed(value, decimals, language, *, signed=False)`: exactly `decimals` decimals with the separator of `language`; `signed=True` writes `+` before positive values (`+0,20`). No thousands grouping.
@@ -151,7 +151,7 @@ Decimal separator and number text for the UI languages, shared with hosts (new i
 * `plotly_separators(language)`: the value for Plotly `layout.separators` (`",."` for `de`, `".,"` for `en`).
 * `language_from_accept_language(header)`: the supported language the browser prefers most, ranked by `q` (ties keep the header order, `q=0` and an unreadable `q` drop the entry); `de-AT` counts as `de`. `None` when the header names no supported language or is missing; the host decides what then applies.
 
-`edibert.ui.number_columns.localized_number_column(label=None, *, decimals=None, **options)` (new in `0.1.14`, needs the `ui` extra): a Streamlit `NumberColumn` with the `localized` format, so a table's numbers follow the browser's locale and still sort as numbers. `decimals` fixes the digits shown and sets `step`, which also limits input in `st.data_editor`; `ValueError` when `step` is passed as well.
+`tared.ui.number_columns.localized_number_column(label=None, *, decimals=None, **options)` (new in `0.1.14`, needs the `ui` extra): a Streamlit `NumberColumn` with the `localized` format, so a table's numbers follow the browser's locale and still sort as numbers. `decimals` fixes the digits shown and sets `step`, which also limits input in `st.data_editor`; `ValueError` when `step` is passed as well.
 
 ## Types and constants
 
@@ -161,7 +161,7 @@ Trust (`0.1.d` D4): `trust_level(check_state, reliable) -> str` (released by sup
 
 ## Errors and warnings
 
-`EdibertError` (`code: ErrorCode`, `params`) and `EdibertWarning` (`code: WarningCode`, `params`). Callers branch on the code, never on the English message.
+`TaredError` (`code: ErrorCode`, `params`) and `TaredWarning` (`code: WarningCode`, `params`). Callers branch on the code, never on the English message.
 
 New in `0.1.d`: tariffs take `valid_from` / `valid_to` (validity versions, `Tariff.periods`) and `db_ref` (`Tariff.db_ref`); errors `TARIFF_NOT_VALID` (`tariff_id`, `date`), `TARIFF_VALIDITY_OVERLAP` (`tariff_id`), `DB_ID_UNAVAILABLE` (`tariff_id`), `PACKAGE_FORMAT_UNSUPPORTED` (`value`), `PACKAGE_KEY_UNKNOWN` (`key_id`), `PACKAGE_SIGNATURE_INVALID` (`key_id`), `PACKAGE_CONTENT_MISMATCH` (`file`), `PACKAGE_IMPORT_CONFLICT` (`conflict`); warning `PACKAGE_EXPIRED` (`valid_until`). New dependency: `cryptography` (Ed25519). Contract v2 (`0.1.d` D1, D2): `Tariff.check` (`CatalogCheck`, catalog entries of a package), errors `DB_REF_LEGACY` (`path`; a `db_ref` with `database`, removed by `migrate`), `CHECK_NOT_IN_USER_FILE` (`tariff_id`), `PACKAGE_ENTRY_UNCHECKED` (`tariff_id`).
 

@@ -1,7 +1,7 @@
 ---
 name: quality-gate
 description: >-
-  Runs the Edibert MINOR release quality / hardening gate (backlog chapter
+  Runs the Earnie-TarEd MINOR release quality / hardening gate (backlog chapter
   X.Y.r): coverage baseline, dead-code and obsolete-test audit, identify
   redundant or unnecessarily complex code without changing functionality, KPI
   refactor including mega-file splits, docs review, then a SonarCloud

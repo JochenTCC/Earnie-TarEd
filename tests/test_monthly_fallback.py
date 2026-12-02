@@ -5,10 +5,10 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from conftest import EXPORT, at, flat_grid_fee, make
 
-from edibert.errors import EdibertError, ErrorCode, WarningCode
-from edibert.i18n import Translator
-from edibert.series import tariff_price_series
-from edibert.tariff import FALLBACK_PRIOR_MONTH, FALLBACK_PRIOR_YEAR, evaluate
+from tared.errors import ErrorCode, TaredError, WarningCode
+from tared.i18n import Translator
+from tared.series import tariff_price_series
+from tared.tariff import FALLBACK_PRIOR_MONTH, FALLBACK_PRIOR_YEAR, evaluate
 
 
 def table(*rows: tuple[int, int, float], direction: str = "import"):
@@ -68,7 +68,7 @@ def test_prior_month_crosses_the_year_boundary(ctx_plain):
 )
 def test_missing_after_all_three_steps_is_an_error(ctx_plain, when):
     tariff = table((2025, 7, 5.0), (2025, 8, 5.0), (2026, 9, 6.0))
-    with pytest.raises(EdibertError) as err:
+    with pytest.raises(TaredError) as err:
         evaluate(tariff, at(when), ctx_plain)
     assert err.value.code == ErrorCode.PRICE_MISSING
     assert err.value.params["tariff_id"] == "m"
@@ -116,7 +116,7 @@ def test_series_with_grid_fee_and_two_fallback_months(ctx_plain):
 
 def test_series_fails_when_one_month_cannot_be_priced(ctx_plain):
     tariff = table((2026, 9, 6.0))
-    with pytest.raises(EdibertError) as err:
+    with pytest.raises(TaredError) as err:
         tariff_price_series(tariff, ctx_plain, at("2026-10-31 12:00"), at("2026-11-01 12:00"))
     assert err.value.code == ErrorCode.PRICE_MISSING
 

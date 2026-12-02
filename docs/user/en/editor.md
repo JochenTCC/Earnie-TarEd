@@ -37,13 +37,13 @@ The comparison appears below the table whenever one to five tariffs are selected
 
 - **Parameters:** the selected tariffs as columns, the parameters as rows, on the same gross or net basis as the table. A row marked **≠** differs between the tariffs; **Differences only** hides the others.
 - **Price curve of one day:** one curve per tariff in one chart, for the chosen **month** and **day type** (weekday, Saturday, Sunday, holiday). It is computed like the preview of the form: with the house's country, region and grid fee, and market-price tariffs on an example market curve (a note says so; it is not a forecast). If a tariff has no curve for the chosen day, a message says why: the house has no federal state / canton for the holiday calendar, the month has no holiday, or the tariff has no price that day (for example no monthly rate).
-- At most five tariffs are compared. With more selected (for example to copy or delete them), nothing is drawn and a note says so; Edibert never picks five for you.
+- At most five tariffs are compared. With more selected (for example to copy or delete them), nothing is drawn and a note says so; Earnie-TarEd never picks five for you.
 
 The comparison shows prices, not costs. A comparison of yearly costs from your meter data is planned separately.
 
 ### Templates of the tariff database (unchecked)
 
-Templates are tariffs other users shared that nobody checked yet. Open **Copy a template (unchecked)** below the tables, switch them on with **Show unchecked templates of the tariff database**, choose the country (two letters) and the direction, optionally search a supplier, then **Load templates**. The templates appear in the table of that direction with the origin **Template**; the column **Check state** shows their trust level. You can copy and compare them, not open or delete them. If the database knows a checked version of a template, a note above the actions names it: copy that one from the catalog instead. Switching the templates off removes them from the table. Compare a copied template with your contract or the supplier's price sheet before you rely on it. Needs the tariff database server (not with `EDIBERT_EXCHANGE_OFF=1`).
+Templates are tariffs other users shared that nobody checked yet. Open **Copy a template (unchecked)** below the tables, switch them on with **Show unchecked templates of the tariff database**, choose the country (two letters) and the direction, optionally search a supplier, then **Load templates**. The templates appear in the table of that direction with the origin **Template**; the column **Check state** shows their trust level. You can copy and compare them, not open or delete them. If the database knows a checked version of a template, a note above the actions names it: copy that one from the catalog instead. Switching the templates off removes them from the table. Compare a copied template with your contract or the supplier's price sheet before you rely on it. Needs the tariff database server (not with `TARED_EXCHANGE_OFF=1`).
 
 **Import JSON** below the tables pastes or uploads tariffs, see [Import and copying](import.md).
 
@@ -53,9 +53,9 @@ Templates are tariffs other users shared that nobody checked yet. Open **Copy a 
 
 Below the overview, **Share with the tariff database** lists your saved tariffs. Each one has a checkbox; while it is ticked, the box below it shows exactly what would be sent. Only price data is sent: type, prices, time windows (without their names), fees, VAT, country, supplier and product name, source and last-checked date. Your notes, the conditions text, comments and the tariff's own ID are never sent. A tariff marked **This tariff is personal** is never shared and has no checkbox; neither has a tariff with an error or without a **Country** (the database files every tariff under its country). In both cases the line names the reason.
 
-Whether the tariffs start ticked depends on the program: the stand-alone Edibert ticks them (you leave out what you do not want to share), Earnie leaves them unticked (you choose what to share). **Send selected tariffs** sends the ticked ones. The message afterwards counts accepted, already known and rejected tariffs and names every rejected tariff with the reason the database gave.
+Whether the tariffs start ticked depends on the program: the stand-alone Earnie-TarEd ticks them (you leave out what you do not want to share), Earnie leaves them unticked (you choose what to share). **Send selected tariffs** sends the ticked ones. The message afterwards counts accepted, already known and rejected tariffs and names every rejected tariff with the reason the database gave.
 
-A tariff the database accepts (or already has) is linked to its database entry, so the form shows where it came from from then on. If the exchange is switched off (`EDIBERT_EXCHANGE_OFF=1`) or the embedding program does not send, sharing is off: the section says so, and the send button stays disabled. You can still check what would be sent; nothing leaves your computer.
+A tariff the database accepts (or already has) is linked to its database entry, so the form shows where it came from from then on. If the exchange is switched off (`TARED_EXCHANGE_OFF=1`) or the embedding program does not send, sharing is off: the section says so, and the send button stays disabled. You can still check what would be sent; nothing leaves your computer.
 
 ## Catalog package and database status
 
@@ -71,7 +71,7 @@ A tariff copied from the tariff database (from a catalog that came from a packag
 - **How is the price formed?**
   - **Fixed price:** one price in ct/kWh.
   - **Market price + markup:** the day-ahead market price plus a percentage and a fixed amount. For feed-in tariffs: market price minus a share and a fixed amount. Choose whether the tariff is settled every quarter hour or hourly (the mean of the four quarter hours).
-  - **Monthly prices:** one price per month. For a missing month Edibert takes the same month of the previous year, else the previous month, and shows a warning; if neither exists, the calculation stops. Add new months in time.
+  - **Monthly prices:** one price per month. For a missing month Earnie-TarEd takes the same month of the previous year, else the previous month, and shows a warning; if neither exists, the calculation stops. Add new months in time.
 - **Prices include VAT** and the **VAT** rate. Market-price tariffs normally state net prices plus VAT.
 
 ## Step 2: Time windows
@@ -94,7 +94,7 @@ Fixed monthly costs of the supplier: base fee, metering fee, other. The grid bas
 ## Step 4: Advanced
 
 - **Lowest / highest price** (floor and cap). A lowest price of 0 on a feed-in tariff means "never negative".
-- **What the tariff requires** (for example a smart meter). Edibert warns when your house does not have it.
+- **What the tariff requires** (for example a smart meter). Earnie-TarEd warns when your house does not have it.
 - **Public holidays count** like a Sunday (default), like a normal day, or only for rows that name holidays. **Extra days** (for example 24 and 31 December) can count as holidays for this tariff.
 - **This tariff is personal** if it has special conditions. Personal tariffs are never shared.
 - **Source**, **last checked**, and **conditions the calculation cannot show** (for example "bonus only if the provider controls charging").

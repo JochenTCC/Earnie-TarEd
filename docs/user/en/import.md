@@ -6,7 +6,7 @@ If you started the editor with `--catalog tariffs.json`, the catalog tariffs are
 
 ## Import JSON
 
-Open **Import JSON** below the overview tables and paste the tariff JSON or upload a `.json` file. Edibert checks every tariff and tells you what it found:
+Open **Import JSON** below the overview tables and paste the tariff JSON or upload a `.json` file. Earnie-TarEd checks every tariff and tells you what it found:
 
 - *valid:* ready to add.
 - *renamed:* your own tariff IDs must start with `user_`, so a different ID is renamed.

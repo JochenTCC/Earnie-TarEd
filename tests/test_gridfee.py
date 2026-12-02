@@ -5,8 +5,8 @@ import json
 import pytest
 from conftest import EXAMPLES, at, flat_grid_fee, load_example, make
 
-from edibert.errors import EdibertError, ErrorCode
-from edibert.gridfee import (
+from tared.errors import ErrorCode, TaredError
+from tared.gridfee import (
     CATALOG,
     SKIP_NO_QUARTER_HOUR_METER,
     SKIP_STATUS,
@@ -21,7 +21,7 @@ from edibert.gridfee import (
     resolve_grid_fee,
     save_user_grid_area,
 )
-from edibert.tariff import evaluate, price_cent
+from tared.tariff import evaluate, price_cent
 
 CATALOG_DOC = {
     "tariff_format": 1,
@@ -46,7 +46,7 @@ USER_DOC = {"tariff_format": 1, "areas": [flat_user_grid_area("user_home", 5.353
 
 
 def code_of(func, *args, **kwargs):
-    with pytest.raises(EdibertError) as err:
+    with pytest.raises(TaredError) as err:
         func(*args, **kwargs)
     return err.value.code
 
@@ -158,7 +158,7 @@ def test_grid_files_need_the_tariff_format(document, code):
 
 
 def test_format_error_names_the_file_and_the_supported_versions():
-    with pytest.raises(EdibertError) as err:
+    with pytest.raises(TaredError) as err:
         parse_grid_fee_catalog({"tariff_format": 7}, USER, "user_grid_fees.json")
     assert err.value.params == {"path": "user_grid_fees.json", "value": 7, "supported": "1"}
 

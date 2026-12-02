@@ -3,7 +3,7 @@ requires = ["setuptools>=77.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "edibert"
+name = "earnie-tared"
 version = "0.1.17"
 description = "Tarif-Editor und Preisdienst für Smart-Home-Systeme (Home Assistant, MQTT), Schwerpunkt DE/AT/CH"
 readme = "README.md"
@@ -35,8 +35,8 @@ dev = [
 where = ["src"]
 
 [tool.setuptools.package-data]
-"edibert.i18n" = ["catalogs/*.json"]
-"edibert.ui" = ["assets/*.png", "assets/*.svg"]
+"tared.i18n" = ["catalogs/*.json"]
+"tared.ui" = ["assets/*.png", "assets/*.svg"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

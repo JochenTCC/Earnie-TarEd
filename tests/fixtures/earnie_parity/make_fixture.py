@@ -2,14 +2,14 @@
 
 Run from the root of an Earnie checkout that still has its engine (before Earnie P3b), with Earnie's venv:
 
-    python <edibert>/tests/fixtures/earnie_parity/make_fixture.py
+    python <tared>/tests/fixtures/earnie_parity/make_fixture.py
 
 Writes next to this file:
 
 * ``tariffs.json`` / ``grid_fees.json``: the tariffs and grid areas the fixtures use, copied from Earnie's
   ``share/config`` catalog, plus one placeholder tariff for the prior-month fallback (no catalog table hits it).
   Both engines price from these two files.
-* ``expected_prices.json``: Earnie's committed P3a fixture (``tests/fixtures/edibert_parity``), copied as is
+* ``expected_prices.json``: Earnie's committed P3a fixture (``tests/fixtures/tared_parity``), copied as is
   after checking that the excerpt above reproduces it.
 * ``monthly_fallback.json``: Earnie's prices on the edge months of the monthly tables (72-hour windows across a
   month change), the fallback Earnie took per month, or the error when Earnie cannot price the window.
@@ -29,7 +29,7 @@ HERE = Path(__file__).resolve().parent
 EARNIE = Path.cwd()
 sys.path.insert(0, str(EARNIE))
 
-from scripts import edibert_parity as harness
+from scripts import tared_parity as harness
 
 harness._use_fixture_config()
 
@@ -157,7 +157,7 @@ def fallback_fixture(tariffs_path: Path, grid_path: Path) -> dict:
 
 def main() -> None:
     tariffs_path, grid_path = excerpt()
-    committed = EARNIE / "tests" / "fixtures" / "edibert_parity" / "expected_prices.json"
+    committed = EARNIE / "tests" / "fixtures" / "tared_parity" / "expected_prices.json"
     if harness.build_fixture(str(tariffs_path), str(grid_path)) != json.loads(committed.read_text(encoding="utf-8")):
         raise SystemExit("The excerpt does not reproduce Earnie's committed fixture; regenerate it in Earnie first.")
     shutil.copyfile(committed, HERE / "expected_prices.json")

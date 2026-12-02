@@ -7,20 +7,20 @@ from datetime import UTC, date, datetime
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from edibert.catalog_import import (
+from tared.catalog_import import (
     KEEP_LOCAL,
     TAKE_PACKAGE,
     apply_package_import,
     plan_package_import,
     write_catalog_pair,
 )
-from edibert.cli import main
-from edibert.context import PricingContext
-from edibert.editor.catalog import catalog_package, read_catalog
-from edibert.editor.model import TariffDraft
-from edibert.editor.userstore import copy_as_template
-from edibert.errors import EdibertError, ErrorCode, WarningCode
-from edibert.identity import (
+from tared.cli import main
+from tared.context import PricingContext
+from tared.editor.catalog import catalog_package, read_catalog
+from tared.editor.model import TariffDraft
+from tared.editor.userstore import copy_as_template
+from tared.errors import ErrorCode, TaredError, WarningCode
+from tared.identity import (
     db_ref_for,
     differs_from_db,
     grid_area_identity,
@@ -28,9 +28,10 @@ from edibert.identity import (
     tariff_identity,
     tariff_version,
 )
-from edibert.package import build_package, public_key_text, verify_package
-from edibert.store import load_tariffs, parse_tariff_documents
-from edibert.tariff import EXPORT, IMPORT, parse_tariff, price_cent
+from tared.legacy import LEGACY_PACKAGE_KEY
+from tared.package import PACKAGE_KEY, build_package, public_key_text, verify_package
+from tared.store import load_tariffs, parse_tariff_documents
+from tared.tariff import EXPORT, IMPORT, parse_tariff, price_cent
 
 BASE = {
     "id": "at_x_fix", "label": "X Fix", "type": "fixed_cent", "supplier_id": "x", "land": "AT",
@@ -48,7 +49,7 @@ TODAY = date(2026, 10, 29)
 
 
 def code_of(func, *args, **kwargs):
-    with pytest.raises(EdibertError) as err:
+    with pytest.raises(TaredError) as err:
         func(*args, **kwargs)
     return err.value.code
 
@@ -314,9 +315,9 @@ def test_any_change_breaks_the_package(signing):
 @pytest.mark.parametrize(
     ("change", "code"),
     [
-        ({"edibert_package": 1}, ErrorCode.PACKAGE_FORMAT_UNSUPPORTED),  # format 1 (two databases) was never published
-        ({"edibert_package": 3}, ErrorCode.PACKAGE_FORMAT_UNSUPPORTED),
-        ({"edibert_package": True}, ErrorCode.PACKAGE_FORMAT_UNSUPPORTED),
+        ({"tared_package": 1}, ErrorCode.PACKAGE_FORMAT_UNSUPPORTED),  # format 1 (two databases) was never published
+        ({"tared_package": 3}, ErrorCode.PACKAGE_FORMAT_UNSUPPORTED),
+        ({"tared_package": True}, ErrorCode.PACKAGE_FORMAT_UNSUPPORTED),
         ({"extra": 1}, ErrorCode.TARIFF_UNKNOWN_FIELD),
     ],
 )
@@ -462,3 +463,10 @@ def test_cli_verify_and_import(tmp_path, signing, capsys):
     assert written["package"]["package_id"] == "2026-10-a"
     assert len(written["import_tariffs"][0]["monthly_rates"]) == 3
     assert grid.exists()
+
+
+def test_package_under_old_root_key_verifies(signing):
+    package = make_package(signing)
+    legacy = {(LEGACY_PACKAGE_KEY if key == PACKAGE_KEY else key): value for key, value in package.items()}
+    assert PACKAGE_KEY not in legacy
+    assert verify_package(legacy, trusted_keys=signing[1], today=TODAY).manifest.package_id == "2026-10-a"

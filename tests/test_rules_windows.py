@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from conftest import at, make
 
-from edibert.tariff import evaluate, price_cent
+from tared.tariff import evaluate, price_cent
 
 STANDARD = {"id": "t", "type": "fixed_cent", "supplier_id": "s", "fix_cent_kwh": 30.0, "vat_percent": 20}
 
@@ -90,12 +90,12 @@ def test_validity_window_of_a_rule(ctx_plain):
 
 
 def test_monthly_table_is_strict_beyond_the_fallback(ctx_plain):
-    from edibert.errors import EdibertError, ErrorCode
+    from tared.errors import ErrorCode, TaredError
 
     tariff = make({"id": "m", "type": "monthly_table", "supplier_id": "s", "vat_percent": 20,
                    "monthly_rates": [{"year": 2026, "month": 10, "tariff_cent_kwh": 9.0}]})  # fmt: skip
     assert price_cent(tariff, at("2026-10-12 12:00"), ctx_plain) == 9.0
     december = at("2026-12-02 12:00")  # neither 2025-12 nor 2026-11: no second step back
-    with pytest.raises(EdibertError) as err:
+    with pytest.raises(TaredError) as err:
         price_cent(tariff, december, ctx_plain)
     assert err.value.code == ErrorCode.PRICE_MISSING

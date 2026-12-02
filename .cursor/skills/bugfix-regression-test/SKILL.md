@@ -38,7 +38,7 @@ Bugfix regression:
 
 1. **Reproduce in the test.** Use the smallest inputs that failed (a tariff JSON fragment, a few slots, one date). For tariff bugs the typical fixtures are: a rule window across midnight, a holiday, a DST change day (last Sunday in March/October), a missing market price, a 60-minute settlement tariff.
 2. **Where to put it.** Prefer `tests/test_<topic>_regression.py` for cross-module or fixture-driven cases; extend a focused `tests/test_*.py` only when the bug is local. Name the test after the bug, not the fix.
-3. **Reference.** In the docstring cite the GitHub issue (`https://github.com/JochenTCC/Edibert/issues/N`) or a one-line symptom.
+3. **Reference.** In the docstring cite the GitHub issue (`https://github.com/JochenTCC/Earnie-TarEd/issues/N`) or a one-line symptom.
 4. **Write it, do not ask first.** The test is part of the fix. Say in chat which file, which failure mode and which assertions it locks in. When a bug is found but its fix is not wanted yet, commit the test as `xfail(strict=True)` with the reason, so it fails loudly once the fix lands.
 5. **Run:**
 
@@ -48,7 +48,7 @@ Bugfix regression:
 
 ## Fixture rules
 
-- Use **placeholder or anonymized** data only. Never commit customer data, real invoices, meter numbers, or postal codes (see `edibert-project.mdc`).
+- Use **placeholder or anonymized** data only. Never commit customer data, real invoices, meter numbers, or postal codes (see `tared-project.mdc`).
 - Real published examples (a grid operator's price table) are marked unverified in the fixture.
 
 ## Quality bar

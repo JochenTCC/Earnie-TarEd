@@ -1,4 +1,4 @@
-"""Compatibility with Earnie: Edibert prices the committed Earnie fixtures (``tests/fixtures/earnie_parity``).
+"""Compatibility with Earnie: Earnie-TarEd prices the committed Earnie fixtures (``tests/fixtures/earnie_parity``).
 
 ``expected_prices.json`` is Earnie's P3a fixture (9 catalog tariffs x 4 windows: DST spring and autumn, month
 change with SNAP start, SNAP day); ``monthly_fallback.json`` holds Earnie's prices on the edge months of monthly
@@ -12,13 +12,13 @@ from pathlib import Path
 
 import pytest
 
-from edibert import api
+from tared import api
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "earnie_parity"
 TOLERANCE = 1e-4
-# Triaged deviation T1 (Earnie docs/dev/edibert-integration.md, P3a triage): on the autumn DST night Earnie
+# Triaged deviation T1 (Earnie docs/dev/tared-integration.md, P3a triage): on the autumn DST night Earnie
 # groups the hourly mean by wall-clock hour and averages both 02:00 hours (eight quarter-hours) for hourly
-# settled spot tariffs. Edibert prices each real hour; that is correct and stays.
+# settled spot tariffs. Earnie-TarEd prices each real hour; that is correct and stays.
 DST_REPEATED_HOUR = {
     ("dst_autumn_2025", "import", "awattar_at"),
     ("dst_autumn_2025", "export", "dynamic_epex"),
@@ -43,7 +43,7 @@ def _params(name: str) -> list:
 
 
 def _series(window: dict, expected: dict) -> tuple[list[datetime], api.PriceSeries]:
-    """Edibert's series for one fixture case, ``netznutzung`` as Earnie writes it into a house profile."""
+    """Earnie-TarEd's series for one fixture case, ``netznutzung`` as Earnie writes it into a house profile."""
     slots = [datetime.fromisoformat(slot) for slot in window["slots"]]
     tariff = TARIFFS.get(expected["direction"], expected["tariff_id"])
     grid_fee = None
@@ -124,7 +124,7 @@ def test_fixture_covers_a_gross_tariff_with_grid_fee():
 @pytest.mark.parametrize(("window", "expected"), _params("monthly_fallback.json"))
 def test_monthly_fallback_matches_earnie(window, expected):
     if "error" in expected:  # Earnie cannot price the window either
-        with pytest.raises(api.EdibertError) as err:
+        with pytest.raises(api.TaredError) as err:
             _series(window, expected)
         assert err.value.code == api.ErrorCode.PRICE_MISSING
         assert err.value.params["tariff_id"] == expected["tariff_id"]

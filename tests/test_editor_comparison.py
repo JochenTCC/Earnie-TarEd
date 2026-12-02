@@ -4,12 +4,12 @@ from datetime import date
 
 import pytest
 
-from edibert.context import PricingContext
-from edibert.editor.comparison import TooManyToCompare, day_curves, parameter_lines
-from edibert.editor.overview import Basis, Origin, build_rows, row_values, template_row
-from edibert.errors import ErrorCode, WarningCode
-from edibert.exchange import Template
-from edibert.tariff import EXPORT, IMPORT
+from tared.context import PricingContext
+from tared.editor.comparison import TooManyToCompare, day_curves, parameter_lines
+from tared.editor.overview import Basis, Origin, build_rows, row_values, template_row
+from tared.errors import ErrorCode, WarningCode
+from tared.exchange import Template
+from tared.tariff import EXPORT, IMPORT
 
 TODAY = date(2026, 11, 11)
 HOUSE = PricingContext("Europe/Vienna", "AT", "9")
@@ -147,9 +147,9 @@ def test_template_rows_join_their_direction_only():
 
 
 def test_an_invalid_template_fails_loud():
-    from edibert.errors import EdibertError
+    from tared.errors import TaredError
 
-    with pytest.raises(EdibertError) as caught:
+    with pytest.raises(TaredError) as caught:
         template_row(template(tiers=[]))
     assert caught.value.code == ErrorCode.UNSUPPORTED_FEATURE
     bad = Template("shared_abc", "a" * 64, IMPORT, {}, None, "unchecked", False, 0, None, None)

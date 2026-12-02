@@ -7,9 +7,9 @@ import pytest
 pytest.importorskip("streamlit")
 from streamlit.testing.v1 import AppTest
 
-import edibert.ui as ui_package
-from edibert.ui import branding
-from edibert.ui.config import ENV_CATALOG, ENV_DATA_DIR, ENV_LANG
+import tared.ui as ui_package
+from tared.ui import branding
+from tared.ui.config import ENV_CATALOG, ENV_DATA_DIR, ENV_LANG
 
 APP = Path(ui_package.__file__).with_name("app.py")  # not imported: importing runs the page
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"

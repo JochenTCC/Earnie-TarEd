@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from edibert.contribution import (
+from tared.contribution import (
     CONTRIBUTION_FORMAT,
     SendResult,
     SendStatus,
@@ -17,9 +17,9 @@ from edibert.contribution import (
     payload_text,
     send_selected,
 )
-from edibert.editor.userstore import save_user_tariff
-from edibert.errors import EdibertError, ErrorCode
-from edibert.tariff import EXPORT, IMPORT, DbRef
+from tared.editor.userstore import save_user_tariff
+from tared.errors import ErrorCode, TaredError
+from tared.tariff import EXPORT, IMPORT, DbRef
 
 
 def full_tariff(**extra) -> dict:
@@ -77,7 +77,7 @@ def test_payload_does_not_change_the_stored_tariff():
 @pytest.mark.parametrize("direction", [IMPORT, EXPORT])
 def test_individual_tariff_is_always_refused(direction):
     raw = {"id": "user_special", "type": "spot_hourly", "supplier_id": "user_s", "vat_percent": 20, "individual": True}
-    with pytest.raises(EdibertError) as caught:
+    with pytest.raises(TaredError) as caught:
         contribution_payload(raw, direction)
     assert caught.value.code is ErrorCode.CONTRIBUTION_INDIVIDUAL
     assert caught.value.params == {"tariff_id": "user_special"}
@@ -85,7 +85,7 @@ def test_individual_tariff_is_always_refused(direction):
 
 def test_invalid_tariff_is_refused_with_its_own_code():
     raw = full_tariff(meter_number="AT0000")  # unknown field: never shared, never silently dropped
-    with pytest.raises(EdibertError) as caught:
+    with pytest.raises(TaredError) as caught:
         contribution_payload(raw, IMPORT)
     assert caught.value.code is ErrorCode.TARIFF_UNKNOWN_FIELD
 
@@ -136,7 +136,7 @@ class Recorder:
 
 def test_without_a_transport_sending_is_off():
     shared, _ = contribution_items(document())
-    with pytest.raises(EdibertError) as caught:
+    with pytest.raises(TaredError) as caught:
         send_selected(None, [shared])
     assert caught.value.code is ErrorCode.CONTRIBUTION_TRANSPORT_OFF
 
@@ -163,7 +163,7 @@ def test_refused_items_are_never_sent():
 def test_tariff_without_land_is_refused_locally():
     """Valid locally, but the server needs the land for the database ID and rejected it without a visible reason."""
     raw = {k: v for k, v in full_tariff().items() if k not in ("land", "regions")}
-    with pytest.raises(EdibertError) as caught:
+    with pytest.raises(TaredError) as caught:
         contribution_payload(raw, IMPORT)
     assert caught.value.code is ErrorCode.CONTRIBUTION_LAND_MISSING
     [item] = contribution_items({"tariff_format": 1, "import_tariffs": [raw], "export_tariffs": []})
@@ -181,8 +181,8 @@ def test_db_ref_of_a_shared_tariff_reaches_the_transport():
 
 
 def test_result_message_names_each_rejected_tariff_with_its_reason():
-    from edibert.i18n import Translator
-    from edibert.ui.share import result_message
+    from tared.i18n import Translator
+    from tared.ui.share import result_message
 
     shared, _ = contribution_items(document())
     other = contribution_items({"tariff_format": 1, "import_tariffs": [full_tariff(id="user_b", label="Second")], "export_tariffs": []})[0]
@@ -209,9 +209,9 @@ def host_page(data_dir: str, share_default: str, with_transport: bool, reject_co
 
     import streamlit as st
 
-    from edibert.contribution import SendResult, SendStatus, ShareDefault, payload_text
-    from edibert.ui.config import UiConfig
-    from edibert.ui.embed import render_editor
+    from tared.contribution import SendResult, SendStatus, ShareDefault, payload_text
+    from tared.ui.config import UiConfig
+    from tared.ui.embed import render_editor
 
     sent = st.session_state.setdefault("host.sent", [])
 
@@ -282,8 +282,8 @@ def test_send_shows_the_reason_of_a_rejection(tmp_path):
 
 
 def test_embed_without_share_default_is_refused(tmp_path):
-    from edibert.ui.config import UiConfig
-    from edibert.ui.embed import render_editor
+    from tared.ui.config import UiConfig
+    from tared.ui.embed import render_editor
 
     with pytest.raises(TypeError):
         render_editor(UiConfig(tmp_path, None, "de", PREFIX))  # type: ignore[call-arg]
@@ -292,8 +292,8 @@ def test_embed_without_share_default_is_refused(tmp_path):
 
 
 def test_standalone_editor_shares_by_default(tmp_path, monkeypatch):
-    import edibert.ui as ui_package
-    from edibert.ui.config import ENV_CATALOG, ENV_DATA_DIR, ENV_LANG
+    import tared.ui as ui_package
+    from tared.ui.config import ENV_CATALOG, ENV_DATA_DIR, ENV_LANG
 
     monkeypatch.setenv(ENV_DATA_DIR, str(tmp_path))
     monkeypatch.setenv(ENV_LANG, "en")

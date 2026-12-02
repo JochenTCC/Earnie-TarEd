@@ -5,8 +5,8 @@ from datetime import date
 
 import pytest
 
-from edibert.editor.catalog import read_catalog
-from edibert.editor.overview import (
+from tared.editor.catalog import read_catalog
+from tared.editor.overview import (
     Basis,
     Origin,
     OverviewFilter,
@@ -20,8 +20,8 @@ from edibert.editor.overview import (
     on_basis,
     row_values,
 )
-from edibert.errors import EdibertError, ErrorCode
-from edibert.tariff import EXPORT, IMPORT
+from tared.errors import ErrorCode, TaredError
+from tared.tariff import EXPORT, IMPORT
 
 TODAY = date(2026, 11, 11)
 
@@ -188,10 +188,10 @@ def test_my_region_only(catalog):
 
 def test_invalid_or_unsupported_entries_fail_loud(catalog):
     broken = {"import_tariffs": [{**USER["import_tariffs"][0], "tiers": []}]}
-    with pytest.raises(EdibertError) as caught:
+    with pytest.raises(TaredError) as caught:
         build_rows(IMPORT, broken, catalog)
     assert caught.value.code == ErrorCode.UNSUPPORTED_FEATURE
     unknown = {"import_tariffs": [{**USER["import_tariffs"][0], "colour": "red"}]}
-    with pytest.raises(EdibertError) as caught:
+    with pytest.raises(TaredError) as caught:
         build_rows(IMPORT, unknown, catalog)
     assert caught.value.code == ErrorCode.TARIFF_UNKNOWN_FIELD

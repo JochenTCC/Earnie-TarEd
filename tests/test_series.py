@@ -6,11 +6,11 @@ from datetime import timedelta
 import pytest
 from conftest import at, flat_grid_fee, load_example, make
 
-from edibert.checks import check_grid_fee, check_tariff
-from edibert.errors import EdibertError, ErrorCode, WarningCode
-from edibert.gridfee import parse_grid_fee_config, resolve_grid_fee
-from edibert.i18n import Translator
-from edibert.series import (
+from tared.checks import check_grid_fee, check_tariff
+from tared.errors import ErrorCode, TaredError, WarningCode
+from tared.gridfee import parse_grid_fee_config, resolve_grid_fee
+from tared.i18n import Translator
+from tared.series import (
     METHOD_EXACT,
     QUALITY_EXACT,
     QUALITY_FORECAST,
@@ -26,7 +26,7 @@ SPOT = {"id": "sp", "type": "spot_hourly", "supplier_id": "s", "prices_include_v
 
 
 def code_of(func, *args, **kwargs):
-    with pytest.raises(EdibertError) as err:
+    with pytest.raises(TaredError) as err:
         func(*args, **kwargs)
     return err.value.code
 
@@ -201,7 +201,7 @@ def test_series_collects_warnings_from_tariff_and_grid_fee(ctx_plain):
     catalog = {"tariff_format": 1, "rule_sets": {"S": [{"id": "snap", "status": "verordnet", "requires": ["quarter_hour_meter"],
                                     "effect": {"mode": "percent_off", "value": 20}}]},
                "areas": [{"id": "A", "base_cent_kwh": {"unmetered_power": 5, "metered_power": 3}, "rule_set": "S"}]}  # fmt: skip
-    from edibert.gridfee import parse_grid_fee_catalog
+    from tared.gridfee import parse_grid_fee_catalog
 
     fee = resolve_grid_fee(parse_grid_fee_config({"area_id": "A"}), parse_grid_fee_catalog(catalog))
     assert [w.code for w in check_grid_fee(fee)] == [WarningCode.GRID_RULE_SKIPPED_NO_QUARTER_HOUR_METER]

@@ -1,7 +1,7 @@
 import pytest
 
-from edibert.errors import ErrorCode, WarningCode
-from edibert.i18n import (
+from tared.errors import ErrorCode, WarningCode
+from tared.i18n import (
     SOURCE_LANGUAGE,
     SUPPORTED_LANGUAGES,
     load_catalog,

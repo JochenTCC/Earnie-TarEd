@@ -8,22 +8,22 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from market_helpers import FakeWeb, utc
 from test_publish import MQTT, FakeLink
 
-from edibert.editor.house import HouseSettings, save_house
-from edibert.editor.userstore import save_user_tariff
-from edibert.errors import EdibertError, ErrorCode, WarningCode
-from edibert.exchange import (
+from tared.editor.house import HouseSettings, save_house
+from tared.editor.userstore import save_user_tariff
+from tared.errors import ErrorCode, TaredError, WarningCode
+from tared.exchange import (
     ENV_OFF,
     ExchangeClient,
     ExchangeConfig,
     HttpAnswer,
     UsageReport,
 )
-from edibert.identity import tariff_version
-from edibert.package import build_package, public_key_text
-from edibert.publish.config import parse_publish_config
-from edibert.publish.exchange_jobs import STATE_FILE, CatalogExchange
-from edibert.publish.service import build_publisher
-from edibert.tariff import IMPORT
+from tared.identity import tariff_version
+from tared.package import build_package, public_key_text
+from tared.publish.config import parse_publish_config
+from tared.publish.exchange_jobs import STATE_FILE, CatalogExchange
+from tared.publish.service import build_publisher
+from tared.tariff import IMPORT
 
 NOW = utc("2026-12-15T09:00")
 BASE = {"id": "at_x_fix", "label": "X Fix", "type": "fixed_cent", "supplier_id": "x", "land": "AT", "fix_cent_kwh": 20, "vat_percent": 20}
@@ -76,7 +76,7 @@ class Server:
         if self.down:
             raise OSError("network down")
         data = None if body is None else json.loads(body)
-        self.requests.append((method, url.split("/edibert/v1")[1], data, headers))
+        self.requests.append((method, url.split("/tared/v1")[1], data, headers))
         if "/packages/" in url:
             if self.package_doc is None:
                 return HttpAnswer(304, {}, b"")
@@ -106,7 +106,7 @@ def setup(tmp_path, signing, server, *, settings=ALL_ON, catalog_doc=None, publi
     link = FakeLink()
 
     def factory(exchange_settings):
-        from edibert.publish.exchange_command import used_ref_map
+        from tared.publish.exchange_command import used_ref_map
 
         config = parse_publish_config(document)
         client = ExchangeClient(ExchangeConfig("https://db.test"), server, env={})
@@ -128,7 +128,7 @@ def test_exchange_block_names_every_job():
     for raw, code in (({"status": True, "packages": True}, ErrorCode.FIELD_MISSING),
                       ({**ALL_ON, "upload": True}, ErrorCode.TARIFF_UNKNOWN_FIELD),
                       ({**ALL_ON, "status": "yes"}, ErrorCode.VALUE_INVALID)):  # fmt: skip
-        with pytest.raises(EdibertError) as err:
+        with pytest.raises(TaredError) as err:
             parse_publish_config({"mqtt": {"host": "h"}, "tariffs": [{"id": "a"}], "exchange": raw})
         assert err.value.code is code
 
@@ -149,7 +149,7 @@ def test_packages_need_a_catalog(tmp_path):
     save_house(tmp_path / "house.json", HouseSettings(timezone="Europe/Vienna", land="AT"))
     save_user_tariff(tmp_path / "user_tariffs.json", {**BASE, "id": "user_fix", "supplier_id": "user_s"}, IMPORT)
     (tmp_path / "publish.json").write_text(json.dumps({"mqtt": MQTT, "tariffs": [{"id": "user_fix"}], "exchange": ALL_ON}), encoding="utf-8")
-    with pytest.raises(EdibertError) as err:
+    with pytest.raises(TaredError) as err:
         build_publisher(tmp_path, link_factory=FakeLink, get=FakeWeb(), env={})
     assert err.value.code is ErrorCode.VALUE_INVALID
 
@@ -269,7 +269,7 @@ def test_imported_catalog_gives_the_check_state_without_a_status_query(tmp_path,
 def test_catalog_from_a_v1_package_is_an_error(tmp_path, signing):
     old = tariffs_doc(BASE, package={"database": "free", "package_id": "f-1", "issued_at": "2026-11-01T00:00:00+00:00",
                                      "valid_until": "2027-01-31"})  # fmt: skip
-    with pytest.raises(EdibertError) as err:
+    with pytest.raises(TaredError) as err:
         setup(tmp_path, signing, Server(package(signing, BASE)), catalog_doc=old)
     assert err.value.code is ErrorCode.TARIFF_UNKNOWN_FIELD
 
@@ -289,6 +289,6 @@ def test_state_of_contract_v1_is_brought_forward(tmp_path, signing):
 
 def test_broken_state_file_is_an_error(tmp_path, signing):
     (tmp_path / STATE_FILE).write_text("{oops", encoding="utf-8")
-    with pytest.raises(EdibertError) as err:
+    with pytest.raises(TaredError) as err:
         setup(tmp_path, signing, Server())
     assert err.value.code is ErrorCode.FILE_INVALID

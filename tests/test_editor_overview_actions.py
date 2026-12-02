@@ -5,8 +5,8 @@ from datetime import date
 
 import pytest
 
-from edibert.editor.catalog import read_catalog
-from edibert.editor.overview import (
+from tared.editor.catalog import read_catalog
+from tared.editor.overview import (
     COMPARE_LIMIT,
     Action,
     Origin,
@@ -21,7 +21,7 @@ from edibert.editor.overview import (
     selected_positions,
     selection_stamp,
 )
-from edibert.tariff import IMPORT, parse_tariff
+from tared.tariff import IMPORT, parse_tariff
 
 TODAY = date(2026, 11, 11)
 

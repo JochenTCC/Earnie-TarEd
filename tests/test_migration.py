@@ -5,8 +5,8 @@ import json
 
 import pytest
 
-from edibert import api
-from edibert.store import parse_tariff_documents
+from tared import api
+from tared.store import parse_tariff_documents
 
 FIXED = {"type": "fixed_cent", "supplier_id": "s", "fix_cent_kwh": 30.0, "land": "AT"}
 GRID = {
@@ -92,7 +92,7 @@ def test_the_old_key_is_removed_from_every_track_file():
 
 
 def test_the_vat_rate_is_never_written_unasked():
-    with pytest.raises(api.EdibertError) as err:
+    with pytest.raises(api.TaredError) as err:
         api.migrate(old_docs(), {"vat_percent:import:user_gross": 20})
     assert err.value.code == api.ErrorCode.MIGRATION_ANSWER_MISSING
     assert err.value.params == {"question_id": "vat_percent:import:user_net"}
@@ -100,7 +100,7 @@ def test_the_vat_rate_is_never_written_unasked():
 
 @pytest.mark.parametrize("answer", [-1, "20", True, float("nan"), None])
 def test_an_invalid_vat_answer_is_rejected(answer):
-    with pytest.raises(api.EdibertError) as err:
+    with pytest.raises(api.TaredError) as err:
         api.migrate(old_docs(), {**ANSWERS, "vat_percent:import:user_gross": answer})
     assert err.value.code == api.ErrorCode.VALUE_INVALID
 
@@ -154,7 +154,7 @@ def test_vat_questions_and_blockers_are_independent():
 
 
 def test_unknown_file_names_are_rejected():
-    with pytest.raises(api.EdibertError) as err:
+    with pytest.raises(api.TaredError) as err:
         api.plan_migration({"house_profiles.json": {}})
     assert err.value.code == api.ErrorCode.VALUE_INVALID
 
@@ -170,7 +170,7 @@ def test_db_ref_of_contract_v1_loses_its_database_key():
     tariff = {"id": "user_x", "type": "fixed_cent", "supplier_id": "user_x", "fix_cent_kwh": 20, "vat_percent": 20,
               "db_ref": {"database": "free", **ref}}  # fmt: skip
     docs = {"user_tariffs.json": {"tariff_format": 1, "import_tariffs": [tariff], "export_tariffs": []}}
-    with pytest.raises(api.EdibertError) as err:
+    with pytest.raises(api.TaredError) as err:
         parse_tariff_documents(None, docs["user_tariffs.json"])
     assert err.value.code is api.ErrorCode.DB_REF_LEGACY
     plan = api.plan_migration(docs)

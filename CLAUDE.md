@@ -1,4 +1,4 @@
-# CLAUDE.md — Edibert
+# CLAUDE.md — Earnie-TarEd
 
 Tariff editor and price service. Draft stage: format spec and examples exist, no engine yet.
 
@@ -8,7 +8,7 @@ Project rules live in `.cursor/rules/*.mdc` and `.cursor/skills/*/SKILL.md` (wri
 
 | File | Topic |
 |---|---|
-| `.cursor/rules/edibert-project.mdc` | Guardrails: license, legal drafts, no real data, tariff semantics |
+| `.cursor/rules/tared-project.mdc` | Guardrails: license, legal drafts, no real data, tariff semantics |
 | `.cursor/rules/no-implicit-fallbacks.mdc` | Fail loud instead of silent fallbacks |
 | `.cursor/rules/powershell-shell.mdc` | PowerShell 5.x syntax (no `&&`) |
 | `.cursor/rules/docs-language.mdc` | Technical docs English only; user manuals EN+DE (English authoritative); UI via translation catalogs; legal texts per country in the national language |
@@ -54,7 +54,7 @@ Reply in **German** in Claude Code chat (the user switches language spontaneousl
 
 ## Versioning and publishing
 
-- **Never change the version** (`pyproject.toml`, `src/edibert/__init__.py`) without explicit user approval; propose and ask (`versioning.mdc`).
+- **Never change the version** (`pyproject.toml`, `src/tared/__init__.py`) without explicit user approval; propose and ask (`versioning.mdc`).
 - Do not commit, push, tag, or publish unless asked.
 
 ## Code changes
@@ -66,4 +66,4 @@ Reply in **German** in Claude Code chat (the user switches language spontaneousl
 ## Legal
 
 - `LICENSE` is the verbatim PolyForm Noncommercial 1.0.0 text and must not be edited.
-- Draft legal texts (catalog terms, contribution terms, privacy notice, review checklist) are **not in this repo**. They live in the Earnie project folder under `Entwicklungsplan/Offen/Edibert-Bedingungstexte/` until legally reviewed. Do not re-add them here and do not describe them as final.
+- Draft legal texts (catalog terms, contribution terms, privacy notice, review checklist) are **not in this repo**. They live in the Earnie project folder under `Entwicklungsplan/Offen/Earnie-TarEd-Bedingungstexte/` until legally reviewed. Do not re-add them here and do not describe them as final.

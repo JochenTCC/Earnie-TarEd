@@ -1,6 +1,6 @@
-# Contributing to Edibert
+# Contributing to Earnie-TarEd
 
-Edibert is still in draft. This document describes how contributions will work later. The terms for sharing tariffs and for the catalog, and the privacy notice, are published after legal review; **until then no tariffs are accepted**. The code is licensed under [PolyForm Noncommercial 1.0.0](LICENSE).
+Earnie-TarEd is still in draft. This document describes how contributions will work later. The terms for sharing tariffs and for the catalog, and the privacy notice, are published after legal review; **until then no tariffs are accepted**. The code is licensed under [PolyForm Noncommercial 1.0.0](LICENSE).
 
 ## Sharing tariffs
 
@@ -10,7 +10,7 @@ Share a tariff only if it is **not tailored to you** (no special conditions, no 
 
 ### What is transmitted
 
-Edibert builds the content from a fixed list of fields; everything else is left out.
+Earnie-TarEd builds the content from a fixed list of fields; everything else is left out.
 
 | Transmitted | Never transmitted |
 |---|---|
@@ -29,7 +29,7 @@ Before sending, the share section shows the **exact content** of every selected 
 3. Accepted tariffs reach other users as templates once moderation admitted them; use reports of installations decide when a version counts as `reliable`. A version reaches the catalog package only after our check or a release by the supplier.
 4. If two users shared the same tariff independently, moderation merges the two entries. A copy of the merged one keeps working; the editor offers to re-link it and does so only after you confirm.
 
-Which terms apply: tariffs shared through Edibert fall under Edibert's own terms (see the README, section License; published after legal review). Tariffs shared from within Earnie are, until then, covered by the draft in Earnie's [`LICENSE.md`](https://github.com/JochenTCC/Earnie/blob/main/LICENSE.md) § 3 paragraphs 4–8; once Edibert's terms are published they take precedence there too.
+Which terms apply: tariffs shared through Earnie-TarEd fall under Earnie-TarEd's own terms (see the README, section License; published after legal review). Tariffs shared from within Earnie are, until then, covered by the draft in Earnie's [`LICENSE.md`](https://github.com/JochenTCC/Earnie/blob/main/LICENSE.md) § 3 paragraphs 4–8; once Earnie-TarEd's terms are published they take precedence there too.
 
 ## Contributing code
 
@@ -38,6 +38,6 @@ Not possible yet: the format is a draft. Questions and comments about the format
 ## Conventions
 
 - **Language:** all technical documents are English only (specification, backlog, rules, code, comments, commit messages, issues, this file). The English README is authoritative; `README.de.md` is a translation. User manuals exist in English (authoritative) and German. See `.cursor/rules/docs-language.mdc`.
-- **UI texts** go through the translation catalogs (`src/edibert/i18n/catalogs/`); never hard-code visible strings.
+- **UI texts** go through the translation catalogs (`src/tared/i18n/catalogs/`); never hard-code visible strings.
 - **Legal texts** are written per country in the national language (DE/AT: German, CH: German) and are not kept in this repository until legally reviewed.
 - No real names, addresses or customer data in examples, tests or issues.

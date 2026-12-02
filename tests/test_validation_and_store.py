@@ -5,17 +5,17 @@ import json
 import pytest
 from conftest import at, load_example, make
 
-from edibert.context import PricingContext
-from edibert.errors import EdibertError, ErrorCode
-from edibert.store import load_tariffs
-from edibert.tariff import EXPORT, IMPORT, parse_tariff, price_cent
+from tared.context import PricingContext
+from tared.errors import ErrorCode, TaredError
+from tared.store import load_tariffs
+from tared.tariff import EXPORT, IMPORT, parse_tariff, price_cent
 
 BASE = {"id": "t", "type": "fixed_cent", "supplier_id": "s", "fix_cent_kwh": 30.0, "vat_percent": 20}
 EFFECT = {"mode": "add_cent", "value": 1}
 
 
 def code_of(func, *args, **kwargs):
-    with pytest.raises(EdibertError) as err:
+    with pytest.raises(TaredError) as err:
         func(*args, **kwargs)
     return err.value.code
 
@@ -132,7 +132,7 @@ def test_broken_files_and_root_fields(tmp_path):
 @pytest.mark.parametrize("direction", [IMPORT, EXPORT])
 def test_every_tariff_needs_a_vat_rate(direction):
     raw = {"id": "x", "type": "fixed_cent" if direction == IMPORT else "fixed", "supplier_id": "s", "fix_cent_kwh": 30.0, "k_push_cent": 5.0}
-    with pytest.raises(EdibertError) as err:
+    with pytest.raises(TaredError) as err:
         parse_tariff(raw, direction)  # prices_include_vat defaults to true
     assert (err.value.code, err.value.params) == (ErrorCode.VAT_PERCENT_MISSING, {"tariff_id": "x"})
     for include_vat in (True, False):  # net prices get the rate added, so they need it as much as gross ones

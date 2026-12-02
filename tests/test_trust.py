@@ -4,7 +4,7 @@ from datetime import date
 
 import pytest
 
-from edibert import api
+from tared import api
 
 
 @pytest.mark.parametrize(

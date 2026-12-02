@@ -38,13 +38,13 @@ Der Vergleich erscheint unter der Tabelle, sobald ein bis fünf Tarife ausgewäh
 
 - **Parameter:** die ausgewählten Tarife als Spalten, die Parameter als Zeilen, auf derselben Brutto- oder Netto-Basis wie die Tabelle. Eine mit **≠** markierte Zeile unterscheidet sich zwischen den Tarifen; **Nur Unterschiede** blendet die anderen aus.
 - **Preiskurve eines Tages:** eine Kurve je Tarif in einem Diagramm, für den gewählten **Monat** und die **Tagesart** (Werktag, Samstag, Sonntag, Feiertag). Gerechnet wird wie in der Vorschau des Formulars: mit Land, Region und Netzentgelt des Hauses, Börsentarife mit einer Beispiel-Börsenkurve (ein Hinweis sagt das; es ist keine Prognose). Hat ein Tarif für den gewählten Tag keine Kurve, sagt eine Meldung warum: beim Haus fehlt das Bundesland / der Kanton für den Feiertagskalender, im Monat gibt es keinen Feiertag oder der Tarif hat an dem Tag keinen Preis (zum Beispiel keinen Monatswert).
-- Verglichen werden höchstens fünf Tarife. Sind mehr ausgewählt (etwa zum Kopieren oder Löschen), wird nichts gezeichnet und ein Hinweis sagt das; Edibert wählt nie selbst fünf aus.
+- Verglichen werden höchstens fünf Tarife. Sind mehr ausgewählt (etwa zum Kopieren oder Löschen), wird nichts gezeichnet und ein Hinweis sagt das; Earnie-TarEd wählt nie selbst fünf aus.
 
 Der Vergleich zeigt Preise, keine Kosten. Ein Vergleich der Jahreskosten aus deinen Zählerdaten ist getrennt geplant.
 
 ### Vorlagen der Tarifdatenbank (ungeprüft)
 
-Vorlagen sind Tarife, die andere Nutzer geteilt haben und die noch niemand geprüft hat. Öffne unter den Tabellen **Vorlage kopieren (ungeprüft)**, schalte sie mit **Ungeprüfte Vorlagen der Tarifdatenbank anzeigen** ein, wähle das Land (zwei Buchstaben) und die Richtung, suche optional einen Anbieter, dann **Vorlagen laden**. Die Vorlagen erscheinen in der Tabelle dieser Richtung mit der Herkunft **Vorlage**; die Spalte **Prüfstatus** zeigt ihre Vertrauensstufe. Du kannst sie kopieren und vergleichen, nicht öffnen oder löschen. Kennt die Datenbank eine geprüfte Version einer Vorlage, nennt ein Hinweis über den Aktionen sie: kopiere dann besser diese aus dem Katalog. Schaltest du die Vorlagen aus, verschwinden sie aus der Tabelle. Vergleiche eine kopierte Vorlage mit deinem Vertrag oder dem Preisblatt des Anbieters, bevor du dich darauf verlässt. Braucht den Server der Tarifdatenbank (nicht mit `EDIBERT_EXCHANGE_OFF=1`).
+Vorlagen sind Tarife, die andere Nutzer geteilt haben und die noch niemand geprüft hat. Öffne unter den Tabellen **Vorlage kopieren (ungeprüft)**, schalte sie mit **Ungeprüfte Vorlagen der Tarifdatenbank anzeigen** ein, wähle das Land (zwei Buchstaben) und die Richtung, suche optional einen Anbieter, dann **Vorlagen laden**. Die Vorlagen erscheinen in der Tabelle dieser Richtung mit der Herkunft **Vorlage**; die Spalte **Prüfstatus** zeigt ihre Vertrauensstufe. Du kannst sie kopieren und vergleichen, nicht öffnen oder löschen. Kennt die Datenbank eine geprüfte Version einer Vorlage, nennt ein Hinweis über den Aktionen sie: kopiere dann besser diese aus dem Katalog. Schaltest du die Vorlagen aus, verschwinden sie aus der Tabelle. Vergleiche eine kopierte Vorlage mit deinem Vertrag oder dem Preisblatt des Anbieters, bevor du dich darauf verlässt. Braucht den Server der Tarifdatenbank (nicht mit `TARED_EXCHANGE_OFF=1`).
 
 **JSON importieren** unter den Tabellen fügt Tarife ein oder lädt sie hoch, siehe [Import und Kopieren](import.md).
 
@@ -54,9 +54,9 @@ Vorlagen sind Tarife, die andere Nutzer geteilt haben und die noch niemand gepr�
 
 Unter der Übersicht listet **Mit der Tarifdatenbank teilen** deine gespeicherten Tarife. Jeder hat ein Kästchen; solange es angehakt ist, zeigt der Kasten darunter genau, was gesendet würde. Gesendet werden nur Preisdaten: Art, Preise, Zeitfenster (ohne ihre Namen), Gebühren, Mehrwertsteuer, Land, Lieferant und Produktname, Quelle und Prüfdatum. Deine Notizen, der Bedingungstext, Kommentare und die eigene ID des Tarifs werden nie gesendet. Ein Tarif mit **Dieser Tarif ist persönlich** wird nie geteilt und hat kein Kästchen; ebenso ein Tarif mit einem Fehler oder ohne **Land** (die Datenbank ordnet jeden Tarif seinem Land zu). In beiden Fällen nennt die Zeile den Grund. <!-- Hinweis einfügen, dass getelte Tarife jedem in der Community helfen - auch dem Nutzer selbst -->
 
-Ob die Tarife zu Beginn angehakt sind, hängt vom Programm ab: Das eigenständige Edibert hakt sie an (du wählst ab, was du nicht teilen willst), Earnie lässt sie leer (du wählst aus, was du teilen willst). **Ausgewählte Tarife senden** sendet die angehakten. Die Meldung danach zählt angenommene, schon bekannte und abgelehnte Tarife und nennt jeden abgelehnten Tarif mit dem Grund, den die Datenbank angegeben hat.
+Ob die Tarife zu Beginn angehakt sind, hängt vom Programm ab: Das eigenständige Earnie-TarEd hakt sie an (du wählst ab, was du nicht teilen willst), Earnie lässt sie leer (du wählst aus, was du teilen willst). **Ausgewählte Tarife senden** sendet die angehakten. Die Meldung danach zählt angenommene, schon bekannte und abgelehnte Tarife und nennt jeden abgelehnten Tarif mit dem Grund, den die Datenbank angegeben hat.
 
-Ein Tarif, den die Datenbank annimmt (oder schon hat), wird mit seinem Datenbank-Eintrag verknüpft; das Formular zeigt danach, woher er stammt. Ist der Austausch abgeschaltet (`EDIBERT_EXCHANGE_OFF=1`) oder sendet das einbettende Programm nicht, ist Teilen aus: Der Abschnitt sagt das, und der Sende-Knopf bleibt gesperrt. Du kannst trotzdem prüfen, was gesendet würde; nichts verlässt deinen Computer.
+Ein Tarif, den die Datenbank annimmt (oder schon hat), wird mit seinem Datenbank-Eintrag verknüpft; das Formular zeigt danach, woher er stammt. Ist der Austausch abgeschaltet (`TARED_EXCHANGE_OFF=1`) oder sendet das einbettende Programm nicht, ist Teilen aus: Der Abschnitt sagt das, und der Sende-Knopf bleibt gesperrt. Du kannst trotzdem prüfen, was gesendet würde; nichts verlässt deinen Computer.
 
 ## Katalogpaket und Datenbankstatus
 
@@ -72,7 +72,7 @@ Ein Tarif, der aus der Tarifdatenbank kopiert wurde (aus einem Katalog aus einem
 - **Wie wird der Preis gebildet?**
   - **Festpreis:** ein Preis in ct/kWh.
   - **Börsenpreis + Aufschlag:** der Day-Ahead-Börsenpreis plus ein Prozentsatz und ein fester Betrag. Bei Einspeisetarifen: Börsenpreis minus ein Anteil und ein fester Betrag. Du wählst, ob viertelstündlich oder stündlich abgerechnet wird (Mittel der vier Viertelstunden).
-  - **Monatspreise:** ein Preis je Monat. Fehlt ein Monat, nimmt Edibert denselben Monat des Vorjahres, sonst den Vormonat, und zeigt eine Warnung; gibt es keinen von beiden, bricht die Berechnung ab. Neue Monate rechtzeitig eintragen.
+  - **Monatspreise:** ein Preis je Monat. Fehlt ein Monat, nimmt Earnie-TarEd denselben Monat des Vorjahres, sonst den Vormonat, und zeigt eine Warnung; gibt es keinen von beiden, bricht die Berechnung ab. Neue Monate rechtzeitig eintragen.
 - **Preise enthalten USt** und der **USt**-Satz. Börsentarife nennen normalerweise Nettopreise zuzüglich USt.
 
 ## Schritt 2: Zeitfenster
@@ -95,7 +95,7 @@ Feste Monatskosten des Stromanbieters: Grundpreis, Messentgelt, Sonstiges. Die N
 ## Schritt 4: Erweitert
 
 - **Niedrigster / höchster Preis** (Boden und Deckel). Ein niedrigster Preis von 0 bei einem Einspeisetarif heißt „nie negativ“.
-- **Voraussetzungen des Tarifs** (z. B. ein Smart Meter). Edibert warnt, wenn dein Haus das nicht hat.
+- **Voraussetzungen des Tarifs** (z. B. ein Smart Meter). Earnie-TarEd warnt, wenn dein Haus das nicht hat.
 - **Feiertage zählen** wie ein Sonntag (Standard), wie ein normaler Tag oder nur für Zeilen, die Feiertage nennen. **Zusätzliche Tage** (z. B. 24. und 31. Dezember) können für diesen Tarif als Feiertag zählen.
 - **Dieser Tarif ist persönlich**, wenn er Sonderkonditionen hat, die individuell nur für dich gelten. Persönliche Tarife werden nie geteilt.
 - **Quelle**, **zuletzt geprüft** und **Bedingungen, die die Berechnung nicht abbilden kann** (z. B. „Bonus nur, wenn der Anbieter das Laden steuert“).

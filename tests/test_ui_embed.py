@@ -1,4 +1,4 @@
-"""The editor embedded in a host page (``edibert.ui.embed``), tested headless with Streamlit's AppTest."""
+"""The editor embedded in a host page (``tared.ui.embed``), tested headless with Streamlit's AppTest."""
 
 import json
 from pathlib import Path
@@ -18,12 +18,12 @@ from overview_helpers import (
 )
 from streamlit.testing.v1 import AppTest
 
-from edibert.contribution import ShareDefault
-from edibert.editor.model import TariffDraft, validate
-from edibert.editor.userstore import read_document, save_user_tariff
-from edibert.tariff import EXPORT, IMPORT
-from edibert.ui.config import UiConfig
-from edibert.ui.embed import render_editor
+from tared.contribution import ShareDefault
+from tared.editor.model import TariffDraft, validate
+from tared.editor.userstore import read_document, save_user_tariff
+from tared.tariff import EXPORT, IMPORT
+from tared.ui.config import UiConfig
+from tared.ui.embed import render_editor
 
 PREFIX = "host.tariffs."
 
@@ -45,10 +45,10 @@ def host_page(
 
     import streamlit as st
 
-    from edibert.context import PricingContext
-    from edibert.contribution import ShareDefault
-    from edibert.ui.config import HostHouse, UiConfig
-    from edibert.ui.embed import render_editor
+    from tared.context import PricingContext
+    from tared.contribution import ShareDefault
+    from tared.ui.config import HostHouse, UiConfig
+    from tared.ui.embed import render_editor
 
     st.text_input("Host field", key="host.field")
     house = HostHouse(PricingContext("Europe/Vienna", "AT", "8"), None, (), "Hausprofil Test") if host else None
@@ -207,10 +207,10 @@ def test_next_month_rate_of_a_monthly_table_is_written_to_the_user_file(tmp_path
 
 
 def preview_page(language: str) -> None:
-    from edibert.context import PricingContext
-    from edibert.tariff import IMPORT, parse_tariff
-    from edibert.ui.config import HostHouse
-    from edibert.ui.embed import render_preview
+    from tared.context import PricingContext
+    from tared.tariff import IMPORT, parse_tariff
+    from tared.ui.config import HostHouse
+    from tared.ui.embed import render_preview
 
     raw = {"id": "user_x", "type": "fixed_cent", "supplier_id": "s", "fix_cent_kwh": 30.0, "vat_percent": 20}
     house = HostHouse(PricingContext("Europe/Vienna", "AT", "8"), None)

@@ -1,7 +1,7 @@
 import pytest
 
-from edibert.i18n import SUPPORTED_LANGUAGES, Translator
-from edibert.i18n.numbers import (
+from tared.i18n import SUPPORTED_LANGUAGES, Translator
+from tared.i18n.numbers import (
     DECIMAL_SEPARATORS,
     decimal_separator,
     format_fixed,

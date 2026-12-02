@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from edibert.context import PricingContext
-from edibert.gridfee import (
+from tared.context import PricingContext
+from tared.gridfee import (
     USER,
     GridFee,
     flat_user_grid_area,
@@ -14,7 +14,7 @@ from edibert.gridfee import (
     parse_grid_fee_config,
     resolve_grid_fee,
 )
-from edibert.tariff import EXPORT, IMPORT, Tariff, parse_tariff
+from tared.tariff import EXPORT, IMPORT, Tariff, parse_tariff
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
 
@@ -22,7 +22,7 @@ EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
 @pytest.fixture(autouse=True)
 def _no_server_exchange(monkeypatch):
     """No test reaches the tariff database server; exchange tests pass their own environment or fake."""
-    monkeypatch.setenv("EDIBERT_EXCHANGE_OFF", "1")
+    monkeypatch.setenv("TARED_EXCHANGE_OFF", "1")
 
 
 def load_example(name: str) -> dict:

@@ -7,7 +7,7 @@ Wenn du den Editor mit `--catalog tariffs.json` gestartet hast, stehen die Katal
 
 ## JSON importieren
 
-Öffne unter den Tabellen der Übersicht **JSON importieren** und füge das Tarif-JSON ein oder lade eine `.json`-Datei hoch. Edibert prüft jeden Tarif und sagt dir, was es gefunden hat:
+Öffne unter den Tabellen der Übersicht **JSON importieren** und füge das Tarif-JSON ein oder lade eine `.json`-Datei hoch. Earnie-TarEd prüft jeden Tarif und sagt dir, was es gefunden hat:
 
 - *gültig:* bereit zum Hinzufügen.
 - *umbenannt:* eigene Tarif-IDs müssen mit `user_` beginnen, eine andere ID wird deshalb umbenannt.

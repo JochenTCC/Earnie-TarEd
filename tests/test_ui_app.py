@@ -18,8 +18,8 @@ from overview_helpers import (
 )
 from streamlit.testing.v1 import AppTest
 
-import edibert.ui as ui_package
-from edibert.ui.config import ENV_CATALOG, ENV_DATA_DIR, ENV_LANG
+import tared.ui as ui_package
+from tared.ui.config import ENV_CATALOG, ENV_DATA_DIR, ENV_LANG
 
 APP = Path(ui_package.__file__).with_name("app.py")  # not imported: importing runs the page
 
@@ -60,7 +60,7 @@ def test_start_page_in_both_languages(data_dir):
     german = start("de")
     show_view(german, "edit")
     assert any(item.value.startswith("Lege oben einen neuen Tarif an") for item in german.info)
-    assert german.title[0].value == "Edibert Tarif-Editor"
+    assert german.title[0].value == "Earnie-TarEd Tarif-Editor"
 
 
 def test_create_and_save_a_fixed_tariff(data_dir):

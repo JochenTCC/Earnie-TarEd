@@ -1,14 +1,14 @@
-"""Regression: a gross tariff added the net grid fee without VAT (Edibert priced 38 ct where Earnie prices 39.6 ct).
+"""Regression: a gross tariff added the net grid fee without VAT (Earnie-TarEd priced 38 ct where Earnie prices 39.6 ct).
 
-The grid fee is always net. Earnie (``grid_fee_on_tariff_basis``) puts the VAT on it for gross tariffs; Edibert
+The grid fee is always net. Earnie (``grid_fee_on_tariff_basis``) puts the VAT on it for gross tariffs; Earnie-TarEd
 did not until 0.1.i.
 """
 
 import pytest
 from conftest import at, flat_grid_fee, make
 
-from edibert.series import tariff_price_series
-from edibert.tariff import EXPORT, evaluate, price_cent
+from tared.series import tariff_price_series
+from tared.tariff import EXPORT, evaluate, price_cent
 
 GROSS = {"id": "g", "type": "fixed_cent", "supplier_id": "s", "fix_cent_kwh": 30.0, "prices_include_vat": True, "vat_percent": 20}
 NET = {**GROSS, "id": "n", "prices_include_vat": False}

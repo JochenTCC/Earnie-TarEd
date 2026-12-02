@@ -1,4 +1,4 @@
-"""The public library API ``edibert.api`` and the layering rule (library never imports UI or publisher)."""
+"""The public library API ``tared.api`` and the layering rule (library never imports UI or publisher)."""
 
 import ast
 import json
@@ -11,13 +11,13 @@ from zoneinfo import ZoneInfo
 import pytest
 from market_helpers import FakeWeb, energy_charts_json, utc
 
-from edibert import api
-from edibert.market.sources import SourceError
+from tared import api
+from tared.market.sources import SourceError
 
 SRC = Path(__file__).resolve().parents[1] / "src"
-PACKAGE = SRC / "edibert"
-PRODUCT = ("edibert.ui", "edibert.publish")
-PRODUCT_ENTRY = ("edibert.cli", "edibert.__main__")  # command line: starts the editor and the publisher
+PACKAGE = SRC / "tared"
+PRODUCT = ("tared.ui", "tared.publish")
+PRODUCT_ENTRY = ("tared.cli", "tared.__main__")  # command line: starts the editor and the publisher
 
 
 def _module_name(path: Path) -> str:
@@ -53,7 +53,7 @@ def test_library_modules_never_import_ui_or_publish():
 
 
 def test_importing_the_api_loads_no_product_module():
-    code = "import sys, edibert.api; print([m for m in sys.modules if m.startswith(('edibert.ui', 'edibert.publish'))])"
+    code = "import sys, tared.api; print([m for m in sys.modules if m.startswith(('tared.ui', 'tared.publish'))])"
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True, env={"PYTHONPATH": str(SRC), "SYSTEMROOT": "C:\\Windows", "PATH": ""})
     assert out.stdout.strip() == "[]"
 
@@ -83,20 +83,20 @@ def test_parse_tariff_checks_like_a_file_entry_without_the_prefix_rule():
     assert (tariff.id, tariff.direction, tariff.fix_cent_kwh, tariff.vat_percent) == ("__user_fixed__", api.IMPORT, 30.0, 20.0)
     export = {"id": "own_feed_in", "type": "fixed", "supplier_id": "user", "k_push_cent": 8.0, "vat_percent": 0}
     assert api.parse_tariff(export, api.EXPORT).k_push_cent == 8.0
-    with pytest.raises(api.EdibertError) as err:
+    with pytest.raises(api.TaredError) as err:
         api.parse_tariff({**fixed, "tiers": []}, api.IMPORT)
     assert err.value.code == api.ErrorCode.UNSUPPORTED_FEATURE
-    with pytest.raises(api.EdibertError) as err:
+    with pytest.raises(api.TaredError) as err:
         api.parse_tariff({**fixed, "colour": "red"}, api.IMPORT)
     assert err.value.code == api.ErrorCode.TARIFF_UNKNOWN_FIELD
     without_vat = {key: value for key, value in fixed.items() if key != "vat_percent"}
-    with pytest.raises(api.EdibertError) as err:
+    with pytest.raises(api.TaredError) as err:
         api.parse_tariff(without_vat, api.IMPORT)
     assert err.value.code == api.ErrorCode.VAT_PERCENT_MISSING
 
 
 def test_a_missing_catalog_file_is_an_error(tmp_path):
-    with pytest.raises(api.EdibertError) as err:
+    with pytest.raises(api.TaredError) as err:
         api.load_tariffs(tmp_path / "tariffs.json")
     assert err.value.code == api.ErrorCode.FILE_INVALID
 
@@ -104,18 +104,18 @@ def test_a_missing_catalog_file_is_an_error(tmp_path):
 def test_pricing_context_checks_the_region_up_front():
     assert api.pricing_context("Europe/Vienna", "AT", "9").region == "9"
     assert api.pricing_context("Europe/Vienna", "AT").region is None
-    with pytest.raises(api.EdibertError) as err:
+    with pytest.raises(api.TaredError) as err:
         api.pricing_context("Europe/Vienna", "AT", "XX")
     assert err.value.code == api.ErrorCode.HOLIDAY_REGION_UNKNOWN
     assert err.value.params == {"land": "AT", "region": "XX"}
-    with pytest.raises(api.EdibertError) as err:
+    with pytest.raises(api.TaredError) as err:
         api.pricing_context("Europe/Vienna", None, "9")
     assert err.value.code == api.ErrorCode.FIELD_MISSING
 
 
 def test_market_live_uses_the_injected_get_for_every_source(tmp_path):
     web = FakeWeb(entsoe=SourceError("down"), energy_charts=SourceError("down"), awattar=SourceError("down"))
-    with pytest.raises(api.EdibertError) as err:
+    with pytest.raises(api.TaredError) as err:
         api.market_live("AT", tmp_path, ZoneInfo("Europe/Vienna"), entsoe_token="t", get=web, now=utc("2026-12-15T09:00"))
     assert err.value.code == api.ErrorCode.MARKET_DATA_UNAVAILABLE
     assert web.hosts() == ["web-api.tp.entsoe.eu", "api.energy-charts.info", "api.awattar.at"]
@@ -131,7 +131,7 @@ def test_market_live_returns_market_data_with_the_lead_days(tmp_path):
 
 def test_market_live_has_no_awattar_substitute_for_switzerland(tmp_path):
     web = FakeWeb(entsoe=SourceError("down"), energy_charts=SourceError("down"))
-    with pytest.raises(api.EdibertError):
+    with pytest.raises(api.TaredError):
         api.market_live("CH", tmp_path, ZoneInfo("Europe/Zurich"), entsoe_token="t", get=web, now=utc("2026-12-15T09:00"))
     assert web.hosts() == ["web-api.tp.entsoe.eu", "api.energy-charts.info"]
 
@@ -150,6 +150,6 @@ def test_a_get_raising_market_source_error_falls_through_to_the_next_source(tmp_
 
 
 def test_market_live_rejects_an_unknown_zone(tmp_path):
-    with pytest.raises(api.EdibertError) as err:
+    with pytest.raises(api.TaredError) as err:
         api.market_live("DE", tmp_path, ZoneInfo("Europe/Berlin"))
     assert err.value.code == api.ErrorCode.VALUE_INVALID

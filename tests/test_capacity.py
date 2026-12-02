@@ -7,24 +7,24 @@ from datetime import date, datetime
 import pytest
 from conftest import EXAMPLES, at, load_example, make
 
-from edibert.capacity import (
+from tared.capacity import (
     CapacityState,
     capacity_charge_eur,
     capacity_ladder,
     charge_for_month,
     parse_capacity_state,
 )
-from edibert.checks import check_grid_fee
-from edibert.cli import main
-from edibert.errors import EdibertError, ErrorCode, WarningCode
-from edibert.gridfee import (
+from tared.checks import check_grid_fee
+from tared.cli import main
+from tared.errors import ErrorCode, TaredError, WarningCode
+from tared.gridfee import (
     CATALOG,
     USER,
     parse_grid_fee_catalog,
     parse_grid_fee_config,
     resolve_grid_fee,
 )
-from edibert.series import tariff_price_series
+from tared.series import tariff_price_series
 
 FIXED = {"id": "user_fixed", "label": "Fixed", "type": "fixed_cent", "fix_cent_kwh": 20.0, "supplier_id": "user_test",
          "prices_include_vat": True, "vat_percent": 20}
@@ -56,7 +56,7 @@ def charge(**changes):
 
 
 def code_of(func, *args, **kwargs):
-    with pytest.raises(EdibertError) as err:
+    with pytest.raises(TaredError) as err:
         func(*args, **kwargs)
     return err.value.code
 
@@ -165,7 +165,7 @@ def test_charge_for_month_before_start_gap_and_after_end():
     assert charge_for_month(fee.capacity, date(2027, 3, 1), "user_home").id == "lp_2027"
     assert charge_for_month(fee.capacity, date(2027, 10, 31), "user_home").id == "lp_b"
     for month in (date(2027, 7, 1), date(2028, 1, 1)):  # gap, outdated list
-        with pytest.raises(EdibertError) as err:
+        with pytest.raises(TaredError) as err:
             charge_for_month(fee.capacity, month, "user_home")
         assert err.value.code == ErrorCode.CAPACITY_CHARGE_MISSING
         assert err.value.params == {"area_id": "user_home", "month": month.strftime("%Y-%m")}
@@ -218,7 +218,7 @@ def test_ladder_steps(ctx_plain):
 
 def test_state_month_is_local_time(ctx_plain):
     state = CapacityState(5.0, datetime.fromisoformat("2027-01-31T23:30:00+00:00"))  # 00:30 on 1 Feb in Vienna
-    with pytest.raises(EdibertError) as err:
+    with pytest.raises(TaredError) as err:
         capacity_ladder(charge(), state, date(2027, 1, 1), ctx_plain)
     assert err.value.code == ErrorCode.CAPACITY_STATE_MONTH_MISMATCH
     assert err.value.params == {"month": "2027-01", "state_month": "2027-02"}

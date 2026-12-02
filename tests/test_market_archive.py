@@ -10,12 +10,12 @@ import pytest
 from conftest import make
 from market_helpers import FakeWeb, energy_charts_json, utc
 
-from edibert.context import PricingContext
-from edibert.errors import EdibertError, ErrorCode, WarningCode
-from edibert.market import sources
-from edibert.market.archive import ARCHIVE_DIR, MarketArchive, known_at, market_range
-from edibert.market.sources import SLOT, RateLimited, parse_energy_charts
-from edibert.series import tariff_price_series
+from tared.context import PricingContext
+from tared.errors import ErrorCode, TaredError, WarningCode
+from tared.market import sources
+from tared.market.archive import ARCHIVE_DIR, MarketArchive, known_at, market_range
+from tared.market.sources import SLOT, RateLimited, parse_energy_charts
+from tared.series import tariff_price_series
 
 VIENNA = ZoneInfo("Europe/Vienna")
 NOW = utc("2026-10-26T10:00")
@@ -108,7 +108,7 @@ def test_rate_limit_is_waited_out(tmp_path):
 def test_rate_limit_without_end_is_reported_then_an_error(tmp_path):
     web = FakeWeb(energy_charts=RateLimited("HTTP 429", None))
     result, waits = archive(tmp_path, web, max_attempts=3)
-    with pytest.raises(EdibertError) as err:
+    with pytest.raises(TaredError) as err:
         result.prices(utc("2025-03-01T00:00"), utc("2025-03-01T01:00"))
     assert err.value.code == ErrorCode.MARKET_DATA_UNAVAILABLE
     assert len(web.calls) == 3
@@ -153,7 +153,7 @@ def test_the_current_month_is_asked_again_after_the_retry_pause(tmp_path):
 
 def test_future_months_are_not_requested(tmp_path):
     web = FakeWeb(energy_charts=charts())
-    with pytest.raises(EdibertError) as err:
+    with pytest.raises(TaredError) as err:
         archive(tmp_path, web)[0].prices(utc("2027-01-01T00:00"), utc("2027-01-02T00:00"))
     assert err.value.code == ErrorCode.MARKET_DATA_UNAVAILABLE
     assert web.calls == []
@@ -178,20 +178,20 @@ def test_damaged_cache_is_reported_and_rebuilt(tmp_path):
     ],
 )
 def test_bad_ranges_are_errors(tmp_path, start, end):
-    with pytest.raises(EdibertError) as err:
+    with pytest.raises(TaredError) as err:
         archive(tmp_path, FakeWeb())[0].prices(start, end)
     assert err.value.code == ErrorCode.VALUE_INVALID
 
 
 def test_unknown_zone_is_an_error(tmp_path):
-    with pytest.raises(EdibertError) as err:
+    with pytest.raises(TaredError) as err:
         MarketArchive("FR", tmp_path)
     assert err.value.code == ErrorCode.VALUE_INVALID
 
 
 def test_market_range_uses_the_archive(tmp_path, monkeypatch):
     web = FakeWeb(energy_charts=charts())
-    monkeypatch.setattr("edibert.market.archive.http_get", web)
+    monkeypatch.setattr("tared.market.archive.http_get", web)
     data = market_range("AT", utc("2025-03-01T00:00"), utc("2025-03-01T01:00"), tmp_path)
     assert (data.zone, len(data.prices)) == ("AT", 4)
     assert len(web.calls) == 1
@@ -203,7 +203,7 @@ def test_known_at_follows_the_publish_hour():
     afternoon = known_at(prices, utc("2026-10-26T11:00"), VIENNA)  # 12:00: tomorrow published
     assert max(morning).astimezone(VIENNA).isoformat() == "2026-10-26T23:45:00+01:00"
     assert max(afternoon).astimezone(VIENNA).isoformat() == "2026-10-27T23:45:00+01:00"
-    with pytest.raises(EdibertError):
+    with pytest.raises(TaredError):
         known_at(prices, datetime(2026, 10, 26, 12), VIENNA)
 
 

@@ -1,6 +1,6 @@
 import pytest
 
-from edibert.ui.number_columns import localized_number_column
+from tared.ui.number_columns import localized_number_column
 
 
 def _config(column) -> dict:

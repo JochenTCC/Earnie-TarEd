@@ -1,10 +1,10 @@
-# Edibert
+# Earnie-TarEd
 
 **English** · [Deutsch](README.de.md) · *The English version is authoritative.*
 
-*Formerly named Edbert (renamed 2026-10-26).*
+*Formerly named Edibert (renamed 2026-12-02) and before that Edbert (renamed 2026-10-26).*
 
-**Edibert** is a tariff editor and price service for smart-home systems. You describe your electricity tariff once (fixed, market-indexed, or time-variable with windows, weekdays and holidays) and Edibert delivers the resulting prices as a time series to your smart-home backend: as a Home Assistant sensor or over MQTT.
+**Earnie-TarEd** is a tariff editor and price service for smart-home systems. You describe your electricity tariff once (fixed, market-indexed, or time-variable with windows, weekdays and holidays) and Earnie-TarEd delivers the resulting prices as a time series to your smart-home backend: as a Home Assistant sensor or over MQTT.
 
 > **Status: draft.** The rule engine (`0.1.a`), the price series with grid fee (`0.1.b`) the tariff editor in the browser (`0.1.c`) and the MQTT publisher with Home Assistant discovery (`0.1.e`) work. A native Home Assistant integration does not exist yet. See the [roadmap](#roadmap).
 
@@ -12,7 +12,7 @@
 
 ```bash
 pip install -e ".[ui]"
-python -m edibert ui --data-dir edibert_data
+python -m tared ui --data-dir tared_data
 ```
 
 Open `http://localhost:8501`. Four steps (base price, time windows, further costs, advanced), live price curve, price at a given time, check against a real invoice, a tariff overview with your own tariffs, the catalog and templates side by side (filter, gross/net, compare up to five with their day curves, shown as soon as they are selected, copy, delete), import JSON. English and German. See the [user manual](docs/user/en/index.md).
@@ -21,7 +21,7 @@ Open `http://localhost:8501`. Four steps (base price, time windows, further cost
 
 ```bash
 pip install -e ".[mqtt]"
-python -m edibert publish --data-dir edibert_data
+python -m tared publish --data-dir tared_data
 ```
 
 Sends the prices of the tariffs listed in `publish.json` (current price, today, tomorrow, optional forecast) as retained MQTT topics with Home Assistant discovery. Market prices come from the same chain as in Earnie (ENTSO-E with a token, Energy-Charts, aWATTar). See [Publishing](docs/user/en/publishing.md).
@@ -30,15 +30,15 @@ Sends the prices of the tariffs listed in `publish.json` (current price, today, 
 
 ```bash
 pip install -e ".[dev]"
-python -m edibert price --tariff examples/spot_evening_surcharge_cap.json     --at 2026-12-15T18:00 --tz Europe/Vienna --epex 10
-python -m edibert --lang de price --tariff examples/fixed_day_night.json     --at 2026-12-25T12:00 --tz Europe/Berlin --land DE --region BY
+python -m tared price --tariff examples/spot_evening_surcharge_cap.json     --at 2026-12-15T18:00 --tz Europe/Vienna --epex 10
+python -m tared --lang de price --tariff examples/fixed_day_night.json     --at 2026-12-25T12:00 --tz Europe/Berlin --land DE --region BY
 python -m pytest
 ```
 
-The first command prints the price of one slot with the steps (base price, applied rule, floor/cap, VAT). Tariffs with weekday rules need `--land` and `--region`, because holidays can change the result; without them the command stops with an error instead of guessing. `python -m edibert schema` prints the JSON Schema of a tariff.
+The first command prints the price of one slot with the steps (base price, applied rule, floor/cap, VAT). Tariffs with weekday rules need `--land` and `--region`, because holidays can change the result; without them the command stops with an error instead of guessing. `python -m tared schema` prints the JSON Schema of a tariff.
 
 ```bash
-python -m edibert series --tariff examples/spot_evening_surcharge_cap.json \
+python -m tared series --tariff examples/spot_evening_surcharge_cap.json \
     --grid-fee examples/netznutzung_modul3_example.json \
     --user-grid-fees examples/grid_fee_modul3_example.json \
     --from 2026-12-15T00:00 --to 2026-12-16T00:00 --tz Europe/Vienna \
@@ -58,7 +58,7 @@ Many tariffs cannot be described by a single "ct/kWh" field:
 - feed-in with "no remuneration at negative prices"
 - public holidays that count like a Sunday
 
-Edibert models this with a few building blocks, **without hand-written JSON**, and shows you the price curve immediately, before you use it.
+Earnie-TarEd models this with a few building blocks, **without hand-written JSON**, and shows you the price curve immediately, before you use it.
 
 ## Planned features
 
@@ -72,11 +72,11 @@ Edibert models this with a few building blocks, **without hand-written JSON**, a
 | Import | Catalog tariff or template as template (one or several from the overview), JSON file, price series (CSV), later a price-sheet assistant |
 | Holidays | From the [`holidays`](https://github.com/vacanza/holidays) library (DE/AT/CH by federal state or canton), offline |
 
-Non-goals: comparing or brokering tariffs, creating invoices, controlling devices. Edibert only delivers prices.
+Non-goals: comparing or brokering tariffs, creating invoices, controlling devices. Earnie-TarEd only delivers prices.
 
 ## Relation to Earnie
 
-Edibert is a stand-alone tool that is also used by [Earnie](https://github.com/JochenTCC/Earnie), an optimizer for home batteries, PV and loads. You do not need Earnie to use Edibert.
+Earnie-TarEd is a stand-alone tool that is also used by [Earnie](https://github.com/JochenTCC/Earnie), an optimizer for home batteries, PV and loads. You do not need Earnie to use Earnie-TarEd.
 
 ## Catalog and contributions
 
@@ -87,7 +87,7 @@ You can always create your own tariffs; the software works without any catalog. 
 - **Reliable:** not checked, but used by at least two installations within 12 months (the one who shared it counts). That says "used by several", not "correct".
 - **Unchecked:** shared by a user, nothing more is known.
 
-The database reaches you in two views. The **catalog** holds the checked and supplier-released versions as a **signed catalog package** that Edibert checks offline before the import; you use it directly. All other versions are **templates**: you switch them on, copy one into your own tariffs and check it against your supplier's price sheet. A checked version whose check is older than a quarter plus 30 days shows "check overdue". When we check a tariff you copied, its status says "checked version available". An import never overwrites monthly prices you entered yourself without asking you. Sharing a tariff is a help to others with the same tariff; it earns no access and no reward, and there is no contribution route through GitHub issues.
+The database reaches you in two views. The **catalog** holds the checked and supplier-released versions as a **signed catalog package** that Earnie-TarEd checks offline before the import; you use it directly. All other versions are **templates**: you switch them on, copy one into your own tariffs and check it against your supplier's price sheet. A checked version whose check is older than a quarter plus 30 days shows "check overdue". When we check a tariff you copied, its status says "checked version available". An import never overwrites monthly prices you entered yourself without asking you. Sharing a tariff is a help to others with the same tariff; it earns no access and no reward, and there is no contribution route through GitHub issues.
 
 Only tariffs that are **not tailored to one person** are shared, and only **without personal data** (no postal code, name, meter number, free text or consumption data). Sharing is voluntary, with a preview of the exact content, and every tariff can be left out. This describes the planned behavior, not a binding offer. Details: [CONTRIBUTING.md](CONTRIBUTING.md) and [catalog/README.md](catalog/README.md).
 

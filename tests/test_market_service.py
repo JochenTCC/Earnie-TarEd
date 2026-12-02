@@ -6,15 +6,15 @@ from zoneinfo import ZoneInfo
 import pytest
 from market_helpers import FakeWeb, awattar_json, energy_charts_json, entsoe_xml, utc
 
-from edibert.errors import EdibertError, ErrorCode, WarningCode
-from edibert.market.cache import cache_path
-from edibert.market.service import (
+from tared.errors import ErrorCode, TaredError, WarningCode
+from tared.market.cache import cache_path
+from tared.market.service import (
     MarketService,
     expected_window,
     last_day_ahead_date,
     window_slots,
 )
-from edibert.market.sources import SourceError
+from tared.market.sources import SourceError
 
 VIENNA = ZoneInfo("Europe/Vienna")
 DAY_START = utc("2026-12-14T23:00")  # 2026-12-15 00:00 in Vienna
@@ -105,7 +105,7 @@ def test_partial_answer_is_reported_and_asked_again_only_after_the_retry_pause(t
 
 
 def test_no_source_and_no_cache_is_an_error(tmp_path):
-    with pytest.raises(EdibertError) as err:
+    with pytest.raises(TaredError) as err:
         service(tmp_path, FakeWeb()).load(VIENNA, MORNING)
     assert err.value.code == ErrorCode.MARKET_DATA_UNAVAILABLE
     assert err.value.params == {"zone": "AT"}
@@ -128,7 +128,7 @@ def test_unreadable_cache_is_noted_and_replaced(tmp_path):
 
 def test_switzerland_has_no_third_source(tmp_path):
     web = FakeWeb(energy_charts=SourceError("down"))
-    with pytest.raises(EdibertError):
+    with pytest.raises(TaredError):
         MarketService("CH", tmp_path, get=web).load(VIENNA, MORNING)
     assert web.hosts() == ["api.energy-charts.info"]
 
@@ -164,6 +164,6 @@ def test_missing_lead_days_are_reported_as_incomplete(tmp_path):
 
 @pytest.mark.parametrize("days", [-1, 8])
 def test_history_days_outside_the_kept_history_are_invalid(tmp_path, days):
-    with pytest.raises(EdibertError) as err:
+    with pytest.raises(TaredError) as err:
         MarketService("AT", tmp_path, history_days=days)
     assert err.value.code == ErrorCode.VALUE_INVALID

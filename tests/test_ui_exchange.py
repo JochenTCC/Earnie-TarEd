@@ -12,14 +12,14 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from overview_helpers import action, labels, open_own, run_action, select, table
 from test_ui_app import start
 
-import edibert.package as package_module
-from edibert.editor.userstore import save_user_tariff
-from edibert.exchange import ENV_OFF, ENV_URL
-from edibert.identity import db_ref_for, tariff_version
-from edibert.package import build_package, public_key_text
-from edibert.publish.exchange_jobs import STATE_FILE
-from edibert.tariff import IMPORT
-from edibert.ui.config import ENV_CATALOG, ENV_DATA_DIR, ENV_LANG
+import tared.package as package_module
+from tared.editor.userstore import save_user_tariff
+from tared.exchange import ENV_OFF, ENV_URL
+from tared.identity import db_ref_for, tariff_version
+from tared.package import build_package, public_key_text
+from tared.publish.exchange_jobs import STATE_FILE
+from tared.tariff import IMPORT
+from tared.ui.config import ENV_CATALOG, ENV_DATA_DIR, ENV_LANG
 
 CATALOG = {"id": "at_x_fix", "label": "X Fix", "type": "fixed_cent", "supplier_id": "x", "land": "AT", "fix_cent_kwh": 20, "vat_percent": 20}
 NEWER = {**CATALOG, "fix_cent_kwh": 22}
@@ -48,7 +48,7 @@ class _Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         _Handler.seen.append(("GET", self.path, self.headers.get("If-None-Match")))
-        if self.path.startswith("/edibert/v1/templates"):
+        if self.path.startswith("/tared/v1/templates"):
             self._answer(200, {"templates": _Handler.templates, "truncated": False})
             return
         self._answer(304) if _Handler.package is None else self._answer(200, _Handler.package)
@@ -109,7 +109,7 @@ def test_package_from_the_server_is_checked_and_imported(data_dir, catalog, serv
     app = start()
     app.sidebar.button(key="package.fetch").click().run()
     assert not app.exception
-    assert server.seen[0] == ("GET", "/edibert/v1/packages/catalog/latest", '"v-old"')
+    assert server.seen[0] == ("GET", "/tared/v1/packages/catalog/latest", '"v-old"')
     assert any("catalog package v-new, valid until 2027-12-31" in item.value for item in app.sidebar.success)
     app.sidebar.button(key="package.apply").click().run()
     assert json.loads(catalog.read_text(encoding="utf-8"))["package"]["package_id"] == "v-new"
@@ -137,7 +137,7 @@ def test_status_of_a_copied_tariff_is_asked_on_request(data_dir, catalog, server
     open_own(app, "import", "user_copy")
     assert not any(text.startswith("Tariff database (") for text in captions(app))
     app.button(key=f"db_status.ask.{DB_ID}").click().run()
-    assert server.seen[-1] == ("POST", "/edibert/v1/status", {"entries": [{"db_id": DB_ID, "version": version}]})
+    assert server.seen[-1] == ("POST", "/tared/v1/status", {"entries": [{"db_id": DB_ID, "version": version}]})
     texts = captions(app)
     assert any("reliable (used by several, not checked), used by 3 installations" in text for text in texts)
     assert "A newer version is valid from 2027-01-01. Import the newest catalog package and copy the tariff again." in texts
@@ -187,7 +187,7 @@ def test_merged_entry_relinks_the_copy_only_after_confirmation(data_dir, catalog
 
 
 def test_templates_are_behind_an_opt_in_and_copied_as_own_tariff(data_dir, catalog, server):
-    from edibert.exchange import payload_version
+    from tared.exchange import payload_version
 
     server.templates = [{"db_id": "AT/import/shared_abc", "version": payload_version({"direction": "import", "tariff": SHARED}),
                          "direction": "import", "tariff": SHARED, "valid_from": None, "check_state": "unchecked",
@@ -197,7 +197,7 @@ def test_templates_are_behind_an_opt_in_and_copied_as_own_tariff(data_dir, catal
     app.checkbox(key="templates.opt_in").check().run()
     app.text_input(key="templates.land").input("AT").run()
     app.button(key="templates.load").click().run()
-    assert ("GET", "/edibert/v1/templates?land=AT&direction=import", None) in server.seen
+    assert ("GET", "/tared/v1/templates?land=AT&direction=import", None) in server.seen
     assert any("Templates are not checked" in item.value for item in app.warning)
     assert "1 templates loaded; they are listed in the Purchase table with the origin \"Template\"." in captions(app)
     assert labels(app, "import") == ["X Fix", "Shared Fix"]
@@ -213,7 +213,7 @@ def test_templates_are_behind_an_opt_in_and_copied_as_own_tariff(data_dir, catal
 
 
 def test_several_templates_are_saved_at_once_and_a_checked_version_is_named(data_dir, catalog, server):
-    from edibert.exchange import payload_version
+    from tared.exchange import payload_version
 
     def template(local_id: str, label: str, checked: str | None = None) -> dict:
         tariff = {**SHARED, "label": label}

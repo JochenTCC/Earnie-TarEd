@@ -7,16 +7,16 @@ from datetime import date
 import pytest
 from conftest import at
 
-from edibert.cli import main
-from edibert.contribution import (
+from tared.cli import main
+from tared.contribution import (
     grid_contribution_item,
     grid_contribution_payload,
     grid_payload_entry,
 )
-from edibert.editor.house import HOUSE_GRID_AREA, GridDraft, HouseSettings
-from edibert.editor.invoice import invoice_check
-from edibert.errors import EdibertError, ErrorCode
-from edibert.exchange import (
+from tared.editor.house import HOUSE_GRID_AREA, GridDraft, HouseSettings
+from tared.editor.invoice import invoice_check
+from tared.errors import ErrorCode, TaredError
+from tared.exchange import (
     DB_ID,
     ExchangeClient,
     ExchangeConfig,
@@ -24,7 +24,7 @@ from edibert.exchange import (
     payload_version,
     used_grid_ref,
 )
-from edibert.gridfee import (
+from tared.gridfee import (
     CATALOG,
     USER,
     area_document,
@@ -33,15 +33,15 @@ from edibert.gridfee import (
     resolve_grid_fee,
     user_area_entry,
 )
-from edibert.identity import (
+from tared.identity import (
     entry_version,
     grid_area_version,
     grid_db_ref_for,
     grid_differs_from_db,
 )
-from edibert.migration import migrate, plan_migration
-from edibert.series import tariff_price_series
-from edibert.tariff import IMPORT, evaluate, parse_tariff
+from tared.migration import migrate, plan_migration
+from tared.series import tariff_price_series
+from tared.tariff import IMPORT, evaluate, parse_tariff
 
 SNAP = {
     "id": "SNAP", "label": "Summer low", "status": "verordnet", "months": [4, 5, 6, 7, 8, 9],
@@ -74,7 +74,7 @@ def fee(document=DOC, area_id="AT-Q", origin=CATALOG, **config):
 
 
 def code_of(func, *args, **kwargs):
-    with pytest.raises(EdibertError) as err:
+    with pytest.raises(TaredError) as err:
         func(*args, **kwargs)
     return err.value.code
 
@@ -201,7 +201,7 @@ def test_copy_as_own_values_keeps_the_version_and_tells_when_it_differs():
 def test_package_needs_a_check_on_every_grid_area():
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-    from edibert.package import build_package, public_key_text, verify_package
+    from tared.package import build_package, public_key_text, verify_package
 
     key = Ed25519PrivateKey.generate()
     keys = {"k": public_key_text(key.public_key())}
@@ -333,7 +333,7 @@ def test_grid_submit_route_and_grid_templates():
 
     client = ExchangeClient(ExchangeConfig("https://db.test"), send, env={})
     answer = client.submit(payload)
-    assert seen[0][1].endswith("/edibert/v1/grid_areas") and seen[0][2]["version"] == version
+    assert seen[0][1].endswith("/tared/v1/grid_areas") and seen[0][2]["version"] == version
     assert answer.db_ref.id == "AT/grid/shared_q"
     (template,) = client.list_templates("AT", "grid").templates
     assert template.tariff == {} and entry_version(template.entry()) == version

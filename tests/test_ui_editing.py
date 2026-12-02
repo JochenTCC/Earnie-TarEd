@@ -14,7 +14,7 @@ from overview_helpers import labels, open_own, run_action, select_keys, show_vie
 from streamlit.testing.v1 import AppTest
 from test_ui_app import create_fixed_tariff, start, widget_key
 
-from edibert.ui.config import ENV_CATALOG, ENV_DATA_DIR, ENV_LANG
+from tared.ui.config import ENV_CATALOG, ENV_DATA_DIR, ENV_LANG
 
 
 @pytest.fixture
