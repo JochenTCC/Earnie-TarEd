@@ -33,7 +33,7 @@ Not ported from Earnie (Earnie-specific): test-health scripts, branching playboo
 
 ## SonarCloud
 
-CI scans `main` and pull requests (`.github/workflows/sonarcloud.yml`, `sonar-project.properties`, project key `JochenTCC_Edibert`). It needs a SonarCloud project and a `SONAR_TOKEN` repository secret, which the user sets up; do not create or change either. Local runs do not call Sonar. The snapshot is part of the quality gate skill.
+CI scans `main` and pull requests (`.github/workflows/sonarcloud.yml`, `sonar-project.properties`, project key `JochenTCC_Earnie-TarEd`). It needs a SonarCloud project and a `SONAR_TOKEN` repository secret, which the user sets up; do not create or change either. Local runs do not call Sonar. The snapshot is part of the quality gate skill.
 
 ## Tests
 

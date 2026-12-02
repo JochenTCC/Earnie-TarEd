@@ -73,7 +73,7 @@ Files over the hard limit and functions > 60 LOC are in-gate work. Split in boun
 
 ## 6. SonarCloud snapshot
 
-CI scans `main` and pull requests (`.github/workflows/sonarcloud.yml`). **Do not** re-run Sonar or `pytest --cov` locally for this step. Open the SonarCloud project (`JochenTCC_Edibert`) on the `main` commit this `.r` is based on.
+CI scans `main` and pull requests (`.github/workflows/sonarcloud.yml`). **Do not** re-run Sonar or `pytest --cov` locally for this step. Open the SonarCloud project (`JochenTCC_Earnie-TarEd`) on the `main` commit this `.r` is based on.
 
 | Record | Rule |
 |--------|------|
