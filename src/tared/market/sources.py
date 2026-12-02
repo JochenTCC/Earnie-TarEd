@@ -37,6 +37,7 @@ ENTSOE_EIC = {"AT": "10YAT-APG------L", "DE-LU": "10Y1001A1001A82H", "CH": "10YC
 _ENTSOE_NS = {"p": "urn:iec62325.351:tc57wg16:451-3:publicationdocument:7:3"}
 _ENTSOE_STEP_MIN = {"PT15M": 15, "PT60M": 60}
 _ENTSOE_STAMP = "%Y-%m-%dT%H:%MZ"
+_ENTSOE_DAY_AHEAD_SEQUENCE = "1"  # SDAC; AT also has EXAA as sequence 2
 
 HttpGet = Callable[[str, Mapping[str, str], float], str]
 Prices = dict[datetime, float]
@@ -161,19 +162,34 @@ def _entsoe_period(period: ET.Element, table: Prices) -> None:
         _expand(table, start + timedelta(minutes=step_min * (position - 1)), timedelta(minutes=step_min), current / 10)
 
 
+def _entsoe_sequence(series: ET.Element) -> str:
+    """The series' classification sequence; a document without the element has only one auction."""
+    return _entsoe_text(series, "p:classificationSequence_AttributeInstanceComponent.position") or _ENTSOE_DAY_AHEAD_SEQUENCE
+
+
 def parse_entsoe(text: str) -> Prices:
-    """ENTSO-E A44 ``Publication_MarketDocument``; finer resolutions win over coarser ones."""
+    """ENTSO-E A44 ``Publication_MarketDocument``; finer resolutions win over coarser ones.
+
+    Only classification sequence 1 counts: the single European day-ahead auction (SDAC), which the
+    other sources publish too. Austria has a second auction (EXAA, sequence 2) that ENTSO-E publishes
+    hours earlier and with other prices; taking it would fill tomorrow before SDAC is known.
+    """
+    all_series: list[ET.Element] = []
     try:
         root = ET.fromstring(text)
         if "Acknowledgement" in root.tag:
             reason = next((node.text for node in root.iter() if node.tag.endswith("}text") and node.text), root.tag)
             raise SourceError(f"ENTSO-E: {reason}")
-        periods = [period for series in root.findall("p:TimeSeries", _ENTSOE_NS) for period in series.findall("p:Period", _ENTSOE_NS)]
+        all_series = root.findall("p:TimeSeries", _ENTSOE_NS)
+        day_ahead = [series for series in all_series if _entsoe_sequence(series) == _ENTSOE_DAY_AHEAD_SEQUENCE]
+        periods = [period for series in day_ahead for period in series.findall("p:Period", _ENTSOE_NS)]
         table: Prices = {}
         for period in sorted(periods, key=lambda item: _entsoe_text(item, "p:resolution") == "PT15M"):
             _entsoe_period(period, table)
     except (ET.ParseError, ValueError) as exc:
         raise SourceError(f"unexpected ENTSO-E answer: {exc}") from exc
+    if not table and all_series:
+        raise SourceError(f"ENTSO-E returned no price of classification sequence {_ENTSOE_DAY_AHEAD_SEQUENCE} (day-ahead auction)")
     if not table:
         raise SourceError("ENTSO-E returned no price")
     return table

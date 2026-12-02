@@ -37,13 +37,22 @@ def awattar_json(start: datetime, hours: int, price=lambda index: 90.0 + index) 
     return json.dumps({"object": "list", "data": entries})
 
 
-def entsoe_xml(periods: list[tuple[str, str, str, dict[int, float]]]) -> str:
-    """``periods``: (start, end, resolution, {position: EUR/MWh}) as ENTSO-E writes them (A03)."""
+def entsoe_xml(periods: list[tuple]) -> str:
+    """``periods``: (start, end, resolution, {position: EUR/MWh}[, sequence]) as ENTSO-E writes them (A03).
+
+    ``sequence`` is the ``classificationSequence_AttributeInstanceComponent.position`` of the series
+    (AT: 1 = SDAC, 2 = the earlier EXAA auction); without it the element is left out.
+    """
     series = ""
-    for start, end, resolution, points in periods:
+    for start, end, resolution, points, *rest in periods:
         body = "".join(f"<Point><position>{pos}</position><price.amount>{value}</price.amount></Point>" for pos, value in points.items())
+        sequence = (
+            f"<classificationSequence_AttributeInstanceComponent.position>{rest[0]}</classificationSequence_AttributeInstanceComponent.position>"
+            if rest
+            else ""
+        )
         series += (
-            f"<TimeSeries><curveType>A03</curveType><Period><timeInterval><start>{start}</start><end>{end}</end></timeInterval>"
+            f"<TimeSeries>{sequence}<curveType>A03</curveType><Period><timeInterval><start>{start}</start><end>{end}</end></timeInterval>"
             f"<resolution>{resolution}</resolution>{body}</Period></TimeSeries>"
         )
     return f'<Publication_MarketDocument xmlns="{ENTSOE_NS}">{series}</Publication_MarketDocument>'

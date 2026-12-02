@@ -72,6 +72,21 @@ def test_entsoe_finer_resolution_wins_over_coarser():
     assert [prices[START + SLOT * i] for i in range(4)] == [1.0, 2.0, 3.0, 4.0]
 
 
+def test_entsoe_only_the_first_classification_sequence_counts():
+    # AT 2026-12-03: sequence 2 (EXAA, published before SDAC) had 1102.76 EUR/MWh where SDAC had 815.5.
+    quarter = "2026-12-14T23:00Z", "2026-12-15T00:00Z", "PT15M"
+    for order in ((1, 2), (2, 1)):
+        xml = entsoe_xml([(*quarter, {1: 815.5, 2: 815.5, 3: 815.5, 4: 815.5}, 1) if seq == 1 else (*quarter, {1: 1102.76, 2: 1102.76, 3: 1102.76, 4: 1102.76}, 2) for seq in order])
+        prices = parse_entsoe(xml)
+        assert [prices[START + SLOT * i] for i in range(4)] == [81.55] * 4
+
+
+def test_entsoe_with_only_a_later_classification_sequence_has_no_price():
+    xml = entsoe_xml([("2026-12-14T23:00Z", "2026-12-15T00:00Z", "PT15M", {1: 1102.76}, 2)])
+    with pytest.raises(SourceError, match="classification sequence 1"):
+        parse_entsoe(xml)
+
+
 def test_entsoe_acknowledgement_is_a_source_error_with_the_reason():
     ack = '<Acknowledgement_MarketDocument xmlns="x"><Reason><code>999</code><text>No matching data found</text></Reason></Acknowledgement_MarketDocument>'
     with pytest.raises(SourceError, match="No matching data"):

@@ -81,6 +81,18 @@ def test_after_the_publish_hour_tomorrow_is_required_and_awattar_can_complete_it
     assert codes(data) == []
 
 
+def test_tomorrow_from_a_later_auction_sequence_does_not_complete_the_cache(tmp_path):
+    # ENTSO-E publishes AT's EXAA auction (sequence 2) before SDAC (sequence 1); before SDAC is there,
+    # tomorrow must stay missing instead of being cached as complete with the other auction's prices.
+    today = ("2026-12-14T23:00Z", "2026-12-15T23:00Z", "PT60M", dict.fromkeys(range(1, 25), 50.0))
+    tomorrow = ("2026-12-15T23:00Z", "2026-12-16T23:00Z", "PT60M", dict.fromkeys(range(1, 25), 1100.0))
+    web = FakeWeb(entsoe=entsoe_xml([(*today, 1), (*today, 2), (*tomorrow, 2)]), energy_charts=full_day_ahead(24))
+    data = service(tmp_path, web, token="t").load(VIENNA, AFTERNOON)
+    assert data.complete is False
+    assert max(data.prices.values()) == 5.0
+    assert WarningCode.MARKET_DATA_INCOMPLETE in codes(data)
+
+
 def test_old_cache_without_tomorrow_triggers_a_new_request_after_noon(tmp_path):
     service(tmp_path, FakeWeb(energy_charts=full_day_ahead(24))).load(VIENNA, MORNING)
     web = FakeWeb(energy_charts=full_day_ahead(48))
