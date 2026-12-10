@@ -29,7 +29,7 @@ Not ported from Earnie (Earnie-specific): test-health scripts, branching playboo
 
 ## Backlog
 
-`backlog/Backlog.md` (open features, `0.1.a`… up to `0.1.r` and release `0.1.0`), `backlog/Backlog-Bugfixes.md`, `backlog/Backlog-Erledigt.md`. Backlog files are **English**. Mapping to the development document: T1 = `0.1.a`, T2 = `0.1.b`, T3 = `0.1.c`, T4/T4b = `0.1.d`.
+`backlog/Backlog.md` (open features, work chapters `0.1.a`…, quality gate `1.0.r` and release `1.0.0`), `backlog/Backlog-Bugfixes.md`, `backlog/Backlog-Erledigt.md`. Backlog files are **English**. Mapping to the development document: T1 = `0.1.a`, T2 = `0.1.b`, T3 = `0.1.c`, T4/T4b = `0.1.d`.
 
 ## SonarCloud
 

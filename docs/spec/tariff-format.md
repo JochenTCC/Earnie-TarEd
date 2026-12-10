@@ -148,7 +148,7 @@ The stand-alone editor stores the chosen area as `grid_area_id` in `house.json` 
 
 ## 5b. Capacity charge (`capacity_charges`)
 
-**Status:** engine implemented (`0.1.q`, class B in section 7); editor, Home Assistant publishing and the tariff comparison follow (backlog `0.+1`). Models the Austrian grid-fee reform (SNE-G-V, BGBl. II Nr. 299/2026, in force 2027-01-01, introduction per grid area until 2028-06-30): part of the grid fee is billed per month on the **highest quarter-hour average import power** of the calendar month. The SNE-G-V fixes the structure (Netzebene 7: monthly capacity prices in cent per kW, one up to 10 kW and one above, minimum 2 kW); the prices per grid area come with the SNE-T-V and are not final as of 2026-10. All numbers below are placeholders.
+**Status:** engine implemented (`0.1.q`, class B in section 7); editor, Home Assistant publishing and the tariff comparison follow (backlog `1.+1`). Models the Austrian grid-fee reform (SNE-G-V, BGBl. II Nr. 299/2026, in force 2027-01-01, introduction per grid area until 2028-06-30): part of the grid fee is billed per month on the **highest quarter-hour average import power** of the calendar month. The SNE-G-V fixes the structure (Netzebene 7: monthly capacity prices in cent per kW, one up to 10 kW and one above, minimum 2 kW); the prices per grid area come with the SNE-T-V and are not final as of 2026-10. All numbers below are placeholders.
 
 ### Principles
 
