@@ -2,6 +2,11 @@
 
 Archive of completed work. Open todos → [Backlog.md](Backlog.md) · Bugfixes → [Backlog-Bugfixes.md](Backlog-Bugfixes.md).
 
+### Bugfix — ENTSO-E: AT's EXAA auction taken as day-ahead price (2026-12-10)
+
+- [x] **ENTSO-E: AT's EXAA auction taken as day-ahead price** *(found in Earnie production, 2026-12-02)* — the ENTSO-E A44 answer for AT has two series: `classificationSequence` 1 (SDAC, the price the other sources publish) and 2 (EXAA, published about two hours earlier with other prices). `parse_entsoe` merged every series, so before SDAC was on ENTSO-E tomorrow was filled with EXAA prices (2026-12-03 17:15: 1102.76 instead of 815.5 EUR/MWh), the cache counted as complete and was never asked again. Fix: only sequence 1 counts (a series without the element counts as 1); an answer with only other sequences is a `SourceError`, so the chain goes on to Energy-Charts / aWATTar. Tests `tests/test_market_sources.py::test_entsoe_only_the_first_classification_sequence_counts`, `::test_entsoe_with_only_a_later_classification_sequence_has_no_price`, `tests/test_market_service.py::test_tomorrow_from_a_later_auction_sequence_does_not_complete_the_cache`. Acceptance: with the fix in Earnie, between about 10:30 and 12:45 the next day stays without ENTSO-E prices (forecast), and after SDAC its prices match Energy-Charts.
+  - **Verified (2026-12-10, maintainer):** in Earnie production: before noon the next day has no ENTSO-E prices (forecast), after SDAC its prices match Energy-Charts AT.
+
 ### Bugfix — new tariff kept the step of the previous one (2026-11-26)
 
 - [x] **New tariff kept the step of the previous one** *(found by the field-by-field AppTests, 2026-11-22)* — `state.adopt()` reset `ui.step` but not the step radio's own widget value, so "New" while in step 4 opened the new tariff in step 4. Fix: `adopt()` drops the radio key (`state.STEP_RADIO`), the radio starts at step 1 again. Test `tests/test_ui_editing.py::test_new_tariff_starts_at_step_one`. Acceptance: in the browser, open step 4, click "New import tariff", step 1 is shown.

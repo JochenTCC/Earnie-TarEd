@@ -12,7 +12,6 @@ Group open bugs by topic chapters (`## Bug <Topic>`). Each code bugfix gets a re
 
 Fix is implemented and committed, acceptance (real tariff check, Home Assistant test, reporter confirmation) is outstanding. Do not archive before acceptance.
 
-- [ ] **ENTSO-E: AT's EXAA auction taken as day-ahead price** *(found in Earnie production, 2026-12-02)* — the ENTSO-E A44 answer for AT has two series: `classificationSequence` 1 (SDAC, the price the other sources publish) and 2 (EXAA, published about two hours earlier with other prices). `parse_entsoe` merged every series, so before SDAC was on ENTSO-E tomorrow was filled with EXAA prices (2026-12-03 17:15: 1102.76 instead of 815.5 EUR/MWh), the cache counted as complete and was never asked again. Fix: only sequence 1 counts (a series without the element counts as 1); an answer with only other sequences is a `SourceError`, so the chain goes on to Energy-Charts / aWATTar. Tests `tests/test_market_sources.py::test_entsoe_only_the_first_classification_sequence_counts`, `::test_entsoe_with_only_a_later_classification_sequence_has_no_price`, `tests/test_market_service.py::test_tomorrow_from_a_later_auction_sequence_does_not_complete_the_cache`. Acceptance: with the fix in Earnie, between about 10:30 and 12:45 the next day stays without ENTSO-E prices (forecast), and after SDAC its prices match Energy-Charts.
 
 ## New Bugs (do not remove - even if empty)
 
