@@ -64,6 +64,11 @@ Mapping to the development document: T1 = `0.1.a`, T2 = `0.1.b`, T3 = `0.1.c`, T
 
 ### Version 1.+1
 
+- [ ] **Dynamic tariffs tied to a standard tariff (EKZ)** `[feat]` *(added 2026-12-19, for a later look at the Swiss market)*: EKZ's dynamic energy tariff follows the day-ahead price only in its shape; per day the standard load profile costs the same as with the standard tariff, capped at ± 5 Rp./kWh. The dynamic grid tariff works the same way with the forecast grid load. The format has no such type, so Earnie's catalog entry prices pure spot, at a wrong level; the setup assistant of Earnie uses that entry as the dynamic tariff for Switzerland.
+  - Candidates: read the published quarter-hour prices (`https://api.tariffs.ekz.ch/`, next day from 18:00) as a price source, or compute the daily shift from the day-ahead price, the standard tariff and the standard load profile. The API is exact for live use; a study of past years needs the computation.
+  - Decide with the viability study for Switzerland and Liechtenstein whether the market justifies it; needs the currency fix (`Backlog-Bugfixes.md`, *Swiss tariffs mix CHF and EUR*).
+  - **Done:** an EKZ tariff prices a day within rounding of the published API prices, with a test on a recorded day.
+
 - [ ] **Soft defaults in one place (design pattern from Earnie)** `[dev]` *(added 2026-10-31)*: Earnie keeps its house profile soft defaults as `"default"` keys in `share/config/house_profiles.schema.json`; one helper (`house_config/profile_schema_defaults.py`) reads them for UI seeding and normalizers and raises when a field has no default, instead of literals spread over parser, UI and helpers. Apply the same pattern in Earnie-TarEd
   - **Adapted to Earnie-TarEd:** the parser's field tables are the source of truth and `schema.py` generates `tariff.schema.json` from them, so the default goes into the field table, the generated schema emits it as `"default"`, and the editor (`editor/model.py`, `editor/templates.py`, Streamlit UI) and the loaders read it through one getter that fails loud for a field without a default
   - **Audit first:** list every soft default in parser, editor, house settings, grid-fee and publisher config (`.get(key, <literal>)`, dataclass defaults, UI widget seeds); mark UI/parser drift (different numbers for the same field) and decide each value before moving it
