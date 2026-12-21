@@ -184,7 +184,7 @@
   "ui.mtu_short.15min": "quarter-hourly",
   "ui.mtu_short.60min": "hourly",
   "ui.preview_mtu": "Settlement: {interval}",
-  "ui.monthly_hint": "One price per month. A missing month stops the calculation instead of guessing.",
+  "ui.monthly_hint": "One price per month. For a missing month the price of the same month of the previous year is used, else that of the previous month, and a warning is shown. If neither exists, the calculation stops.",
   "ui.vat_included": "Prices include VAT",
   "ui.vat_percent": "VAT (%)",
   "ui.vat_hint_spot": "Market-price tariffs usually state net prices plus VAT.",

@@ -49,3 +49,18 @@ def test_every_warning_code_has_a_text(language):
     catalog = load_catalog(language)
     for code in WarningCode:
         assert f"warning.{code.value}" in catalog, f"warning.{code.value} missing ({language})"
+
+
+@pytest.mark.parametrize(
+    ("language", "stale", "expected"),
+    [
+        ("en", "instead of guessing", ("previous year", "previous month", "warning")),
+        ("de", "statt zu raten", ("Vorjahres", "Vormonat", "Warnung")),
+    ],
+)
+def test_monthly_hint_describes_the_fallback(language, stale, expected):
+    """Regression: the hint still said a missing month stops the calculation (stale since 0.1.g)."""
+    hint = load_catalog(language)["ui.monthly_hint"]
+    assert stale not in hint
+    for word in expected:
+        assert word in hint
