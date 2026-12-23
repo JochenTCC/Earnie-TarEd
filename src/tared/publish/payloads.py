@@ -1,4 +1,4 @@
-"""MQTT topics and JSON payloads. Prices are published in EUR/kWh (Nordpool/evcc style)."""
+"""MQTT topics and JSON payloads. Prices are published in EUR/kWh (Nordpool/evcc style), CHF tariffs in CHF/kWh."""
 
 from __future__ import annotations
 
@@ -9,11 +9,15 @@ from typing import Any
 from tared.market.service import MarketData
 from tared.market.sources import source_label
 from tared.series import PricePoint
+from tared.tariff import EUR
 
-UNIT = "EUR/kWh"
 ONLINE = "online"
 OFFLINE = "offline"
 _DECIMALS = 5
+
+
+def unit(currency: str) -> str:
+    return f"{currency}/kWh"
 
 
 def eur(cent: float) -> float:
@@ -79,6 +83,7 @@ def attributes(
     now: datetime,
     tomorrow_valid: bool,
     market: MarketData | None,
+    currency: str = EUR,
     catalog: dict[str, Any] | None = None,
     grid_fixed: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
@@ -95,7 +100,7 @@ def attributes(
         "tariff_id": tariff_id,
         "label": label,
         "direction": direction,
-        "unit": UNIT,
+        "unit": unit(currency),
         "resolution_min": resolution_min,
         "current_cent_kwh": current.cent if current else None,
         "components": components(current),
@@ -121,7 +126,7 @@ def state_payload(point: PricePoint | None) -> str:
     return "" if point is None else str(eur(point.cent))
 
 
-def discovery_payload(*, base: str, direction: str, tariff_id: str, label: str) -> dict[str, Any]:
+def discovery_payload(*, base: str, direction: str, tariff_id: str, label: str, currency: str = EUR) -> dict[str, Any]:
     """Home Assistant MQTT discovery for one price sensor."""
     return {
         "name": label,
@@ -133,7 +138,7 @@ def discovery_payload(*, base: str, direction: str, tariff_id: str, label: str) 
             {"topic": topic(base, direction, tariff_id, "availability")},
         ],
         "availability_mode": "all",
-        "unit_of_measurement": UNIT,
+        "unit_of_measurement": unit(currency),
         "suggested_display_precision": 4,
         "icon": "mdi:flash",
         "device": {"identifiers": ["tared"], "name": "Earnie-TarEd", "manufacturer": "Earnie-TarEd"},

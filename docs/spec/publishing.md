@@ -36,6 +36,7 @@ Deviation from Earnie: Earnie places a stale cache before aWATTar by time; Earni
 
 1. Market data is loaded only if some configured tariff `uses_market_price`.
 2. Per tariff, `tariff_price_series` is evaluated from local midnight today to the end of tomorrow. For market tariffs the end is the end of today if tomorrow is not fully covered (`tomorrow_valid: false`). If today is not covered the tariff goes offline: availability `offline`, no state, error reported (`MARKET_DATA_UNAVAILABLE`). Other tariffs are not affected.
+   For a CHF tariff that uses market prices the publisher also loads the EUR/CHF rates ([api.md](api.md), *Exchange rate EUR/CHF*); without a rate that tariff goes offline (`EXCHANGE_RATE_UNAVAILABLE`).
 3. The grid fee of `house.json` is applied to import tariffs only.
 4. `forecast` (optional): the forecaster is called for `[end of exact series, + hours)`; its market prices are merged over the known ones and the tariff is evaluated with `forecast_from`. Forecast points are published only in `forecast`. A failing plug-in gives `FORECAST_FAILED`; exact prices stay.
 
@@ -43,9 +44,9 @@ Deviation from Earnie: Earnie places a stale cache before aWATTar by time; Earni
 
 ## Topics and payloads
 
-* State: price of the current interval in EUR/kWh, rounded to 5 decimals (cent / 100). Empty if no interval matches.
+* State: price of the current interval in EUR/kWh (a CHF tariff: CHF/kWh), rounded to 5 decimals (cent / 100). Empty if no interval matches.
 * `raw_today`, `raw_tomorrow`, `forecast`: lists of `{start, end, value}`; `start`/`end` ISO 8601 with the house offset.
-* Discovery: one `sensor` per tariff, `unit_of_measurement: EUR/kWh`, `availability_mode: all` over the bridge status and the tariff availability, one device "Earnie-TarEd". No `device_class` (Home Assistant's `monetary` class does not allow a per-kWh unit).
+* Discovery: one `sensor` per tariff, `unit_of_measurement: EUR/kWh` (a CHF tariff: `CHF/kWh`), `availability_mode: all` over the bridge status and the tariff availability, one device "Earnie-TarEd". No `device_class` (Home Assistant's `monetary` class does not allow a per-kWh unit).
 * All messages are retained, QoS 1. Credentials come from environment variables named in `publish.json`; the file never holds a secret.
 * Removing a tariff from `publish.json` does not delete its retained topics.
 

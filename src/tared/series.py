@@ -17,7 +17,15 @@ from tared.checks import check_grid_fee, check_tariff
 from tared.context import PricingContext
 from tared.errors import ErrorCode, TaredError, TaredWarning
 from tared.gridfee import GridFee
-from tared.tariff import IMPORT, PriceResult, Tariff, evaluate
+from tared.tariff import (
+    EUR,
+    IMPORT,
+    PriceResult,
+    Tariff,
+    evaluate,
+    market_in_tariff_currency,
+    version_at,
+)
 
 RESOLUTIONS = (15, 30, 60)
 QUALITY_EXACT = "exact"
@@ -31,8 +39,8 @@ class PricePoint:
     """One price interval. ``cent`` = ``supplier_cent`` + ``grid_cent`` + ``vat_cent`` (rounded).
 
     ``grid_cent`` is net. For a gross tariff ``supplier_cent`` already includes VAT, so ``vat_cent`` is the VAT
-    on the grid fee only. ``market_cent`` is the market price the tariff used (after hourly settlement, mean over
-    the point), ``None`` for a tariff that uses none. ``method`` is ``exact`` or, for a forecast point, the
+    on the grid fee only. ``market_cent`` is the market price the tariff used (after hourly settlement, in the
+    tariff's currency, mean over the point), ``None`` for a tariff that uses none. ``method`` is ``exact`` or, for a forecast point, the
     ``forecast_method`` the caller named (``mirror``, ``hold``, a plug-in name; ``None`` if it named none).
     """
 
@@ -164,7 +172,7 @@ def _point(
     )
 
 
-def _distinct(notes: list[TaredWarning]) -> list[TaredWarning]:
+def distinct_notes(notes: list[TaredWarning]) -> list[TaredWarning]:
     """Each warning once (a fallback month repeats in every slot of the month), in order of first sight."""
     seen: set[tuple[str, tuple[tuple[str, str], ...]]] = set()
     result = []
@@ -189,12 +197,16 @@ def tariff_price_series(
     capabilities: Collection[str] | None = None,
     forecast_method: str | None = None,
     capacity_state: CapacityState | None = None,
+    exchange_rates: Mapping[tuple[int, int], float] | None = None,
+    market_currency: str = EUR,
 ) -> PriceSeries:
     """Prices from ``start`` (inclusive) to ``end`` (exclusive) at the requested resolution.
 
     ``market`` holds the day-ahead price (cent/kWh) per 15-minute slot start. Slots at or after
     ``forecast_from`` are marked ``forecast`` when the tariff depends on market prices, with
     ``forecast_method`` as their ``method``. A missing price is an error; nothing is carried over or invented.
+    ``market`` is in ``market_currency`` (every source: EUR). A CHF tariff that uses it needs ``exchange_rates``
+    (CHF per EUR by local year and month), else ``EXCHANGE_RATE_MISSING``.
     A monthly rate taken from another month (Earnie's fallback) is in ``warnings`` as ``MONTH_RATE_FALLBACK``,
     once per requested month.
 
@@ -211,12 +223,14 @@ def tariff_price_series(
     size = resolution_min // 15
     evaluated = []
     for slot in slots:
-        market_cent = _market_for(tariff, slot, ctx, table)
-        result = evaluate(tariff, slot, ctx, market_cent, grid_fee)
+        local = ctx.to_local(slot)
+        version = version_at(tariff, local.date())
+        market_cent = market_in_tariff_currency(version, local, _market_for(tariff, slot, ctx, table), exchange_rates, market_currency)
+        result = evaluate(tariff, slot, ctx, market_cent, grid_fee, market_currency=version.price_currency)
         evaluated.append((slot, result, _is_forecast(tariff, slot, forecast_utc), market_cent))
     points = tuple(_point(evaluated[i : i + size], ctx, size, forecast_method) for i in range(0, len(evaluated), size))
     fallbacks = [note for item in evaluated for note in item[1].warnings]
-    notes = check_tariff(tariff, capabilities) + (check_grid_fee(grid_fee) if grid_fee else []) + _distinct(fallbacks)
+    notes = check_tariff(tariff, capabilities) + (check_grid_fee(grid_fee) if grid_fee else []) + distinct_notes(fallbacks)
     capacity = None
     if grid_fee is not None and grid_fee.capacity and tariff.direction == IMPORT:
         capacity = tuple(capacity_block(grid_fee.capacity, grid_fee.area_id, capacity_state, ctx, start, end))

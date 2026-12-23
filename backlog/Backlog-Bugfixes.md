@@ -14,10 +14,11 @@ Fix is implemented and committed, acceptance (real tariff check, Home Assistant 
 
 - [ ] **Editor hint on missing months is stale** *(found in Earnie P7 S1, 2026-10-27; fixed 2026-12-21, check in the browser open)* — `ui.monthly_hint` (en, de) said a missing month stops the calculation; since `0.1.g` the rate of the same month of the previous year, else of the previous month is used with the warning `MONTH_RATE_FALLBACK`. Both catalogs now say so, like the user manual. Test: `tests/test_i18n_catalogs.py::test_monthly_hint_describes_the_fallback`.
   - **Acceptance:** the monthly prices step of a new tariff shows the new text (de and en).
+- [ ] **Swiss tariffs mix CHF and EUR** *(found 2026-12-19 while entering Swiss tariffs; fixed 2026-12-23, not released)* — market prices (always EUR) were added to a CHF tariff's Rappen one to one. They are now converted with the monthly mean rate of the Swiss customs office BAZG (`api.exchange_rates`, cache per data folder); a missing rate is an error, a month without a rate yet takes the last known one with a warning. A tariff with `land: CH` and no `currency` counts as CHF; the publisher names `CHF/kWh`. Tests: `tests/test_chf_market_regression.py`.
+  - **Acceptance:** a real LKWfree invoice month matches. Earnie must pass `exchange_rates` when it raises its pin; until then it prices CHF spot tariffs one to one, after it without the rates they fail with `EXCHANGE_RATE_MISSING`.
 
 ## New Bugs (do not remove - even if empty)
 
-- [ ] **Swiss tariffs mix CHF and EUR** *(found 2026-12-19 while entering Swiss tariffs)* — every market source delivers EUR/MWh, also for zone `CH`, but a tariff with `currency: CHF` adds its settlement fee (Rp.) to the EUR cents and the sum is used as if it were one currency. Failure case: LKWfree (EPEX Spot CH + 1.40 Rp.) is off by the exchange rate on the spot part, and a fixed CHF tariff is compared with a spot tariff in EUR. Decide the source of the rate (LKW bills with the monthly mean rate of the Swiss customs office BAZG), convert or fail loud; regression test: a CHF spot tariff with a known rate.
 
 ## Minor improvements (do not remove - even if empty)
 - [ ] The entry "Feiertage zählen" on 4. Erweitert can be removed - it's easier for user to include Feiertage in Zeitfenster for Sonntage

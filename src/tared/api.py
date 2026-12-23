@@ -66,6 +66,7 @@ from tared.identity import (
     tariff_version,
 )
 from tared.market.archive import MarketArchive, MarketRange, known_at, market_range
+from tared.market.exchange_rate import ExchangeRates, load_exchange_rates
 from tared.market.forecast import (
     METHOD_HOLD,
     METHOD_MIRROR,
@@ -145,6 +146,7 @@ __all__ = [
     "DbRef",
     "EntryChange",
     "ErrorCode",
+    "ExchangeRates",
     "Forecaster",
     "GridArea",
     "GridFee",
@@ -186,6 +188,7 @@ __all__ = [
     "check_overdue",
     "differs_from_db",
     "evaluate",
+    "exchange_rates",
     "flat_user_grid_area",
     "grid_area_identity",
     "grid_area_version",
@@ -295,6 +298,18 @@ def market_live(
         zone, Path(data_dir), entsoe_token=entsoe_token, get=get or http_get, timeout=timeout, history_days=history_days
     )
     return service.load(tz, now)
+
+
+def exchange_rates(
+    start: datetime, end: datetime, data_dir: Path, tz: ZoneInfo, *, get: HttpGet | None = None, timeout: float = 30, now: datetime | None = None
+) -> ExchangeRates:
+    """CHF per EUR for every local month of ``[start, end)`` (aware times): monthly means of the Swiss customs office.
+
+    For tariffs with ``price_currency`` CHF that use market prices; pass ``ExchangeRates.rates`` as
+    ``exchange_rates`` to :func:`evaluate` or :func:`tariff_price_series`. A month that has no rate yet takes the
+    last known one (``EXCHANGE_RATE_FALLBACK`` in ``notes``); no rate is ``EXCHANGE_RATE_UNAVAILABLE``.
+    """
+    return load_exchange_rates(start, end, Path(data_dir), tz, get=get or http_get, timeout=timeout, now=now)
 
 
 def pricing_context(timezone: str, land: str | None = None, region: str | None = None) -> PricingContext:

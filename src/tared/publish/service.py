@@ -17,6 +17,7 @@ from tared.errors import ErrorCode, TaredError, TaredWarning, WarningCode
 from tared.exchange import ExchangeClient, exchange_config_from_env
 from tared.gridfee import GridFeeCatalog
 from tared.legacy import check_environment
+from tared.market.exchange_rate import load_exchange_rates
 from tared.market.forecast import Forecaster
 from tared.market.service import MarketData, MarketService, window_slots
 from tared.market.sources import HttpGet, http_get, zone_for_land
@@ -37,9 +38,14 @@ from tared.publish.forecasters import (
     load_forecaster,
 )
 from tared.publish.mqtt import MqttLink, connect
-from tared.series import PricePoint, grid_fixed_block, tariff_price_series
+from tared.series import (
+    PricePoint,
+    distinct_notes,
+    grid_fixed_block,
+    tariff_price_series,
+)
 from tared.store import TariffSet, load_tariffs
-from tared.tariff import IMPORT, Tariff
+from tared.tariff import CHF, IMPORT, Tariff
 
 log = logging.getLogger(__name__)
 
@@ -84,6 +90,7 @@ class Publisher:
         self.reload = reload
         self.tz = ZoneInfo(house.timezone)
         self.ctx = house.context()
+        self.rate_notes: list[TaredWarning] = []
         self._take(tariffs)
 
     def _take(self, tariffs: TariffSet) -> None:
@@ -96,7 +103,7 @@ class Publisher:
         """Home Assistant discovery for every configured tariff, and the bridge status."""
         base, prefix = self.config.mqtt.base_topic, self.config.mqtt.discovery_prefix
         for ref, tariff in self.items:
-            body = payloads.discovery_payload(base=base, direction=ref.direction, tariff_id=ref.id, label=tariff.label)
+            body = payloads.discovery_payload(base=base, direction=ref.direction, tariff_id=ref.id, label=tariff.label, currency=tariff.price_currency)
             self.link.publish(payloads.discovery_topic(prefix, ref.direction, ref.id), payloads.encode(body))
         self.link.publish(payloads.bridge_status_topic(base), payloads.ONLINE)
 
@@ -111,6 +118,7 @@ class Publisher:
         self._exchange(now, report)
         local = now.astimezone(self.tz)
         data = self._market_data(local, report)
+        self.rate_notes = []
         for ref, tariff in self.items:
             try:
                 self._publish_tariff(ref, tariff, local, data, report)
@@ -118,6 +126,7 @@ class Publisher:
                 log.warning("Tariff %s is offline: %s", ref.id, err)
                 report.offline.append((ref.id, err))
                 self._put(ref, "availability", payloads.OFFLINE)
+        report.notes.extend(distinct_notes(self.rate_notes))
         return report
 
     def _exchange(self, now: datetime, report: CycleReport) -> None:
@@ -143,10 +152,11 @@ class Publisher:
 
     def _publish_tariff(self, ref: TariffRef, tariff: Tariff, local: datetime, data: MarketData | None, report: CycleReport) -> None:
         points, tomorrow_valid = self._points(tariff, local, data)
-        forecast = self._forecast(tariff, data, points, report)
+        forecast = self._forecast(tariff, local, data, points, report)
         body = payloads.attributes(
             tariff_id=ref.id, label=tariff.label, direction=ref.direction, resolution_min=self.config.resolution_min,
             points=points, forecast=forecast, now=local, tomorrow_valid=tomorrow_valid, market=data,
+            currency=tariff.price_currency,
             forecast_method=self._forecast_label() if forecast else None,
             catalog=self.exchange.status_block(ref, local.date()) if self.exchange else None,
             grid_fixed=grid_fixed_block(self.grid_fee) if self.grid_fee is not None and tariff.direction == IMPORT else None,
@@ -156,6 +166,14 @@ class Publisher:
         self._put(ref, "availability", payloads.ONLINE)
         report.published.append(ref.id)
         log.info("Published %s: %s ct/kWh", ref.id, body["current_cent_kwh"])
+
+    def _rates(self, tariff: Tariff, now: datetime, start: datetime, end: datetime) -> Mapping[tuple[int, int], float] | None:
+        """EUR/CHF per month for a CHF tariff on market prices; its notes go into the cycle's report."""
+        if tariff.price_currency != CHF or not tariff.uses_market_price:
+            return None
+        loaded = load_exchange_rates(start, end, self.market.path.parent, self.tz, get=self.market.get, timeout=self.market.timeout, now=now)
+        self.rate_notes.extend(loaded.notes)
+        return loaded.rates
 
     def _forecast_label(self) -> str | None:
         settings = self.config.forecast
@@ -178,12 +196,13 @@ class Publisher:
             tariff, self.ctx, day0, end,
             resolution_min=self.config.resolution_min,
             market=data.prices if data else None,
+            exchange_rates=self._rates(tariff, local, day0, end),
             grid_fee=self.grid_fee if tariff.direction == IMPORT else None,
             capabilities=set(self.house.capabilities),
         )  # fmt: skip
         return series.points, tomorrow_valid
 
-    def _forecast(self, tariff: Tariff, data: MarketData | None, points: tuple[PricePoint, ...], report: CycleReport) -> tuple[PricePoint, ...]:
+    def _forecast(self, tariff: Tariff, now: datetime, data: MarketData | None, points: tuple[PricePoint, ...], report: CycleReport) -> tuple[PricePoint, ...]:
         settings = self.config.forecast
         if self.forecaster is None or settings is None or data is None or not tariff.uses_market_price or not points:
             return ()
@@ -198,6 +217,7 @@ class Publisher:
                 tariff, self.ctx, start, end,
                 resolution_min=self.config.resolution_min,
                 market={**data.prices, **extra},
+                exchange_rates=self._rates(tariff, now, start, end),
                 forecast_from=start,
                 forecast_method=label,
                 grid_fee=self.grid_fee if tariff.direction == IMPORT else None,

@@ -10,7 +10,7 @@ python -m tared price --tariff examples/spot_evening_surcharge_cap.json \
     --at 2026-12-15T18:00 --tz Europe/Vienna --epex 10
 ```
 
-Gibt Basispreis, angewendete Regel, Netzentgelt und Endpreis aus. Tarife mit Regeln für bestimmte Tage brauchen `--land` und `--region`, weil Feiertage den Preis ändern können. Ein Börsentarif braucht `--epex` (ct/kWh).
+Gibt Basispreis, angewendete Regel, Netzentgelt und Endpreis aus. Tarife mit Regeln für bestimmte Tage brauchen `--land` und `--region`, weil Feiertage den Preis ändern können. Ein Börsentarif braucht `--epex` (ct/kWh). Für einen Tarif in Franken gibst du mit `--eur-chf` auch den Wechselkurs an (CHF je EUR, zum Beispiel `0.93`); auch `series` nimmt ihn an.
 
 ## Preisreihe
 

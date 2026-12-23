@@ -27,7 +27,7 @@ from tared.errors import TaredError
 from tared.gridfee import GridFee
 from tared.i18n import Translator
 from tared.report import grid_fixed_lines, price_lines
-from tared.tariff import IMPORT, Tariff, evaluate, monthly_rate
+from tared.tariff import CHF, IMPORT, Tariff, evaluate, monthly_rate
 from tared.ui import state, widgets
 from tared.ui.config import UiConfig
 
@@ -46,6 +46,12 @@ def _hints(t: Translator, tariff: Tariff, ctx: PricingContext, grid_fee: GridFee
     notes += plausibility_warnings(tariff, ctx, date.today().year)
     for note in notes:
         st.warning(t.warning(note))
+
+
+def _currency_hint(t: Translator, tariff: Tariff) -> None:
+    """The user enters market prices in the tariff's currency; no rate is fetched here."""
+    if tariff.price_currency == CHF:
+        st.caption(t.t("ui.market_in_chf"))
 
 
 def _month_rate_hint(t: Translator, tariff: Tariff, ctx: PricingContext, year: int, month: int) -> None:
@@ -98,9 +104,10 @@ def _probe(t: Translator, tariff: Tariff, ctx: PricingContext, grid_fee: GridFee
     moment = right.time_input(t.t("ui.probe_time"), value=time(12, 0), step=900, key=state.k("ui.probe_time"))
     epex = None
     if tariff.uses_market_price:
+        _currency_hint(t, tariff)
         epex = st.number_input(t.t("ui.probe_market"), value=10.0, step=0.5, format=widgets.CENT_FORMAT, key=state.k("ui.probe_market"))
     slot = datetime.combine(day, moment)
-    result = evaluate(tariff, slot, ctx, epex, grid_fee)
+    result = evaluate(tariff, slot, ctx, epex, grid_fee, market_currency=tariff.price_currency)
     lines = price_lines(t, tariff, result, ctx.to_local(slot), ctx.timezone)
     lines += grid_fixed_lines(t, grid_fee if tariff.direction == IMPORT else None)
     st.code("\n".join(lines), language=None)
@@ -114,6 +121,7 @@ def _invoice(t: Translator, tariff: Tariff, ctx: PricingContext, grid_fee: GridF
         month = st.date_input(t.t("ui.invoice_month"), value=date.today().replace(day=1), key=state.k("ui.inv_month"))
         market = None
         if tariff.uses_market_price:
+            _currency_hint(t, tariff)
             market = st.number_input(t.t("ui.invoice_market"), value=10.0, step=0.5, format=widgets.CENT_FORMAT, key=state.k("ui.inv_market"))
         _month_rate_hint(t, tariff, ctx, month.year, month.month)
         kwh: dict[str, float] = {}

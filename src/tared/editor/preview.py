@@ -67,7 +67,8 @@ def day_curve(
 ) -> tuple[PricePoint, ...]:
     """The prices of one local day (96 values; 92 or 100 on daylight-saving days).
 
-    Spot tariffs use ``market_profile`` by local time of day (default: the example curve).
+    Spot tariffs use ``market_profile`` by local time of day (default: the example curve),
+    in the tariff's currency.
     """
     start = datetime(day.year, day.month, day.day)
     end = start + timedelta(days=1)
@@ -81,4 +82,4 @@ def day_curve(
             local = ctx.to_local(slot)
             market[slot] = profile[(local.hour * 60 + local.minute) // 15]
             slot += timedelta(minutes=15)
-    return tariff_price_series(tariff, ctx, start, end, resolution_min=15, market=market, grid_fee=grid_fee).points
+    return tariff_price_series(tariff, ctx, start, end, resolution_min=15, market=market, grid_fee=grid_fee, market_currency=tariff.price_currency).points

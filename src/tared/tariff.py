@@ -39,6 +39,8 @@ if TYPE_CHECKING:
 
 IMPORT = "import"
 EXPORT = "export"
+EUR = "EUR"  # currency of every market source
+CHF = "CHF"
 
 IMPORT_TYPES = ("fixed_cent", "spot_hourly", "monthly_table")
 EXPORT_TYPES = ("fixed", "spot_hourly", "monthly_table")
@@ -143,6 +145,11 @@ class Tariff:
     def needs_calendar(self) -> bool:
         """True if holidays can change a result (weekday filters present, holidays not ignored)."""
         return needs_calendar(self.rules, self.holiday_mode)
+
+    @property
+    def price_currency(self) -> str:
+        """Currency of the prices: ``currency``, else CHF for ``land`` CH and EUR for every other tariff."""
+        return self.currency or (CHF if self.land == "CH" else EUR)
 
     @property
     def is_spot(self) -> bool:
@@ -457,21 +464,49 @@ def _clamp(value: float, tariff: Tariff) -> float:
     return value
 
 
+def market_in_tariff_currency(
+    tariff: Tariff, local: datetime, market_cent: float | None, exchange_rates: Mapping[tuple[int, int], float] | None, market_currency: str = EUR
+) -> float | None:
+    """The market price in the currency of ``tariff`` (the version of the slot).
+
+    ``exchange_rates`` holds CHF per EUR by local (year, month) (``market.exchange_rate``). A CHF tariff with a
+    EUR market price and no rate for the month is ``EXCHANGE_RATE_MISSING``, never one to one.
+    """
+    currency = tariff.price_currency
+    if market_cent is None or not tariff.uses_market_price or currency == market_currency:
+        return market_cent
+    if (market_currency, currency) != (EUR, CHF):
+        raise invalid("market_currency", market_currency)
+    rate = (exchange_rates or {}).get((local.year, local.month))
+    if rate is None:
+        month = f"{local.year}-{local.month:02d}"
+        raise TaredError(
+            ErrorCode.EXCHANGE_RATE_MISSING, f"No EUR/CHF rate for {month} (tariff '{tariff.id}').", tariff_id=tariff.id, month=month
+        )
+    return market_cent * rate
+
+
 def evaluate(
     tariff: Tariff,
     slot_start: datetime,
     ctx: PricingContext,
     epex_cent: float | None = None,
     grid_fee: GridFee | None = None,
+    *,
+    exchange_rates: Mapping[tuple[int, int], float] | None = None,
+    market_currency: str = EUR,
 ) -> PriceResult:
     """Price (cent/kWh) of the slot starting at ``slot_start``, with intermediate steps.
 
     Order: base price, first matching rule, floor/cap, grid fee (import only, optional), VAT. The grid fee is
     always net: with gross prices only the grid fee gets the VAT, with net prices the whole sum does. A monthly
     rate taken from another month is reported in ``PriceResult.warnings`` (``MONTH_RATE_FALLBACK``).
+
+    The result is in the tariff's currency; for ``epex_cent`` see :func:`market_in_tariff_currency`.
     """
     local = ctx.to_local(slot_start)
     tariff = version_at(tariff, local.date())
+    epex_cent = market_in_tariff_currency(tariff, local, epex_cent, exchange_rates, market_currency)
     base, notes = _base_cent(tariff, local, epex_cent)
     rule = matching_rule(
         tariff.rules,
@@ -503,6 +538,8 @@ def price_cent(
     ctx: PricingContext,
     epex_cent: float | None = None,
     grid_fee: GridFee | None = None,
+    *,
+    exchange_rates: Mapping[tuple[int, int], float] | None = None,
 ) -> float:
     """Final price in cent/kWh for one slot."""
-    return evaluate(tariff, slot_start, ctx, epex_cent, grid_fee).cent
+    return evaluate(tariff, slot_start, ctx, epex_cent, grid_fee, exchange_rates=exchange_rates).cent

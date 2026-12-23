@@ -53,7 +53,8 @@ def invoice_bands(
 ) -> list[Band]:
     """Bands that occur in the month, each priced at a slot where it is the first matching rule.
 
-    ``market_cent`` is the month's average market price and is needed for spot tariffs.
+    ``market_cent`` is the month's average market price and is needed for spot tariffs, in the
+    tariff's currency.
     """
     found: dict[str, Band] = {}
     wanted = {BASE_BAND, *(rule.id for rule in tariff.rules)}
@@ -65,7 +66,7 @@ def invoice_bands(
         )
         key = rule.id if rule else BASE_BAND
         if key not in found:
-            found[key] = Band(key, rule.label if rule else BASE_BAND, evaluate(tariff, slot, ctx, market_cent, grid_fee).cent)
+            found[key] = Band(key, rule.label if rule else BASE_BAND, evaluate(tariff, slot, ctx, market_cent, grid_fee, market_currency=tariff.price_currency).cent)
         if len(found) == len(wanted):
             break
     return list(found.values())

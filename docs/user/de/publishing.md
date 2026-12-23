@@ -55,6 +55,8 @@ Tarife, die vom Börsenpreis abhängen (Börsentarife oder Regeln mit Börsenpre
 
 Die Day-Ahead-Preise für morgen erscheinen gegen 12:00 Uhr MEZ. Ab dann erwartet Earnie-TarEd sie; bis sie da sind, wird nur heute veröffentlicht und `tomorrow_valid` ist `false`. Fällt eine Quelle aus, wird die nächste versucht. Hat keine Quelle alle Preise, wird die beste Teilantwort veröffentlicht und die Lücke gemeldet; fehlen die Preise von heute, gehen die Börsentarife **offline** (es wird kein Preis erfunden). Tarife ohne Börsenpreis (fest, Zeitfenster) sind nie betroffen.
 
+**Schweizer Tarife:** Börsenpreise kommen in Euro. Für einen Tarif in Franken rechnet Earnie-TarEd sie mit dem Monatsmittelkurs des Schweizer Zolls (BAZG) um; für den laufenden Monat ist das der bisherige Mittelwert. Hat ein Monat noch keinen Kurs, wird der letzte bekannte verwendet und gemeldet. Ohne jeden Kurs geht der Tarif **offline**. Die Preise werden dann in CHF/kWh veröffentlicht, und `unit` gibt das an.
+
 Die Daten von Energy-Charts.info (Fraunhofer ISE) stehen unter CC BY 4.0; Earnie-TarEd nennt die Quelle in den Sensor-Attributen.
 
 ## Topics
@@ -63,7 +65,7 @@ Für einen Tarif `<id>` mit Richtung `<dir>` (`import` oder `export`):
 
 | Topic | Inhalt |
 |---|---|
-| `tared/<dir>/<id>/state` | aktueller Preis in EUR/kWh (retained) |
+| `tared/<dir>/<id>/state` | aktueller Preis in EUR/kWh, bei Tarifen in Franken in CHF/kWh (retained) |
 | `tared/<dir>/<id>/attributes` | JSON, siehe unten (retained) |
 | `tared/<dir>/<id>/availability` | `online` oder `offline` (retained) |
 | `tared/status` | `online`, solange Earnie-TarEd läuft, `offline` beim Beenden oder bei Verbindungsverlust |

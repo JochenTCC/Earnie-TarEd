@@ -65,6 +65,8 @@ class ErrorCode(StrEnum):
     # Market data and publishing
     MARKET_DATA_UNAVAILABLE = "MARKET_DATA_UNAVAILABLE"  # params: zone
     MARKET_ZONE_UNKNOWN = "MARKET_ZONE_UNKNOWN"  # params: land
+    EXCHANGE_RATE_MISSING = "EXCHANGE_RATE_MISSING"  # params: tariff_id, month
+    EXCHANGE_RATE_UNAVAILABLE = "EXCHANGE_RATE_UNAVAILABLE"  # params: month
     FORECASTER_UNAVAILABLE = "FORECASTER_UNAVAILABLE"  # params: name
     FORECAST_KEY_MISSING = "FORECAST_KEY_MISSING"  # params: env
     MQTT_LIBRARY_MISSING = "MQTT_LIBRARY_MISSING"  # params: none
@@ -113,6 +115,7 @@ class WarningCode(StrEnum):
     MARKET_SOURCE_FAILED = "MARKET_SOURCE_FAILED"  # params: source, reason
     MARKET_DATA_INCOMPLETE = "MARKET_DATA_INCOMPLETE"  # params: zone, missing_from
     MARKET_CACHE_UNREADABLE = "MARKET_CACHE_UNREADABLE"  # params: path
+    EXCHANGE_RATE_FALLBACK = "EXCHANGE_RATE_FALLBACK"  # params: month, used_month
     FORECAST_FAILED = "FORECAST_FAILED"  # params: name, reason
     MONTH_RATE_FALLBACK = "MONTH_RATE_FALLBACK"  # params: tariff_id, direction, month, used_month, rule
     MARKET_RANGE_INCOMPLETE = "MARKET_RANGE_INCOMPLETE"  # params: zone, missing_from, missing_slots

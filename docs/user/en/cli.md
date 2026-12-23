@@ -9,7 +9,7 @@ python -m tared price --tariff examples/spot_evening_surcharge_cap.json \
     --at 2026-12-15T18:00 --tz Europe/Vienna --epex 10
 ```
 
-Prints base price, applied rule, grid fee and final price. Tariffs with rules for certain days need `--land` and `--region`, because holidays can change the price. A market-price tariff needs `--epex` (cent/kWh).
+Prints base price, applied rule, grid fee and final price. Tariffs with rules for certain days need `--land` and `--region`, because holidays can change the price. A market-price tariff needs `--epex` (cent/kWh). For a tariff in Swiss francs also give the exchange rate with `--eur-chf` (CHF per EUR, for example `0.93`); `series` takes it too.
 
 ## Price series
 

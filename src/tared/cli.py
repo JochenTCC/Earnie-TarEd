@@ -70,6 +70,7 @@ def _add_common(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--tz", required=True, help="IANA time zone of the house, e.g. Europe/Vienna")
     parser.add_argument("--land", help="country for holidays: AT, DE or CH")
     parser.add_argument("--region", help="federal state or canton for holidays")
+    parser.add_argument("--eur-chf", type=float, help="CHF per EUR; converts the market prices for a tariff in CHF")
     parser.add_argument("--grid-fee", type=Path, help="JSON file with the house-profile field 'netznutzung' (selects a grid area)")
     parser.add_argument("--grid-catalog", type=Path, help="grid_fees.json (Earnie shape) with catalog areas")
     parser.add_argument("--user-grid-fees", type=Path, help="user_grid_fees.json with own grid areas (user_...)")
@@ -184,6 +185,16 @@ def _load_market(path: Path | None, ctx: PricingContext) -> dict[datetime, float
     return market
 
 
+def _exchange_rates(rate: float | None, start: datetime, end: datetime) -> dict[tuple[int, int], float] | None:
+    """The rate given with ``--eur-chf`` for every month the range touches."""
+    if rate is None:
+        return None
+    if rate <= 0:
+        raise invalid("--eur-chf", rate)
+    months = range(start.year * 12 + start.month - 2, end.year * 12 + end.month + 1)  # one month margin for time zones
+    return {(index // 12, index % 12 + 1): rate for index in months}
+
+
 def _context_and_grid(args: argparse.Namespace) -> tuple[PricingContext, GridFee | None]:
     ctx = PricingContext(args.tz, args.land, args.region)
     if args.grid_fee is None:
@@ -197,7 +208,7 @@ def run_price(args: argparse.Namespace, t: Translator) -> list[str]:
     ctx, grid_fee = _context_and_grid(args)
     slot = _parse_time(args.at, "--at")
     assert slot is not None
-    result = evaluate(tariff, slot, ctx, args.epex, grid_fee)
+    result = evaluate(tariff, slot, ctx, args.epex, grid_fee, exchange_rates=_exchange_rates(args.eur_chf, slot, slot))
     return price_lines(t, tariff, result, ctx.to_local(slot), args.tz) + grid_fixed_lines(t, grid_fee if tariff.direction == "import" else None)
 
 
@@ -220,6 +231,7 @@ def run_series(args: argparse.Namespace, t: Translator) -> tuple[list[str], list
         tariff, ctx, start, end,
         resolution_min=args.resolution,
         market=_load_market(args.market_csv, ctx),
+        exchange_rates=_exchange_rates(args.eur_chf, start, end),
         forecast_from=_parse_time(args.forecast_from, "--forecast-from"),
         forecast_method=args.forecast_method,
         grid_fee=grid_fee,
