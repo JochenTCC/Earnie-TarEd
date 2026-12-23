@@ -119,7 +119,7 @@ def _invoice(t: Translator, tariff: Tariff, ctx: PricingContext, grid_fee: GridF
     with st.expander(t.t("ui.invoice")), guarded(t):
         st.caption(t.t("ui.invoice_hint"))
         month = st.date_input(t.t("ui.invoice_month"), value=date.today().replace(day=1), key=state.k("ui.inv_month"))
-        market = None
+        market, currency = None, tariff.price_currency
         if tariff.uses_market_price:
             _currency_hint(t, tariff)
             market = st.number_input(t.t("ui.invoice_market"), value=10.0, step=0.5, format=widgets.CENT_FORMAT, key=state.k("ui.inv_market"))
@@ -131,12 +131,12 @@ def _invoice(t: Translator, tariff: Tariff, ctx: PricingContext, grid_fee: GridF
                 t.t("ui.invoice_kwh", band=label, cent=t.number(band.cent)), min_value=0.0, step=1.0,
                 key=state.k(f"ui.inv.{state.key(band.id)}"),
             )  # fmt: skip
-        total = st.number_input(t.t("ui.invoice_total"), min_value=0.0, step=1.0, key=state.k("ui.inv_total"))
+        total = st.number_input(t.t("ui.invoice_total", currency=currency), min_value=0.0, step=1.0, key=state.k("ui.inv_total"))
         if total > 0 and any(kwh.values()):
             check = invoice_check(tariff, ctx, month, kwh, total, market_cent=market, grid_fee=grid_fee)
-            st.write(t.t("ui.invoice_result", expected=t.number(check.expected_eur, 2), invoice=t.number(check.invoice_eur, 2), deviation=t.number(check.deviation_percent, 2)))
+            st.write(t.t("ui.invoice_result", currency=currency, expected=t.number(check.expected_eur, 2), invoice=t.number(check.invoice_eur, 2), deviation=t.number(check.deviation_percent, 2)))
             if check.grid_fixed_eur:
-                st.caption(t.t("ui.invoice_grid_fixed", eur=t.number(check.grid_fixed_eur, 2)))
+                st.caption(t.t("ui.invoice_grid_fixed", currency=currency, eur=t.number(check.grid_fixed_eur, 2)))
             if check.ok:
                 st.success(t.t("ui.invoice_ok"))
             else:

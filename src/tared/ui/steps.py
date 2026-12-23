@@ -15,7 +15,7 @@ from tared.errors import TaredError
 from tared.i18n import Translator
 from tared.identity import differs_from_db
 from tared.rules import HOLIDAY_MODES, REQUIRES
-from tared.tariff import EXPORT, IMPORT
+from tared.tariff import EXPORT, IMPORT, price_currency
 from tared.ui import state, widgets
 from tared.ui.number_columns import localized_number_column
 from tared.ui.sidebar import region_label
@@ -126,7 +126,13 @@ def step_windows(t: Translator, draft: TariffDraft) -> None:
 
 def step_costs(t: Translator, draft: TariffDraft) -> None:
     st.caption(t.t("ui.fees_hint"))
-    fees = {key: _number(t, f"ui.fee.{key}", draft.fees.get(key, 0.0), f"fee_{key}", min_value=0.0) for key in FEE_KEYS}
+    currency = price_currency(draft.currency, draft.land)
+    fees = {
+        key: st.number_input(
+            t.t(f"ui.fee.{key}", currency=currency), value=float(draft.fees.get(key, 0.0)), step=0.1, format="%.2f", key=state.key(f"fee_{key}"), min_value=0.0
+        )
+        for key in FEE_KEYS
+    }
     draft.fees = {key: value for key, value in fees.items() if value}
 
 

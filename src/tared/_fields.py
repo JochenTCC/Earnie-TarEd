@@ -51,6 +51,13 @@ def get_str(raw: Mapping[str, Any], key: str, path: str, *, required: bool = Fal
     return value.strip()
 
 
+def get_choice(raw: Mapping[str, Any], key: str, path: str, allowed: Collection[str]) -> str | None:
+    value = get_str(raw, key, path)
+    if value is not None and value not in allowed:
+        raise invalid(f"{path}.{key}", value)
+    return value
+
+
 def get_number(
     raw: Mapping[str, Any],
     key: str,

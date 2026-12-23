@@ -38,8 +38,11 @@ def bazg_xml(month, rate):
     )
 
 
+NO_RATE = '<?xml version="1.0" encoding="UTF-8"?><monatsmittelkurs xmlns="https://www.backend-rates.bazg.admin.ch/avgratesmonth"/>'
+
+
 class Bazg:
-    """The customs feed: known months, an empty body for the others; other URLs give market prices."""
+    """The customs feed: known months, an empty root element for the others, as BAZG answers; other URLs give market prices."""
 
     def __init__(self, known, market=None):
         self.known, self.market, self.months = known, market, []
@@ -51,7 +54,7 @@ class Bazg:
         self.months.append(key)
         if isinstance(self.known, Exception):
             raise self.known
-        return bazg_xml(f"{key[0]}-{key[1]:02d}", self.known[key]) if key in self.known else ""
+        return bazg_xml(f"{key[0]}-{key[1]:02d}", self.known[key]) if key in self.known else NO_RATE
 
 
 def rates(web, tmp_path, start, end, now):
@@ -89,35 +92,72 @@ def test_fixed_chf_and_euro_spot_need_no_rate():
     assert api.evaluate(tariff(currency="EUR"), NOON, ctx(), 10.0).cent == pytest.approx(11.4)
 
 
-def test_rates_are_fetched_per_month_and_final_months_only_once(tmp_path):
+def test_rates_are_fetched_once_per_month(tmp_path):
     web, now = Bazg(RATES), utc("2026-12-15T09:00")
     span = (datetime(2026, 11, 20, tzinfo=ZURICH), datetime(2026, 12, 16, tzinfo=ZURICH))
     assert rates(web, tmp_path, *span, now).rates == RATES
     assert web.months == [(2026, 11), (2026, 12)]
     assert rates(web, tmp_path, *span, now + timedelta(hours=1)).rates == RATES
+    rates(web, tmp_path, *span, now + timedelta(days=2))  # a published rate is final
     assert len(web.months) == 2
-    rates(web, tmp_path, *span, now + timedelta(days=2))  # the running mean of December changes, November is final
-    assert web.months[2:] == [(2026, 12)]
+
+
+def test_next_month_uses_its_own_rate_published_before_it_starts(tmp_path):
+    web = Bazg(RATES | {(2027, 1): 0.9336})
+    got = rates(web, tmp_path, datetime(2026, 12, 31, tzinfo=ZURICH), datetime(2027, 1, 2, tzinfo=ZURICH), utc("2026-12-31T13:00"))
+    assert (got.rates, got.notes) == ({(2026, 12): 0.93, (2027, 1): 0.9336}, ())
+
+
+def test_unpublished_month_is_not_asked_again_within_the_hour(tmp_path):
+    web, now = Bazg(RATES), utc("2026-12-10T09:00")
+    span = (datetime(2026, 12, 31, tzinfo=ZURICH), datetime(2027, 1, 2, tzinfo=ZURICH))
+    for minutes in (0, 15, 75):
+        rates(web, tmp_path, *span, now + timedelta(minutes=minutes))
+    assert web.months.count((2027, 1)) == 2
+
+
+def test_cache_without_time_zone_is_unreadable_not_a_crash(tmp_path):
+    cache = {"months": {"2026-12": {"chf_per_eur": 0.5, "fetched_at": "2026-12-15T09:00:00"}}}
+    (tmp_path / "exchange_rates_CHF.json").write_text(json.dumps(cache), encoding="utf-8")
+    got = rates(Bazg(RATES), tmp_path, datetime(2026, 12, 1, tzinfo=ZURICH), datetime(2026, 12, 2, tzinfo=ZURICH), utc("2026-12-15T10:00"))
+    assert got.rates == {(2026, 12): 0.93}
+    assert [n.code for n in got.notes] == [api.WarningCode.MARKET_CACHE_UNREADABLE]
+
+
+def test_unwritable_cache_keeps_the_fetched_rate(tmp_path, monkeypatch):
+    def denied(*args):
+        raise PermissionError("in use")
+
+    monkeypatch.setattr("tared.market.exchange_rate.os.replace", denied)
+    got = rates(Bazg(RATES), tmp_path, datetime(2026, 12, 1, tzinfo=ZURICH), datetime(2026, 12, 2, tzinfo=ZURICH), utc("2026-12-15T10:00"))
+    assert got.rates == {(2026, 12): 0.93}
+
+
+def test_unknown_currency_is_rejected():
+    with pytest.raises(api.TaredError) as err:
+        tariff(currency="chf")
+    assert err.value.params["field"].endswith(".currency")
 
 
 def test_month_without_a_rate_yet_takes_the_last_one_with_a_warning(tmp_path):
     span = (datetime(2026, 12, 31, tzinfo=ZURICH), datetime(2027, 1, 2, tzinfo=ZURICH))
-    for now in (utc("2026-12-31T13:00"), utc("2027-01-01T01:00")):
-        got = rates(Bazg(RATES), tmp_path, *span, now)
+    for folder, now in (("a", utc("2026-12-31T13:00")), ("b", utc("2027-01-01T01:00"))):
+        got = rates(Bazg(RATES), tmp_path / folder, *span, now)
         assert got.rates == {(2026, 12): 0.93, (2027, 1): 0.93}
         assert [(n.code, n.params["month"], n.params["used_month"]) for n in got.notes] == [(api.WarningCode.EXCHANGE_RATE_FALLBACK, "2027-01", "2026-12")]
 
 
-def test_source_failure_uses_the_cached_rate_with_a_warning_else_fails(tmp_path):
+def test_source_failure_borrows_the_last_rate_with_a_warning_else_fails(tmp_path):
     now, span = utc("2026-12-15T09:00"), (datetime(2026, 12, 1, tzinfo=ZURICH), datetime(2026, 12, 16, tzinfo=ZURICH))
     broken = Bazg(api.MarketSourceError("HTTP 503"))
     with pytest.raises(api.TaredError) as err:
         rates(broken, tmp_path, *span, now)
     assert err.value.code == api.ErrorCode.EXCHANGE_RATE_UNAVAILABLE
-    rates(Bazg(RATES), tmp_path, *span, now)
-    got = rates(broken, tmp_path, *span, now + timedelta(days=2))
-    assert got.rates == {(2026, 12): 0.93}
-    assert [n.code for n in got.notes] == [api.WarningCode.MARKET_SOURCE_FAILED]
+    november = (datetime(2026, 11, 1, tzinfo=ZURICH), datetime(2026, 11, 2, tzinfo=ZURICH))
+    rates(Bazg(RATES), tmp_path, *november, now)
+    got = rates(broken, tmp_path, *span, now)
+    assert got.rates == {(2026, 12): 0.9428}
+    assert [n.code for n in got.notes] == [api.WarningCode.MARKET_SOURCE_FAILED, api.WarningCode.EXCHANGE_RATE_FALLBACK]
 
 
 def test_a_past_month_never_borrows_another_months_rate(tmp_path):

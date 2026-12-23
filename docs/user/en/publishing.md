@@ -54,7 +54,7 @@ Tariffs that depend on the market price (spot tariffs, or rules with a market-pr
 
 The Day-Ahead prices for tomorrow appear around 12:00 CET. From then on Earnie-TarEd expects them; until they are there, only today is published and `tomorrow_valid` is `false`. If a source fails, the next one is tried. If no source has all prices, the best partial answer is published and the gap is reported; if today's prices are missing, the market tariffs go **offline** (no price is invented). Tariffs without a market price (fixed, time windows) are never affected.
 
-**Swiss tariffs:** exchange prices come in euro. For a tariff in Swiss francs Earnie-TarEd converts them with the monthly mean rate of the Swiss customs office (BAZG); for the running month this is the mean so far. If a month has no rate yet, the last known one is used and reported. Without any rate the tariff goes **offline**. Prices are then published in CHF/kWh, and `unit` says so.
+**Swiss tariffs:** exchange prices come in euro. For a tariff in Swiss francs Earnie-TarEd converts them with the monthly mean rate of the Swiss customs office (BAZG), using the rate valid in the month of delivery. The customs office publishes it before the month starts. If a month has no rate yet, the last known one is used and reported. Without any rate the tariff goes **offline**. Prices are then published in CHF/kWh, and `unit` says so.
 
 Data from Energy-Charts.info (Fraunhofer ISE) is licensed under CC BY 4.0; Earnie-TarEd names the source in the sensor attributes.
 

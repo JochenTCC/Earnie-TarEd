@@ -92,9 +92,9 @@ For Earnie's `MigrationStep` (`runtime_store/migration/types.py`): `detect` is `
 `exchange_rates(start, end, data_dir, tz, ...)` returns `ExchangeRates`: `rates` (`{(year, month): CHF per EUR}`, passed on as `exchange_rates`) and `notes`.
 
 * Source: monthly mean rates of the Swiss customs office BAZG (`xmlavgmonth`, one request per month, no key). An answer for another month than the requested one is a source failure.
-* Cache: `<data_dir>/exchange_rates_CHF.json`. The running month's rate is the mean so far and is asked again once a day; a rate fetched at least 3 days after the end of its month is final.
-* A month without a rate yet (after the running month, or the running month in its first days) takes the last known rate, reported as `EXCHANGE_RATE_FALLBACK` (`month`, `used_month`). A past month never borrows a rate.
-* If BAZG fails, a cached rate of the same month is used, reported as `MARKET_SOURCE_FAILED` with source `bazg`. No rate at all is `EXCHANGE_RATE_UNAVAILABLE` (`month`).
+* Cache: `<data_dir>/exchange_rates_CHF.json`. BAZG publishes the rate of a month before it starts (mean of the daily rates from the 25th two months before to the 24th of the month before), so a cached rate is final. A month without a rate is asked again after an hour at the earliest.
+* A month without a rate yet (a coming month, or the running month when BAZG fails and nothing is cached) takes the last known rate, reported as `EXCHANGE_RATE_FALLBACK` (`month`, `used_month`). A past month never borrows a rate.
+* If BAZG fails, the failure is reported as `MARKET_SOURCE_FAILED` with source `bazg`. No rate at all is `EXCHANGE_RATE_UNAVAILABLE` (`month`).
 
 ## Forecasters
 

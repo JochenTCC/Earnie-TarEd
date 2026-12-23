@@ -14,6 +14,7 @@ from overview_helpers import labels, open_own, run_action, select_keys, show_vie
 from streamlit.testing.v1 import AppTest
 from test_ui_app import create_fixed_tariff, start, widget_key
 
+from tared.editor.userstore import save_user_tariff
 from tared.ui.config import ENV_CATALOG, ENV_DATA_DIR, ENV_LANG
 
 
@@ -645,6 +646,22 @@ def test_invoice_check_compares_the_total(data_dir):
     assert app.success  # 100 kWh × 30 ct = 30 € gross
     app.number_input(key="ui.inv_total").set_value(45.0).run()
     assert app.warning
+
+
+def test_swiss_tariff_names_francs_in_fees_and_invoice(data_dir):
+    data_dir.mkdir(parents=True, exist_ok=True)
+    swiss = {"id": "user_ch", "type": "fixed_cent", "supplier_id": "user_s", "label": "CH", "land": "CH", "fix_cent_kwh": 30.0,
+             "prices_include_vat": True, "vat_percent": 8.1}  # fmt: skip
+    save_user_tariff(data_dir / "user_tariffs.json", swiss, "import")
+    app = start()
+    open_own(app, "import", "user_ch")
+    assert "CHF" in app.number_input(key="ui.inv_total").label
+    next(box for box in app.number_input if box.key.startswith("ui.inv.")).set_value(100.0).run()
+    app.number_input(key="ui.inv_total").set_value(30.0).run()
+    assert any("30,00 CHF" in block.value or "30.00 CHF" in block.value for block in app.markdown)
+    step(app, 3)
+    assert "CHF" in app.number_input(key=widget_key(app, "fee_monthly_fee_eur")).label
+    assert not app.exception
 
 
 # --- house settings and grid fee -----------------------------------------------------------------------------------

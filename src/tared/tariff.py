@@ -12,6 +12,7 @@ from tared._fields import (
     as_dict,
     check_known,
     get_bool,
+    get_choice,
     get_choice_list,
     get_date,
     get_number,
@@ -41,6 +42,11 @@ IMPORT = "import"
 EXPORT = "export"
 EUR = "EUR"  # currency of every market source
 CHF = "CHF"
+
+
+def price_currency(currency: str | None, land: str | None) -> str:
+    return currency or (CHF if land == "CH" else EUR)
+
 
 IMPORT_TYPES = ("fixed_cent", "spot_hourly", "monthly_table")
 EXPORT_TYPES = ("fixed", "spot_hourly", "monthly_table")
@@ -149,7 +155,7 @@ class Tariff:
     @property
     def price_currency(self) -> str:
         """Currency of the prices: ``currency``, else CHF for ``land`` CH and EUR for every other tariff."""
-        return self.currency or (CHF if self.land == "CH" else EUR)
+        return price_currency(self.currency, self.land)
 
     @property
     def is_spot(self) -> bool:
@@ -272,7 +278,7 @@ def _build(raw: Mapping[str, Any], direction: str, tariff_type: str, tid: str) -
         supplier_id=get_str(raw, "supplier_id", tid, required=True) or tid,
         land=get_str(raw, "land", tid),
         regions=_parse_regions(raw, tid),
-        currency=get_str(raw, "currency", tid),
+        currency=get_choice(raw, "currency", tid, (EUR, CHF)),
         settlement_fee_cent_kwh=get_number(raw, "settlement_fee_cent_kwh", tid) or 0.0,
         markup_percent=get_number(raw, "markup_percent", tid) or 0.0,
         prices_include_vat=include_vat,

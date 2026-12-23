@@ -15,9 +15,12 @@ Fix is implemented and committed, acceptance (real tariff check, Home Assistant 
 - [ ] **Editor hint on missing months is stale** *(found in Earnie P7 S1, 2026-10-27; fixed 2026-12-21, check in the browser open)* — `ui.monthly_hint` (en, de) said a missing month stops the calculation; since `0.1.g` the rate of the same month of the previous year, else of the previous month is used with the warning `MONTH_RATE_FALLBACK`. Both catalogs now say so, like the user manual. Test: `tests/test_i18n_catalogs.py::test_monthly_hint_describes_the_fallback`.
   - **Acceptance:** the monthly prices step of a new tariff shows the new text (de and en).
 - [ ] **Swiss tariffs mix CHF and EUR** *(found 2026-12-19 while entering Swiss tariffs; fixed 2026-12-23, not released)* — market prices (always EUR) were added to a CHF tariff's Rappen one to one. They are now converted with the monthly mean rate of the Swiss customs office BAZG (`api.exchange_rates`, cache per data folder); a missing rate is an error, a month without a rate yet takes the last known one with a warning. A tariff with `land: CH` and no `currency` counts as CHF; the publisher names `CHF/kWh`. Tests: `tests/test_chf_market_regression.py`.
+  - **Rate:** the LKWfree price sheet converts with the BAZG monthly mean rate valid at delivery, which is the rate published for the delivery month (read 2026-12-23).
   - **Acceptance:** a real LKWfree invoice month matches. Earnie must pass `exchange_rates` when it raises its pin; until then it prices CHF spot tariffs one to one, after it without the rates they fail with `EXCHANGE_RATE_MISSING`.
 
 ## New Bugs (do not remove - even if empty)
+
+- [ ] **Overview shows CHF tariffs under a EUR heading** *(found 2026-12-23 in a code review; not fixed)* — with an Austrian and a Swiss tariff selected, the column "Grundgebühr EUR/Monat" (`ui.ov.col.monthly_fee`) lists francs, and the comparison chart draws Rappen and EUR cents on one ct/kWh axis (`editor/comparison.py`, `day_curves`).
 
 
 ## Minor improvements (do not remove - even if empty)
