@@ -26,7 +26,7 @@ Quality gate:
 - [ ] 7. Record results in the open X.Y.r backlog chapter (do not bump the version)
 ```
 
-Windows: UTF-8 env prefix (skill `windows-unicode-console`); PowerShell 5.x has no `&&`.
+Windows: UTF-8 env prefix (`CLAUDE.md` § Tests); PowerShell 5.x has no `&&`.
 
 ## 1. Coverage baseline
 

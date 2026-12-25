@@ -41,5 +41,5 @@ Specification (`docs/spec/`), backlog, rules, skills, code, comments, docstrings
 
 ## Relation to other rules
 
-- `english-chat.mdc`: assistant chat language in Cursor. In Claude Code the language follows `CLAUDE.md`.
+- Assistant chat language: `CLAUDE.md`.
 - `tared-project.mdc`: license and legal-text guardrails.

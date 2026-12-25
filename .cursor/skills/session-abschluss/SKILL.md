@@ -18,7 +18,7 @@ Session conclusion:
 - [ ] 1. Backlog sync (Backlog.md / Backlog-Bugfixes.md / Backlog-Erledigt.md) per backlog.mdc
 - [ ] 2. Bugfix in this session? → new regression test committed with it, or exception noted in the backlog (bugfix-regression-test, hard rule)
 - [ ] 3. Anonymize user names in Backlog-Bugfixes.md / Backlog-Erledigt.md (backlog-anonymize-users.mdc)
-- [ ] 4. Tests green: .venv\Scripts\python.exe -m pytest -q with PYTHONPATH=src (UTF-8 env, windows-unicode-console)
+- [ ] 4. Tests green: .venv\Scripts\python.exe -m pytest -q with PYTHONPATH=src (UTF-8 env)
 - [ ] 5. Ask about local or possibly temporary files before staging
 - [ ] 6. Version unchanged unless the user approved a bump (versioning.mdc)
 - [ ] 7. Commit (English message, roadmap syntax); ask main or new branch unless the user named the target
