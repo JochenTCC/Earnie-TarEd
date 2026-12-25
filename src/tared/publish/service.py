@@ -139,7 +139,7 @@ class Publisher:
             self._take(self.reload())
 
     def _market_data(self, local: datetime, report: CycleReport) -> MarketData | None:
-        if not any(tariff.uses_market_price for _, tariff in self.items):
+        if not any(tariff.any_version_uses_market_price for _, tariff in self.items):
             return None
         try:
             data = self.market.load(self.tz, local)
@@ -169,7 +169,7 @@ class Publisher:
 
     def _rates(self, tariff: Tariff, now: datetime, start: datetime, end: datetime) -> Mapping[tuple[int, int], float] | None:
         """EUR/CHF per month for a CHF tariff on market prices; its notes go into the cycle's report."""
-        if tariff.price_currency != CHF or not tariff.uses_market_price:
+        if tariff.price_currency != CHF or not tariff.any_version_uses_market_price:
             return None
         loaded = load_exchange_rates(start, end, self.market.path.parent, self.tz, get=self.market.get, timeout=self.market.timeout, now=now)
         self.rate_notes.extend(loaded.notes)
@@ -187,10 +187,10 @@ class Publisher:
         day1 = _midnight(local.date() + timedelta(days=1), self.tz)
         day2 = _midnight(local.date() + timedelta(days=2), self.tz)
         end, tomorrow_valid = day2, True
-        if tariff.uses_market_price:
-            if data is None or not self._slots_known(data, day0, day1):
-                raise TaredError(ErrorCode.MARKET_DATA_UNAVAILABLE, "Today's market prices are missing.", zone=data.zone if data else "")
-            tomorrow_valid = self._slots_known(data, day1, day2)
+        if tariff.uses_market_price_on(day0.date()) and (data is None or not self._slots_known(data, day0, day1)):
+            raise TaredError(ErrorCode.MARKET_DATA_UNAVAILABLE, "Today's market prices are missing.", zone=data.zone if data else "")
+        if tariff.uses_market_price_on(day1.date()):
+            tomorrow_valid = data is not None and self._slots_known(data, day1, day2)
             end = day2 if tomorrow_valid else day1
         series = tariff_price_series(
             tariff, self.ctx, day0, end,
@@ -204,7 +204,7 @@ class Publisher:
 
     def _forecast(self, tariff: Tariff, now: datetime, data: MarketData | None, points: tuple[PricePoint, ...], report: CycleReport) -> tuple[PricePoint, ...]:
         settings = self.config.forecast
-        if self.forecaster is None or settings is None or data is None or not tariff.uses_market_price or not points:
+        if self.forecaster is None or settings is None or data is None or not tariff.any_version_uses_market_price or not points:
             return ()
         start = points[-1].end
         label = settings.name or settings.method

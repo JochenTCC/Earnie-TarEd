@@ -32,6 +32,7 @@ ADDED, CHANGED, REMOVED = "added", "changed", "removed"
 ROOT = "root"
 GRID = "grid"
 RULE_SET = "rule_set"
+LEVY_SET = "levy_set"
 PACKAGE_INFO_KEY = "package"  # root key of the imported tariffs.json: which package it came from
 PACKAGE_INFO_FIELDS = ("package_id", "issued_at", "valid_until")
 
@@ -39,7 +40,7 @@ PACKAGE_INFO_FIELDS = ("package_id", "issued_at", "valid_until")
 @dataclass(frozen=True)
 class EntryChange:
     """A catalog entry the import adds, changes or removes; ``key`` is ``import/<id>``, ``export/<id>``,
-    ``grid/<area id>`` or ``rule_set/<id>``."""
+    ``grid/<area id>``, ``rule_set/<id>`` or ``levy_set/<id>``."""
 
     key: str
     change: str
@@ -125,6 +126,7 @@ def plan_package_import(
     new_areas = {str(area.get("id")): area for area in package.grid_fees.get("areas") or []}
     changes += _changes(GRID, old_areas, new_areas)
     changes += _changes(RULE_SET, (local_grid_fees or {}).get("rule_sets") or {}, package.grid_fees.get("rule_sets") or {})
+    changes += _changes(LEVY_SET, (local_grid_fees or {}).get("levy_sets") or {}, package.grid_fees.get("levy_sets") or {})
     return ImportPlan(package, tuple(changes), tuple(sorted(conflicts, key=lambda item: item.key)))
 
 

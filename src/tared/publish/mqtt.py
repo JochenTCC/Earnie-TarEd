@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import importlib
+import logging
 import os
 from typing import Protocol
 
 from tared.errors import ErrorCode, TaredError
 from tared.publish.config import MqttSettings
 from tared.publish.payloads import OFFLINE, ONLINE, bridge_status_topic
+
+log = logging.getLogger(__name__)
 
 CONNECT_TIMEOUT_S = 15
 PREVIEW_CHARS = 200
@@ -54,7 +57,10 @@ class PahoLink:
 
     def publish(self, topic: str, payload: str, *, retain: bool = True) -> None:
         info = self.client.publish(topic, payload, qos=1, retain=retain)
-        info.wait_for_publish(CONNECT_TIMEOUT_S)
+        try:
+            info.wait_for_publish(CONNECT_TIMEOUT_S)
+        except (RuntimeError, ValueError) as exc:  # not connected / queue full; paho reconnects and sends its queue then
+            log.warning("MQTT: '%s' is not delivered yet: %s", topic, exc)
 
     def close(self) -> None:
         self.publish(self.status_topic, OFFLINE)

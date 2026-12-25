@@ -6,6 +6,7 @@ Every parser returns ``{slot_start_utc: cent_per_kwh}`` with one entry per 15-mi
 
 from __future__ import annotations
 
+import http.client
 import json
 import re
 import urllib.error
@@ -23,6 +24,7 @@ _MAX_STEP = timedelta(hours=1)  # coarsest source resolution; a longer step is a
 SOURCE_ENTSOE = "entsoe"
 SOURCE_ENERGY_CHARTS = "energy-charts"
 SOURCE_AWATTAR = "awattar"
+HOURLY_SOURCES = frozenset({SOURCE_AWATTAR})  # publish the mean of each hour, not the quarter-hour prices
 
 ENTSOE_URL = "https://web-api.tp.entsoe.eu/api"
 ENERGY_CHARTS_URL = "https://api.energy-charts.info/price"
@@ -73,7 +75,7 @@ def http_get(url: str, params: Mapping[str, str], timeout: float) -> str:
         if exc.code == 429:
             raise RateLimited(f"HTTP 429 (too many requests) from {url}", _retry_after(exc.headers.get("Retry-After"))) from exc
         raise SourceError(redact(str(exc))) from exc
-    except (urllib.error.URLError, TimeoutError, UnicodeDecodeError) as exc:
+    except (OSError, http.client.HTTPException, UnicodeDecodeError) as exc:  # also a connection cut while reading
         raise SourceError(redact(str(exc))) from exc
 
 

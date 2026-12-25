@@ -3,7 +3,8 @@
 Same order and same freshness idea as Earnie: the Day-Ahead auction is published around 12:00 CET, so
 from 12:00 on tomorrow's prices are expected. A cache is current when it covers every slot of today
 and, after the publish hour, of tomorrow. Nothing is invented; if no source delivers everything, the
-best partial answer is used and the missing part is reported.
+best partial answer is used and the missing part is reported. An hourly source (aWATTar) only fills
+slots no finer source has; those slots are asked again from the finer sources once an hour.
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ from tared.market.cache import CacheEntry, cache_path, read_cache, write_cache
 from tared.market.sources import (
     AWATTAR_URLS,
     ENTSOE_EIC,
+    HOURLY_SOURCES,
     SLOT,
     SOURCE_AWATTAR,
     SOURCE_ENERGY_CHARTS,
@@ -40,6 +42,7 @@ log = logging.getLogger(__name__)
 DAY_AHEAD_PUBLISH_HOUR = 12
 HISTORY_DAYS = 7  # kept in the cache for the mirror forecast
 RETRY_MINUTES = 10
+HOURLY_RETRY = timedelta(minutes=60)  # the cache is complete, but holds hourly means
 SOURCE_CACHE = "cache"
 
 
@@ -72,8 +75,25 @@ def window_slots(start: datetime, end: datetime) -> list[datetime]:
     return [first + SLOT * index for index in range(int((last - first) / SLOT))]
 
 
+def checked_within(checked_at: datetime, now: datetime, span: timedelta) -> bool:
+    """True if the sources were asked less than ``span`` ago; a time in the future (clock was set back) does not count."""
+    return timedelta(0) <= now - checked_at < span
+
+
 def _missing(prices: Prices, slots: list[datetime]) -> list[datetime]:
     return [slot for slot in slots if slot not in prices]
+
+
+def _with_finer(cached: CacheEntry | None, candidates: list[tuple[str, Prices]], moment: datetime, zone: str) -> CacheEntry | None:
+    """The cache plus the incomplete quarter-hour answers of this request, so an hourly answer does not replace them."""
+    finer: Prices = {}
+    for source, prices in reversed(candidates):  # the first source in the chain wins
+        if source not in HOURLY_SOURCES:
+            finer.update(prices)
+    if not finer:
+        return cached
+    known, hourly = (cached.prices, cached.hourly) if cached else ({}, frozenset())
+    return CacheEntry(zone, candidates[0][0], moment, moment, {**known, **finer}, hourly - finer.keys())
 
 
 class MarketService:
@@ -115,13 +135,15 @@ class MarketService:
         notes: list[TaredWarning] = []
         cached = self._read(notes)
         if cached and not _missing(cached.prices, slots):
-            return MarketData(self.zone, cached.prices, cached.source, cached.fetched_at, True, tuple(notes))
-        if cached and moment - cached.checked_at < self.retry:
+            if cached.hourly.isdisjoint(slots) or checked_within(cached.checked_at, moment, HOURLY_RETRY):
+                return MarketData(self.zone, cached.prices, cached.source, cached.fetched_at, True, tuple(notes))
+            return self._refine(cached, first, end, slots, moment, start, notes)
+        if cached and checked_within(cached.checked_at, moment, self.retry):
             return self._partial(cached.prices, cached.source, cached.fetched_at, slots, tz, notes)
         candidates = self._fetch_all(first, end, slots, notes)
         for source, prices in candidates:
             if not _missing(prices, slots):
-                merged = self._save(source, prices, cached, moment, moment, start)
+                merged = self._save(source, prices, _with_finer(cached, candidates, moment, self.zone), moment, moment, start)
                 return MarketData(self.zone, merged, source, moment, True, tuple(notes))
         pool = [(source, prices, moment) for source, prices in candidates]
         if cached:
@@ -129,8 +151,21 @@ class MarketService:
         if not pool:
             raise TaredError(ErrorCode.MARKET_DATA_UNAVAILABLE, f"No market prices for zone '{self.zone}'.", zone=self.zone)
         best_source, best, fetched = max(pool, key=lambda item: len(slots) - len(_missing(item[1], slots)))
-        merged = self._save(best_source, best, cached, fetched, moment, start)
+        fresh = {} if cached and best is cached.prices else best
+        merged = self._save(best_source, fresh, _with_finer(cached, candidates, moment, self.zone), fetched, moment, start)
+        if not _missing(merged, slots):  # the parts complete each other
+            return MarketData(self.zone, merged, best_source, fetched, True, tuple(notes))
         return self._partial(merged, best_source, fetched, slots, tz, notes)
+
+    def _refine(
+        self, cached: CacheEntry, first: datetime, end: datetime, slots: list[datetime], moment: datetime, start: datetime, notes: list[TaredWarning]
+    ) -> MarketData:
+        """Replace hourly means by quarter-hour prices as far as a finer source has them by now."""
+        candidates = self._fetch_all(first, end, slots, notes, finer_only=True)
+        source, prices = max(candidates, key=lambda item: len(slots) - len(_missing(item[1], slots)), default=(cached.source, {}))
+        fetched = moment if prices else cached.fetched_at
+        merged = self._save(source, prices, _with_finer(cached, candidates, moment, self.zone), fetched, moment, start)
+        return MarketData(self.zone, merged, source, fetched, True, tuple(notes))
 
     def _read(self, notes: list[TaredWarning]) -> CacheEntry | None:
         try:
@@ -142,9 +177,16 @@ class MarketService:
 
     def _save(self, source: str, prices: Prices, old: CacheEntry | None, fetched: datetime, checked: datetime, today: datetime) -> Prices:
         """Write the prices plus the cached history of the last days; returns what was written."""
-        floor = today.astimezone(UTC) - timedelta(days=HISTORY_DAYS)
-        merged = {slot: cent for slot, cent in {**(old.prices if old else {}), **prices}.items() if slot >= floor}
-        write_cache(self.path, CacheEntry(self.zone, source, fetched, checked, merged))
+        floor = (today.replace(tzinfo=None) - timedelta(days=HISTORY_DAYS)).replace(tzinfo=today.tzinfo).astimezone(UTC)
+        known, hourly = (old.prices, old.hourly) if old else ({}, frozenset())
+        if source in HOURLY_SOURCES:
+            fresh = {slot: cent for slot, cent in prices.items() if slot not in known or slot in hourly}
+            hourly = hourly | fresh.keys()
+        else:
+            fresh = prices
+            hourly = hourly - fresh.keys()
+        merged = {slot: cent for slot, cent in {**known, **fresh}.items() if slot >= floor}
+        write_cache(self.path, CacheEntry(self.zone, source, fetched, checked, merged, hourly & merged.keys()))
         return merged
 
     def _partial(self, prices: Prices, source: str, fetched: datetime, slots: list[datetime], tz: ZoneInfo, notes: list[TaredWarning]) -> MarketData:
@@ -156,8 +198,10 @@ class MarketService:
         ))  # fmt: skip
         return MarketData(self.zone, prices, source, fetched, False, tuple(notes))
 
-    def _fetch_all(self, start: datetime, end: datetime, slots: list[datetime], notes: list[TaredWarning]) -> list[tuple[str, Prices]]:
-        """Ask the sources in order and stop at the first one that covers everything."""
+    def _fetch_all(
+        self, start: datetime, end: datetime, slots: list[datetime], notes: list[TaredWarning], *, finer_only: bool = False
+    ) -> list[tuple[str, Prices]]:
+        """Ask the sources in order (``finer_only``: without the hourly ones) and stop at the first one that covers everything."""
         attempts: list[tuple[str, Callable[[], Prices]]] = []
         if self.token and self.zone in ENTSOE_EIC:
             attempts.append((SOURCE_ENTSOE, lambda: fetch_entsoe(self.zone, start, end, self.token, self.get, self.timeout)))
@@ -166,6 +210,8 @@ class MarketService:
             attempts.append((SOURCE_AWATTAR, lambda: fetch_awattar(self.zone, start, end, self.get, self.timeout)))
         results: list[tuple[str, Prices]] = []
         for source, fetch in attempts:
+            if finer_only and source in HOURLY_SOURCES:
+                continue
             try:
                 prices = fetch()
             except SourceError as exc:

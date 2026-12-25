@@ -10,10 +10,12 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import http.client
 import json
 import os
 import re
 import secrets
+import tempfile
 import urllib.error
 import urllib.request
 from collections.abc import Callable, Mapping, Sequence
@@ -196,7 +198,7 @@ class ExchangeClient:
         url = self.config.base_url.rstrip("/") + PREFIX + route
         try:
             answer = self._send(method, url, data, all_headers, self.config.timeout_s)
-        except OSError as exc:
+        except (OSError, http.client.HTTPException) as exc:  # also an answer that was cut off
             raise TaredError(ErrorCode.EXCHANGE_UNREACHABLE, f"{method} {route}: {exc}", route=route) from exc
         if answer.status < 400:
             return answer
@@ -393,7 +395,16 @@ def install_secret(data_dir: Path) -> bytes:
         return bytes.fromhex(text)
     data_dir.mkdir(parents=True, exist_ok=True)
     secret = secrets.token_bytes(32)
-    path.write_text(secret.hex(), encoding="ascii")
+    handle, temp_name = tempfile.mkstemp(dir=data_dir, suffix=".tmp")  # readable by the owner only
+    try:
+        with os.fdopen(handle, "w", encoding="ascii") as stream:
+            stream.write(secret.hex())
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temp_name, path)
+    except BaseException:
+        Path(temp_name).unlink(missing_ok=True)
+        raise
     return secret
 
 

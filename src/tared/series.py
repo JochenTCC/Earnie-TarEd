@@ -225,9 +225,9 @@ def tariff_price_series(
     for slot in slots:
         local = ctx.to_local(slot)
         version = version_at(tariff, local.date())
-        market_cent = market_in_tariff_currency(version, local, _market_for(tariff, slot, ctx, table), exchange_rates, market_currency)
+        market_cent = market_in_tariff_currency(version, local, _market_for(version, slot, ctx, table), exchange_rates, market_currency)
         result = evaluate(tariff, slot, ctx, market_cent, grid_fee, market_currency=version.price_currency)
-        evaluated.append((slot, result, _is_forecast(tariff, slot, forecast_utc), market_cent))
+        evaluated.append((slot, result, _is_forecast(version, slot, forecast_utc), market_cent))
     points = tuple(_point(evaluated[i : i + size], ctx, size, forecast_method) for i in range(0, len(evaluated), size))
     fallbacks = [note for item in evaluated for note in item[1].warnings]
     notes = check_tariff(tariff, capabilities) + (check_grid_fee(grid_fee) if grid_fee else []) + distinct_notes(fallbacks)
