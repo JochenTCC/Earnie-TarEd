@@ -290,7 +290,6 @@ def test_all_advanced_fields_are_saved(data_dir):
     app.multiselect(key=widget_key(app, "requires")).set_value(
         list(app.multiselect(key=widget_key(app, "requires")).options[:1])
     ).run()
-    app.selectbox(key=widget_key(app, "holiday_mode")).select("weekday").run()
     app.text_area(key=widget_key(app, "extra_holidays")).set_value(
         "2026-12-24\n\n 2026-12-31 \n"
     ).run()
@@ -305,7 +304,7 @@ def test_all_advanced_fields_are_saved(data_dir):
         60.0,
     )
     assert len(tariff["requires"]) == 1
-    assert tariff["holidays"] == {"treat_as": "weekday"}
+    assert "holidays" not in tariff
     assert tariff["extra_holiday_dates"] == ["2026-12-24", "2026-12-31"]
     assert tariff["individual"] is True
     assert (tariff["source"], tariff["last_verified"], tariff["behavior_notes"]) == (
@@ -313,6 +312,39 @@ def test_all_advanced_fields_are_saved(data_dir):
         "2026-11-01",
         "Nur Test",
     )
+
+
+def has_holiday_field(app: AppTest) -> bool:
+    return any(box.key == widget_key(app, "holiday_mode") for box in app.selectbox)
+
+
+def test_holiday_field_is_hidden_for_a_tariff_with_the_default(data_dir):
+    app = start()
+    create_fixed_tariff(app, "Standard")
+    step(app, 4)
+    assert not app.exception
+    assert not has_holiday_field(app)
+
+
+@pytest.mark.parametrize("mode", ["weekday", "own"])
+def test_holiday_field_is_shown_and_editable_for_a_deviating_tariff(data_dir, mode):
+    data_dir.mkdir(parents=True, exist_ok=True)
+    tariff = {"id": "user_f", "type": "fixed_cent", "supplier_id": "user_s", "label": "F", "land": "AT", "fix_cent_kwh": 30.0,
+              "prices_include_vat": True, "vat_percent": 20.0, "holidays": {"treat_as": mode}}  # fmt: skip
+    save_user_tariff(data_dir / "user_tariffs.json", tariff, "import")
+    app = start()
+    open_own(app, "import", "user_f")
+    step(app, 4)
+    box = app.selectbox(key=widget_key(app, "holiday_mode"))
+    assert box.value == mode
+    app.text_area(key=widget_key(app, "notes")).set_value("Nur Test").run()
+    save(app)
+    assert saved(data_dir)[0]["holidays"] == {"treat_as": mode}  # editing another field keeps it
+    step(app, 4)
+    app.selectbox(key=widget_key(app, "holiday_mode")).select("sunday").run()
+    assert has_holiday_field(app)  # the choice can be taken back while the step is open
+    save(app)
+    assert "holidays" not in saved(data_dir)[0]
 
 
 def test_unchecked_limit_is_removed_again(data_dir):

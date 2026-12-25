@@ -38,6 +38,7 @@ GRID_RULE_FIELDS = (
     *(name for name in RULE_FIELDS if name != "when_market_cent_kwh"), "status", "source", "note",
 )  # fmt: skip
 HOLIDAY_MODES = ("sunday", "weekday", "own")
+DEFAULT_HOLIDAY_MODE = "sunday"
 STATUSES = ("verordnet", "entwurf", "illustrativ")
 
 _DAY_NAMES = {"mon": 0, "tue": 1, "wed": 2, "thu": 3, "fri": 4, "sat": 5, "sun": 6}
@@ -361,10 +362,10 @@ def day_info(
 def parse_holiday_mode(raw: object, path: str) -> str:
     """``{"treat_as": "sunday" | "weekday" | "own"}``; default ``sunday``."""
     if raw is None:
-        return "sunday"
+        return DEFAULT_HOLIDAY_MODE
     data = as_dict(raw, path)
     check_known(data, ("treat_as",), path)
-    mode = data.get("treat_as", "sunday")
+    mode = data.get("treat_as", DEFAULT_HOLIDAY_MODE)
     if mode not in HOLIDAY_MODES:
         raise invalid(f"{path}.treat_as", mode)
     return mode
