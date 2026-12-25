@@ -1,13 +1,12 @@
 ---
 description: Package version — never change without explicit user approval
-alwaysApply: true
 ---
 
 # Versioning
 
 The version lives in **two places that must always match**: `pyproject.toml` (`[project] version`) and `src/tared/__init__.py` (`__version__`).
 
-Format: SemVer-like `MAJOR.MINOR.PATCH`, with PEP 440 pre-release suffixes for test builds (`0.1.0.dev1`, `0.1.0a1`, `0.1.0b1`, `0.1.0rc1`). Currently `0.0.0.dev0` (draft, nothing released).
+Format: SemVer-like `MAJOR.MINOR.PATCH`, with PEP 440 pre-release suffixes for test builds (`0.1.0.dev1`, `0.1.0a1`, `0.1.0b1`, `0.1.0rc1`). The current value is in those two files; `0.1.x` versions are tagged (`v0.1.x`) because Earnie and earnie-server pin them.
 
 ## Principle: user approval (required)
 

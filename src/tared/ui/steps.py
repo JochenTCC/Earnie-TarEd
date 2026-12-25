@@ -14,7 +14,7 @@ from tared.editor.templates import TEMPLATES, rules_for_template
 from tared.errors import TaredError
 from tared.i18n import Translator
 from tared.identity import differs_from_db
-from tared.rules import HOLIDAY_MODES, REQUIRES
+from tared.rules import DEFAULT_HOLIDAY_MODE, HOLIDAY_MODES, REQUIRES
 from tared.tariff import EXPORT, IMPORT, price_currency
 from tared.ui import state, widgets
 from tared.ui.number_columns import localized_number_column
@@ -142,16 +142,27 @@ def _limit(t: Translator, label: str, current: float | None, name: str) -> float
     return st.number_input(t.t(f"{label}_value"), value=float(current or 0.0), step=0.1, format=widgets.CENT_FORMAT, key=state.key(name))
 
 
+def _holiday_mode_field(t: Translator, draft: TariffDraft) -> None:
+    """Only for a tariff that differs from the default (holidays like a Sunday); new tariffs name holidays in the rules.
+
+    Once shown it stays while the step is open, so choosing the default does not take the field away.
+    """
+    key = state.key("holiday_mode")
+    if draft.holiday_mode == DEFAULT_HOLIDAY_MODE and key not in st.session_state:
+        return
+    draft.holiday_mode = st.selectbox(
+        t.t("ui.holidays"), HOLIDAY_MODES, index=HOLIDAY_MODES.index(draft.holiday_mode),
+        format_func=lambda m: t.t(f"ui.holidays.{m}"), key=key,
+    )  # fmt: skip
+
+
 def step_advanced(t: Translator, draft: TariffDraft) -> None:
     draft.price_floor_cent_kwh = _limit(t, "ui.floor", draft.price_floor_cent_kwh, "floor")
     draft.price_cap_cent_kwh = _limit(t, "ui.cap", draft.price_cap_cent_kwh, "cap")
     draft.requires = st.multiselect(
         t.t("ui.requires"), REQUIRES, default=draft.requires, format_func=lambda r: t.t(f"requirement.{r}"), key=state.key("requires")
     )
-    draft.holiday_mode = st.selectbox(
-        t.t("ui.holidays"), HOLIDAY_MODES, index=HOLIDAY_MODES.index(draft.holiday_mode),
-        format_func=lambda m: t.t(f"ui.holidays.{m}"), key=state.key("holiday_mode"),
-    )  # fmt: skip
+    _holiday_mode_field(t, draft)
     extra = st.text_area(t.t("ui.extra_holidays"), value="\n".join(draft.extra_holiday_dates), help=t.t("ui.extra_holidays_help"), key=state.key("extra_holidays"))
     draft.extra_holiday_dates = [line.strip() for line in extra.splitlines() if line.strip()]
     draft.individual = st.checkbox(t.t("ui.individual"), value=draft.individual, help=t.t("ui.individual_help"), key=state.key("individual"))

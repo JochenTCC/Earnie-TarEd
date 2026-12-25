@@ -19,8 +19,6 @@ Fix is implemented and committed, acceptance (real tariff check, Home Assistant 
   - A tariff whose versions differ in kind or settlement (15/60 min, spot/fixed) was priced with the market rule of its newest version.
   - Smaller: repeated requests in the week after the end of summer time; a cache time in the future blocked the sources; a failed write left an empty `exchange_secret`; two partial answers that together were complete ended in an `IndexError`; the package preview did not count changed levy sets.
   - **Acceptance:** stop the MQTT broker for half an hour while the publisher runs: it goes on, and the sensors have the current price after the restart of the broker.
-- [ ] **Editor hint on missing months is stale** *(found in Earnie P7 S1, 2026-10-27; fixed 2026-12-21, check in the browser open)* — `ui.monthly_hint` (en, de) said a missing month stops the calculation; since `0.1.g` the rate of the same month of the previous year, else of the previous month is used with the warning `MONTH_RATE_FALLBACK`. Both catalogs now say so, like the user manual. Test: `tests/test_i18n_catalogs.py::test_monthly_hint_describes_the_fallback`.
-  - **Acceptance:** the monthly prices step of a new tariff shows the new text (de and en).
 - [ ] **Swiss tariffs mix CHF and EUR** *(found 2026-12-19 while entering Swiss tariffs; fixed 2026-12-23, not released)* — market prices (always EUR) were added to a CHF tariff's Rappen one to one. They are now converted with the monthly mean rate of the Swiss customs office BAZG (`api.exchange_rates`, cache per data folder); a missing rate is an error, a month without a rate yet takes the last known one with a warning. A tariff with `land: CH` and no `currency` counts as CHF; the publisher names `CHF/kWh`. Tests: `tests/test_chf_market_regression.py`.
   - **Rate:** the LKWfree price sheet converts with the BAZG monthly mean rate valid at delivery, which is the rate published for the delivery month (read 2026-12-23).
   - **Acceptance:** a real LKWfree invoice month matches. Earnie must pass `exchange_rates` when it raises its pin; until then it prices CHF spot tariffs one to one, after it without the rates they fail with `EXCHANGE_RATE_MISSING`.
@@ -31,7 +29,6 @@ Fix is implemented and committed, acceptance (real tariff check, Home Assistant 
 
 
 ## Minor improvements (do not remove - even if empty)
-- [ ] The entry "Feiertage zählen" on 4. Erweitert can be removed - it's easier for user to include Feiertage in Zeitfenster for Sonntage
 - [ ] Does it make sense to have "2. Zeitfenster" enabled for tariffs built on Börsenpreis? Check and remove
 
 ## Document Review Findings

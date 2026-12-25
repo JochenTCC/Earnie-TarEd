@@ -96,7 +96,7 @@ Feste Monatskosten des Stromanbieters: Grundpreis, Messentgelt, Sonstiges. Die N
 
 - **Niedrigster / höchster Preis** (Boden und Deckel). Ein niedrigster Preis von 0 bei einem Einspeisetarif heißt „nie negativ“.
 - **Voraussetzungen des Tarifs** (z. B. ein Smart Meter). Earnie-TarEd warnt, wenn dein Haus das nicht hat.
-- **Feiertage zählen** wie ein Sonntag (Standard), wie ein normaler Tag oder nur für Zeilen, die Feiertage nennen. **Zusätzliche Tage** (z. B. 24. und 31. Dezember) können für diesen Tarif als Feiertag zählen.
+- **Feiertage** zählen wie ein Sonntag. Hat ein Feiertag einen eigenen Preis, lege in Schritt 2 eine eigene Zeile mit dem Tag **Feiertag** an, oberhalb der Zeile für Sonntag (die erste passende Zeile gilt). Das Feld **Feiertage zählen** erscheint nur bei einem Tarif, der davon abweicht (wie ein normaler Tag oder nur für Zeilen, die Feiertage nennen), z. B. nach einem Import. **Zusätzliche Tage** (z. B. 24. und 31. Dezember) können für diesen Tarif als Feiertag zählen.
 - **Dieser Tarif ist persönlich**, wenn er Sonderkonditionen hat, die individuell nur für dich gelten. Persönliche Tarife werden nie geteilt.
 - **Quelle**, **zuletzt geprüft** und **Bedingungen, die die Berechnung nicht abbilden kann** (z. B. „Bonus nur, wenn der Anbieter das Laden steuert“).
 

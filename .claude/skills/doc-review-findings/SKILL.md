@@ -24,7 +24,7 @@ Unlike code bugfixes these items **skip** `## Bugfix Verifications Pending`: aft
 Doc review finding:
 - [ ] 1. Read the finding (and nested bullets) fully; ask if scope is unclear
 - [ ] 2. Locate target docs / links
-- [ ] 3. Apply the correction (English first, then the German counterpart — docs-language.mdc)
+- [ ] 3. Apply the correction (English first, then the German counterpart — docs-language.md)
 - [ ] 4. Update cross-links (README, docs/spec/tariff-format.md references)
 - [ ] 5. Remove the finding from Backlog-Bugfixes.md (keep the empty chapter heading)
 - [ ] 6. Archive in Backlog-Erledigt.md as ### Document Review … (YYYY-MM-DD) with - [x]
@@ -33,8 +33,8 @@ Doc review finding:
 ### Step details
 
 1. **Scope:** one finding (top-level `- [ ]`) per pass unless the user asks for a batch. Ask before inventing content the finding does not specify.
-2. **Language:** technical docs English only; user pages English (authoritative) and German (`README.md`/`README.de.md`, `docs/user/en|de/`). See `docs-language.mdc`.
-3. **Legal texts:** never paraphrase or add binding legal texts to this repo (`tared-project.mdc`).
+2. **Language:** technical docs English only; user pages English (authoritative) and German (`README.md`/`README.de.md`, `docs/user/en|de/`). See `docs-language.md`.
+3. **Legal texts:** never paraphrase or add binding legal texts to this repo (`tared-project.md`).
 4. **Archive:** use the heading format `### Document Review <topic> (YYYY-MM-DD)`, newest on top, date in Europe/Vienna.
 
 ## Do not

@@ -95,7 +95,7 @@ Fixed monthly costs of the supplier: base fee, metering fee, other. The grid bas
 
 - **Lowest / highest price** (floor and cap). A lowest price of 0 on a feed-in tariff means "never negative".
 - **What the tariff requires** (for example a smart meter). Earnie-TarEd warns when your house does not have it.
-- **Public holidays count** like a Sunday (default), like a normal day, or only for rows that name holidays. **Extra days** (for example 24 and 31 December) can count as holidays for this tariff.
+- **Public holidays** count like a Sunday. If a holiday has its own price, add a row with the day **Holiday** in step 2, above the row for Sunday (the first matching row applies). The field **Public holidays count** is shown only for a tariff that differs from this (like a normal day, or only for rows that name holidays), for example after an import. **Extra days** (for example 24 and 31 December) can count as holidays for this tariff.
 - **This tariff is personal** if it has special conditions. Personal tariffs are never shared.
 - **Source**, **last checked**, and **conditions the calculation cannot show** (for example "bonus only if the provider controls charging").
 

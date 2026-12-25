@@ -1,7 +1,7 @@
 ---
 description: Backlog lifecycle — features, bugfixes (incl. Verifications Pending), Document Review Findings, and Erledigt archive format
-globs: backlog/Backlog.md, backlog/Backlog-Bugfixes.md, backlog/Backlog-Erledigt.md
-alwaysApply: false
+paths:
+  - "backlog/**"
 ---
 
 # Backlog management and bugfix lifecycle
@@ -44,7 +44,7 @@ Chapter `## Document Review Findings` in `backlog/Backlog-Bugfixes.md` (keep the
 
 ## 4. Anonymize user names (before commit)
 
-Before committing `backlog/Backlog-Bugfixes.md` or `backlog/Backlog-Erledigt.md`, scrub personal names using stable aliases. See `.cursor/rules/backlog-anonymize-users.mdc`.
+Before committing `backlog/Backlog-Bugfixes.md` or `backlog/Backlog-Erledigt.md`, scrub personal names using stable aliases. See `.claude/rules/backlog-anonymize-users.md`.
 
 ## 5. Hints / remarks (not todos)
 
@@ -54,7 +54,7 @@ Before committing `backlog/Backlog-Bugfixes.md` or `backlog/Backlog-Erledigt.md`
 
 ## 6. Versioning and release
 
-* Changes to the package version must **never** be made without explicit user approval (see `versioning.mdc`).
+* Changes to the package version must **never** be made without explicit user approval (see `versioning.md`).
 * During an ongoing MINOR cycle (letter steps / release chapter still open) there is **no automatic bump** — propose and ask.
 
 ## 7. Relation to Earnie

@@ -1,6 +1,5 @@
 ---
 description: No silent fallbacks/workarounds on changed code — fail loud or ask first
-alwaysApply: true
 ---
 
 # No implicit fallbacks on changed code

@@ -1,21 +1,20 @@
 ---
 description: Earnie-TarEd project guardrails — license, legal drafts, no real data, tariff format
-alwaysApply: true
 ---
 
 # Earnie-TarEd project guardrails
 
-Earnie-TarEd is a tariff editor and price service (rule engine, price series, publishers). Draft stage: format spec and examples, no engine yet.
+Earnie-TarEd is a tariff editor and price service (rule engine, price series, publishers). Status: draft (`0.1.x`). Rule engine, price series with grid fee, browser editor and MQTT publisher work; a native Home Assistant integration does not exist yet (`README.md`).
 
 ## Single source for the format
 
-`docs/spec/tariff-format.md` is the format spec. It is derived from the internal development document `Earnie-Benutzertarife-Entwicklungsdokument.md` (Earnie project folder, `Entwicklungsplan/Offen/`). Keep spec, examples, and code consistent; if they diverge, say so and ask.
+`docs/spec/tariff-format.md` is the format spec. It is derived from the internal development document `Earnie-Benutzertarife-Entwicklungsdokument.md` (Earnie project folder, `Entwicklungsplan/In Bearbeitung/`). Keep spec, examples, and code consistent; if they diverge, say so and ask.
 
 ## License and legal texts
 
 - `LICENSE` is the **verbatim** PolyForm Noncommercial License 1.0.0. Never edit it. `NOTICE` carries the `Required Notice:` line.
 - Catalog terms, contribution terms, privacy notice, and the legal review checklist are **drafts and live outside this repo** (`Earnie-Projekt/Entwicklungsplan/Offen/Earnie-TarEd-Bedingungstexte/`) until legally reviewed. Do not re-add or paraphrase them here, and never present them as final.
-- Legal texts are written per country in the national language (DE/AT/CH: German), see `docs-language.mdc`.
+- Legal texts are written per country in the national language (DE/AT/CH: German), see `docs-language.md`.
 - Do not claim legal compliance (GDPR, consumer law, trademark) in code, docs, or commit messages.
 
 ## No real data
@@ -27,7 +26,7 @@ Earnie-TarEd is a tariff editor and price service (rule engine, price series, pu
 ## Tariff semantics
 
 - Rules act on 15-minute slots; the first matching rule wins; local time of the house profile applies.
-- Unsupported features (`tiers`, `applies_to` other than `"main"`, unknown fields) are rejected at load time (see `no-implicit-fallbacks.mdc`).
+- Unsupported features (`tiers`, `applies_to` other than `"main"`, unknown fields) are rejected at load time (see `no-implicit-fallbacks.md`).
 - Holiday logic needs a configured `region`; missing region is an error.
 
 ## Process

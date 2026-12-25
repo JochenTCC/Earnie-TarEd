@@ -10,7 +10,7 @@ from typing import Any
 
 from tared._fields import missing as missing_field
 from tared.errors import TaredError
-from tared.rules import MODE_ABSOLUTE
+from tared.rules import DEFAULT_HOLIDAY_MODE, MODE_ABSOLUTE
 from tared.store import USER_PREFIX
 from tared.tariff import EXPORT, IMPORT, Tariff, parse_tariff
 
@@ -150,7 +150,7 @@ class TariffDraft:
     price_floor_cent_kwh: float | None = None
     price_cap_cent_kwh: float | None = None
     requires: list[str] = field(default_factory=list)
-    holiday_mode: str = "sunday"
+    holiday_mode: str = DEFAULT_HOLIDAY_MODE
     extra_holiday_dates: list[str] = field(default_factory=list)
     individual: bool = False
     source: str = ""
@@ -193,7 +193,7 @@ class TariffDraft:
             price_floor_cent_kwh=raw.get("price_floor_cent_kwh"),
             price_cap_cent_kwh=raw.get("price_cap_cent_kwh"),
             requires=list(raw.get("requires") or []),
-            holiday_mode=(raw.get("holidays") or {}).get("treat_as", "sunday"),
+            holiday_mode=(raw.get("holidays") or {}).get("treat_as", DEFAULT_HOLIDAY_MODE),
             extra_holiday_dates=list(raw.get("extra_holiday_dates") or []),
             individual=bool(raw.get("individual", False)),
             source=str(raw.get("source", "")),
@@ -260,7 +260,7 @@ class TariffDraft:
                 raw[key] = value
         if self.requires:
             raw["requires"] = list(self.requires)
-        if self.holiday_mode != "sunday":
+        if self.holiday_mode != DEFAULT_HOLIDAY_MODE:
             raw["holidays"] = {"treat_as": self.holiday_mode}
         if self.extra_holiday_dates:
             raw["extra_holiday_dates"] = list(self.extra_holiday_dates)
