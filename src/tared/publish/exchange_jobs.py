@@ -130,6 +130,10 @@ class TickResult:
     imported: bool = False  # the catalog files were replaced: reload the tariffs
 
 
+def _job_failed(job: str, err: TaredError) -> TaredWarning:
+    return TaredWarning(WarningCode.EXCHANGE_JOB_FAILED, f"{job}: {err}", {"job": job, "code": str(err.code)})
+
+
 class CatalogExchange:
     def __init__(
         self,
@@ -175,7 +179,7 @@ class CatalogExchange:
                 job(now, result)
             except TaredError as err:
                 log.warning("Exchange job %s failed: %s", name, err)
-                result.notes.append(TaredWarning(WarningCode.EXCHANGE_JOB_FAILED, f"{name}: {err}", {"job": name, "code": str(err.code)}))
+                result.notes.append(_job_failed(name, err))
         self._save()
         return result
 
@@ -195,8 +199,14 @@ class CatalogExchange:
         secret = install_secret(self.data_dir)
         while state.pending and datetime.fromisoformat(state.pending[0]["send_at"]) <= now:
             item = state.pending[0]
-            self.client.report_usage(item["db_id"], item["version"], usage_pseudonym(secret, item["db_id"]))
-            state.pending.pop(0)  # only after the server took it; a failure keeps it for the next tick
+            try:
+                self.client.report_usage(item["db_id"], item["version"], usage_pseudonym(secret, item["db_id"]))
+            except TaredError as err:
+                if err.code != ErrorCode.EXCHANGE_REJECTED:
+                    raise  # not taken now: the report stays for the next tick
+                log.warning("Use report for %s was rejected and is dropped for today: %s", item["db_id"], err)
+                result.notes.append(_job_failed(JOB_REPORT, err))
+            state.pending.pop(0)
             self._save()
 
     # -- status -----------------------------------------------------------------------------------

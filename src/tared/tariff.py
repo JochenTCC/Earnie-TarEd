@@ -166,6 +166,15 @@ class Tariff:
         """True if a slot price needs the market price (spot type or a rule filtering on it)."""
         return self.is_spot or any(rule.uses_market_price for rule in self.rules)
 
+    @property
+    def any_version_uses_market_price(self) -> bool:
+        """True if a version of the tariff needs the market price, not only the newest one."""
+        return any(version.uses_market_price for version in self.periods or (self,))
+
+    def uses_market_price_on(self, day: date) -> bool:
+        """True if the version valid on ``day`` needs the market price."""
+        return any(version.uses_market_price for version in self.periods or (self,) if covers(version, day))
+
 
 @dataclass(frozen=True)
 class PriceResult:

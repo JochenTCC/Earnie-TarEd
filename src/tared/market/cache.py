@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import os
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -19,6 +19,7 @@ class CacheEntry:
     fetched_at: datetime  # when the prices were downloaded
     checked_at: datetime  # when the sources were last asked (also if they had nothing new)
     prices: Prices
+    hourly: frozenset[datetime] = field(default_factory=frozenset)  # slots that only hold the mean of their hour
 
 
 def cache_path(data_dir: Path, zone: str) -> Path:
@@ -34,6 +35,7 @@ def write_cache(path: Path, entry: CacheEntry) -> None:
         "fetched_at": entry.fetched_at.isoformat(),
         "checked_at": entry.checked_at.isoformat(),
         "prices": {stamp.isoformat(): cent for stamp, cent in sorted(entry.prices.items())},
+        "hourly": [stamp.isoformat() for stamp in sorted(entry.hourly)],
     }
     handle, temp_name = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
     try:
@@ -58,6 +60,7 @@ def read_cache(path: Path) -> CacheEntry | None:
             fetched_at=datetime.fromisoformat(data["fetched_at"]),
             checked_at=datetime.fromisoformat(data["checked_at"]),
             prices=prices,
+            hourly=frozenset(datetime.fromisoformat(stamp).astimezone(UTC) for stamp in data.get("hourly", [])),  # absent before 2026-12
         )
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
         raise ValueError(f"cache '{path}' is unreadable: {exc}") from exc

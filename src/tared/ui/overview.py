@@ -308,7 +308,7 @@ def _chart(t: Translator, config: UiConfig, direction: str, chosen: list[Overvie
     ctx, grid_fee, _capabilities = preview._house_facts(config)
     curves = day_curves(chosen, ctx, grid_fee, today.year, month, day_key, basis)
     titles = dict(zip((row.key for row in chosen), _headers(chosen), strict=True))
-    if any(row.tariff.uses_market_price for row in chosen):
+    if any(row.tariff.any_version_uses_market_price for row in chosen):
         st.caption(t.t("ui.preview_spot_note"))
     for gap in curves.gaps:
         st.warning(_gap_text(t, titles[gap.row_key], gap, month))

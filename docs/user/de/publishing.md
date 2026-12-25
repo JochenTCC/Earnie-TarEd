@@ -53,7 +53,7 @@ Tarife, die vom Börsenpreis abhängen (Börsentarife oder Regeln mit Börsenpre
 3. Energy-Charts (kostenlos, ohne Token),
 4. aWATTar (nur Österreich und Deutschland).
 
-Die Day-Ahead-Preise für morgen erscheinen gegen 12:00 Uhr MEZ. Ab dann erwartet Earnie-TarEd sie; bis sie da sind, wird nur heute veröffentlicht und `tomorrow_valid` ist `false`. Fällt eine Quelle aus, wird die nächste versucht. Hat keine Quelle alle Preise, wird die beste Teilantwort veröffentlicht und die Lücke gemeldet; fehlen die Preise von heute, gehen die Börsentarife **offline** (es wird kein Preis erfunden). Tarife ohne Börsenpreis (fest, Zeitfenster) sind nie betroffen.
+Die Day-Ahead-Preise für morgen erscheinen gegen 12:00 Uhr MEZ. Ab dann erwartet Earnie-TarEd sie; bis sie da sind, wird nur heute veröffentlicht und `tomorrow_valid` ist `false`. Fällt eine Quelle aus, wird die nächste versucht. aWATTar liefert nur Stundenmittel: Earnie-TarEd nutzt sie für die fehlenden Zeiten und ersetzt sie durch Viertelstundenpreise, sobald eine andere Quelle sie hat. Hat keine Quelle alle Preise, wird die beste Teilantwort veröffentlicht und die Lücke gemeldet; fehlen die Preise von heute, gehen die Börsentarife **offline** (es wird kein Preis erfunden). Tarife ohne Börsenpreis (fest, Zeitfenster) sind nie betroffen.
 
 **Schweizer Tarife:** Börsenpreise kommen in Euro. Für einen Tarif in Franken rechnet Earnie-TarEd sie mit dem Monatsmittelkurs des Schweizer Zolls (BAZG) um und nimmt den Kurs, der im Monat der Lieferung gilt. Der Zoll veröffentlicht ihn schon vor Monatsbeginn. Hat ein Monat noch keinen Kurs, wird der letzte bekannte verwendet und gemeldet. Ohne jeden Kurs geht der Tarif **offline**. Die Preise werden dann in CHF/kWh veröffentlicht, und `unit` gibt das an.
 

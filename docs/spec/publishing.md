@@ -23,7 +23,8 @@ Same order as Earnie: cache -> ENTSO-E A44 (only with `ENTSOE_API_TOKEN`) -> Ene
 * ENTSO-E curve type A03 omits a point when the price equals the previous one; the parser carries the last price forward inside a period. Energy-Charts `null` values are skipped, they are not zero.
 * Expected window: from local midnight today to local midnight after the last Day-Ahead day. The last Day-Ahead day is tomorrow from 12:00 local on (`DAY_AHEAD_PUBLISH_HOUR`, Earnie uses the same constant), else today. The window is counted in UTC slots, so DST days have 92 or 100 slots.
 * A result is **complete** if every slot of the window is present. Freshness is decided by coverage, not by the download time: a cache from the morning is not complete after 12:00 because tomorrow is missing.
-* If the cache is incomplete but was checked less than 10 minutes ago, the sources are not asked again (`RETRY_MINUTES`).
+* If the cache is incomplete but was checked less than 10 minutes ago, the sources are not asked again (`RETRY_MINUTES`). A cache time in the future (the clock was set back) does not count.
+* aWATTar publishes hourly means (`HOURLY_SOURCES`). They fill only slots no finer source has; the cache lists these slots in `hourly`. While the window holds such slots, ENTSO-E and Energy-Charts are asked again once an hour (`HOURLY_RETRY`) and replace them.
 * The first source with a complete answer wins and is written to the cache (slots before today are dropped). If none is complete, the partial answer with the most slots is used (cache included) and `MARKET_DATA_INCOMPLETE` is reported; without any answer: `MARKET_DATA_UNAVAILABLE`.
 * A failed source is a `MARKET_SOURCE_FAILED` warning. Tokens are removed from the message (`redact`).
 * A damaged cache file is a `MARKET_CACHE_UNREADABLE` warning; it is rebuilt.
@@ -48,6 +49,7 @@ Deviation from Earnie: Earnie places a stale cache before aWATTar by time; Earni
 * `raw_today`, `raw_tomorrow`, `forecast`: lists of `{start, end, value}`; `start`/`end` ISO 8601 with the house offset.
 * Discovery: one `sensor` per tariff, `unit_of_measurement: EUR/kWh` (a CHF tariff: `CHF/kWh`), `availability_mode: all` over the bridge status and the tariff availability, one device "Earnie-TarEd". No `device_class` (Home Assistant's `monetary` class does not allow a per-kWh unit).
 * All messages are retained, QoS 1. Credentials come from environment variables named in `publish.json`; the file never holds a secret.
+* While the broker is away the publisher logs a warning and goes on; paho reconnects and then sends its queue.
 * Removing a tariff from `publish.json` does not delete its retained topics.
 
 ## Forecast
@@ -67,7 +69,7 @@ Optional block `exchange` in `publish.json` with three required booleans: `repor
 
 `Publisher.run_cycle` first runs the due jobs (`tared.publish.exchange_jobs.CatalogExchange.tick`), then publishes. A failing job gives `EXCHANGE_JOB_FAILED` (job, code) and is retried after `RETRY_AFTER` (1 h); it never takes a tariff offline.
 
-* `report_use`: once per 24 h `plan_usage_reports` plans one report per database version of the published tariffs at a random time; each cycle sends the reports that are due. A report is removed from the plan only after the server took it.
+* `report_use`: once per 24 h `plan_usage_reports` plans one report per database version of the published tariffs at a random time; each cycle sends the reports that are due. A report is removed from the plan only after the server took it, or when the server rejects it for good (`EXCHANGE_REJECTED`, e.g. an unknown version): then it is dropped for the day with one `EXCHANGE_JOB_FAILED` note and the next report is sent.
 * `status`: once per day (`STATUS_EVERY`) `query_status` for the same versions.
 * `packages`: needs `--catalog`, else `VALUE_INVALID` at start. Loads the one catalog package (route 1, `/packages/catalog/latest`). A catalog file imported from a v1 package (root `package.database`) is an error at start (`TARIFF_UNKNOWN_FIELD`); import a current package. The package is checked with `verify_package` and planned with `plan_package_import`. It is imported only when the plan has no conflict and removes no catalog tariff that `publish.json` names; otherwise `PACKAGE_HELD_CONFLICTS` or `PACKAGE_HELD_REMOVES_USED` and nothing is written (the editor's import dialog decides). After an import the publisher loads its tariffs again. Next check after 7 days (`PACKAGE_EVERY`), earlier when `valid_until` is less than 7 days away, never sooner than the next day.
 * State in `exchange_state.json` in the data folder (`state_format` 2): plan of pending reports, last status answer, next check times, the last held package. A state of format 1 (contract v1) is brought forward explicitly: its status answers (without check state) and a held package are dropped and asked again; the plan of pending reports stays. Any other broken file is `FILE_INVALID`, never reset silently.

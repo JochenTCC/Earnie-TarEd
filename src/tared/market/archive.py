@@ -27,7 +27,12 @@ from zoneinfo import ZoneInfo
 from tared._fields import invalid
 from tared.errors import ErrorCode, TaredError, TaredWarning, WarningCode
 from tared.market.cache import CacheEntry, read_cache, write_cache
-from tared.market.service import RETRY_MINUTES, last_day_ahead_date, window_slots
+from tared.market.service import (
+    RETRY_MINUTES,
+    checked_within,
+    last_day_ahead_date,
+    window_slots,
+)
 from tared.market.sources import (
     SOURCE_ENERGY_CHARTS,
     ZONE_BY_LAND,
@@ -177,7 +182,8 @@ class MarketArchive:
         """No reason to ask again: complete, asked after the prices were final, or asked a moment ago."""
         if all(slot in cached.prices for slot in window_slots(month, end)):
             return True
-        return cached.checked_at >= end + SETTLED_AFTER or now - cached.checked_at < self.retry
+        asked_after_end = end + SETTLED_AFTER <= cached.checked_at <= now  # a time in the future (clock was set back) does not count
+        return asked_after_end or checked_within(cached.checked_at, now, self.retry)
 
     def _read(self, month: datetime, notes: list[TaredWarning]) -> CacheEntry | None:
         path = self._path(month)

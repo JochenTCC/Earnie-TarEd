@@ -52,7 +52,7 @@ Tariffs that depend on the market price (spot tariffs, or rules with a market-pr
 3. Energy-Charts (free, no token),
 4. aWATTar (Austria and Germany only).
 
-The Day-Ahead prices for tomorrow appear around 12:00 CET. From then on Earnie-TarEd expects them; until they are there, only today is published and `tomorrow_valid` is `false`. If a source fails, the next one is tried. If no source has all prices, the best partial answer is published and the gap is reported; if today's prices are missing, the market tariffs go **offline** (no price is invented). Tariffs without a market price (fixed, time windows) are never affected.
+The Day-Ahead prices for tomorrow appear around 12:00 CET. From then on Earnie-TarEd expects them; until they are there, only today is published and `tomorrow_valid` is `false`. If a source fails, the next one is tried. aWATTar only has hourly means: Earnie-TarEd uses them for the missing times and replaces them with quarter-hour prices as soon as another source has them. If no source has all prices, the best partial answer is published and the gap is reported; if today's prices are missing, the market tariffs go **offline** (no price is invented). Tariffs without a market price (fixed, time windows) are never affected.
 
 **Swiss tariffs:** exchange prices come in euro. For a tariff in Swiss francs Earnie-TarEd converts them with the monthly mean rate of the Swiss customs office (BAZG), using the rate valid in the month of delivery. The customs office publishes it before the month starts. If a month has no rate yet, the last known one is used and reported. Without any rate the tariff goes **offline**. Prices are then published in CHF/kWh, and `unit` says so.
 

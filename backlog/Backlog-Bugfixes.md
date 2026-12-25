@@ -12,6 +12,13 @@ Group open bugs by topic chapters (`## Bug <Topic>`). Each code bugfix gets a re
 
 Fix is implemented and committed, acceptance (real tariff check, Home Assistant test, reporter confirmation) is outstanding. Do not archive before acceptance.
 
+- [ ] **Code review of December 2026: price sources, publisher loop, exchange jobs** *(found and fixed 2026-12-25, not released)* — tests: `tests/test_review_2026_12_regression.py`.
+  - Hourly means of aWATTar replaced known quarter-hour prices of today and tomorrow until the next noon. They now fill gaps only and are replaced by a finer source, asked once an hour.
+  - A cut price or exchange answer, or a broker that is away, ended the stand-alone publisher; prices then stayed on their last retained value.
+  - One rejected use report held up the reports behind it and was sent again every quarter hour.
+  - A tariff whose versions differ in kind or settlement (15/60 min, spot/fixed) was priced with the market rule of its newest version.
+  - Smaller: repeated requests in the week after the end of summer time; a cache time in the future blocked the sources; a failed write left an empty `exchange_secret`; two partial answers that together were complete ended in an `IndexError`; the package preview did not count changed levy sets.
+  - **Acceptance:** stop the MQTT broker for half an hour while the publisher runs: it goes on, and the sensors have the current price after the restart of the broker.
 - [ ] **Swiss tariffs mix CHF and EUR** *(found 2026-12-19 while entering Swiss tariffs; fixed 2026-12-23, not released)* — market prices (always EUR) were added to a CHF tariff's Rappen one to one. They are now converted with the monthly mean rate of the Swiss customs office BAZG (`api.exchange_rates`, cache per data folder); a missing rate is an error, a month without a rate yet takes the last known one with a warning. A tariff with `land: CH` and no `currency` counts as CHF; the publisher names `CHF/kWh`. Tests: `tests/test_chf_market_regression.py`.
   - **Rate:** the LKWfree price sheet converts with the BAZG monthly mean rate valid at delivery, which is the rate published for the delivery month (read 2026-12-23).
   - **Acceptance:** a real LKWfree invoice month matches. Earnie must pass `exchange_rates` when it raises its pin; until then it prices CHF spot tariffs one to one, after it without the rates they fail with `EXCHANGE_RATE_MISSING`.
