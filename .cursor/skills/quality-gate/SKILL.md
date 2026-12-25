@@ -61,11 +61,17 @@ Rules:
 
 | KPI | Target | Hard limit |
 |-----|--------|------------|
-| Function body LOC (no blanks/comments/docstrings) | ≤ 40 | split before feature work if **> 60** |
+| Function body LOC (no blanks/comments/docstrings) | ≤ 60 | **80** |
 | Module file LOC | ≤ 300 | **600** |
-| Cyclomatic complexity / nesting | ≤ 10 / ≤ 3 | — |
+| Function cognitive complexity (SonarSource metric, = SonarCloud `python:S3776`) | ≤ 15 | **15** |
 
-Files over the hard limit and functions > 60 LOC are in-gate work. Split in bounded steps (≤ 3 files per step), keep import facades where callers rely on them, re-run pytest after each step. Ask only about order or API surface, not whether to skip.
+Same function limits as Earnie *(decided 2026-12-25, maintainer; was 40 / 60 LOC, cyclomatic ≤ 10, nesting ≤ 3)*. `complexipy` is not a dev dependency here yet; measure with the one from Earnie's venv (sibling checkout):
+
+```powershell
+$env:PYTHONIOENCODING='utf-8'; $env:PYTHONUTF8='1'; ..\Earnie\.venv\Scripts\complexipy.exe src --max-complexity-allowed 15 --failed
+```
+
+Files, functions and complexity over the hard limit are in-gate work; the functions known to be over 15 are listed under `1.0.r` in `backlog/Backlog.md`. Split in bounded steps (≤ 3 files per step), keep import facades where callers rely on them, re-run pytest after each step. Ask only about order or API surface, not whether to skip.
 
 ## 5. Docs
 

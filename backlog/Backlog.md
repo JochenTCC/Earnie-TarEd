@@ -60,6 +60,10 @@ Mapping to the development document: T1 = `0.1.a`, T2 = `0.1.b`, T3 = `0.1.c`, T
 - [ ] **Editor: "used in" column from the host** `[feat]` *(optional follow-up of `0.1.c2`, 2026-11-11)*: a host hook (for example in `UiConfig`) that names where an own tariff is used (Earnie: the scenarios), shown as a column of the tariff overview. Earnie side (the hook's data, a link from the scenario configurator) is tracked in the Earnie backlog
 - [ ] **1.0.r — Quality / release hardening** *(skill `quality-gate`; after 0.1.a–0.1.e)*
   - Coverage baseline, dead-code audit, simplification, KPI refactor, docs review, SonarCloud snapshot
+  - [ ] **Cognitive complexity ≤ 15** `[dev]` *(added 2026-12-25)* — the limits are now the same as in Earnie (60 / 80 LOC, cognitive complexity ≤ 15, skill `quality-gate` §4). 13 functions are over it, measured with `complexipy`:
+    - `src/tared/`: `capacity.py` `capacity_ladder` (21), `cli.py` `run_grid_check` (19), `gridfee.py` `parse_grid_fee_catalog` (23) and `merge_grid_fee_catalogs` (19), `migration.py` `_move_grid_monthly_fee` (26) and `_ask_vat` (27), `package.py` `_check_content` (18), `store.py` `_add_section` (16)
+    - `src/tared/editor/overview.py` `row_values` (18), `src/tared/i18n/numbers.py` `language_from_accept_language` (16), `src/tared/publish/exchange_command.py` `run_exchange` (29), `src/tared/ui/grid.py` `render` (28), `src/tared/ui/migrate_gate.py` `render` (25)
+    - **Done:** no function in `src/` over 15, no change in prices or JSON shapes, and a test in the normal suite keeps it that way (as `tests/test_cognitive_complexity_gate.py` in Earnie).
 - [ ] **1.0.0 — Release** *(user decision; version bump only with approval)*
 
 ### Version 1.+1
