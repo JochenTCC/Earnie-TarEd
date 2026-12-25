@@ -2,25 +2,25 @@
 
 Tariff editor and price service. Status: draft (`0.1.x`). Rule engine, price series with grid fee, browser editor and MQTT publisher work; a native Home Assistant integration does not exist yet (`README.md`).
 
-Project rules live in `.cursor/rules/*.mdc` and `.cursor/skills/*/SKILL.md` (written for Cursor, same layout as the Earnie repo). They apply to Claude Code too: read the matching rule before acting in its area. This file only lists the essentials and points there.
+Project rules live in `.claude/rules/*.md` and `.claude/skills/*/SKILL.md` (same layout as the Earnie repo). Rules with `paths:` load when a matching file is read, the others with any file of this repo; before acting in an area without having read a file there, open its rule yourself. This file only lists the essentials and points there.
 
 ## Rules and skills
 
 | File | Topic |
 |---|---|
-| `.cursor/rules/tared-project.mdc` | Guardrails: license, legal drafts, no real data, tariff semantics |
-| `.cursor/rules/no-implicit-fallbacks.mdc` | Fail loud instead of silent fallbacks |
-| `.cursor/rules/docs-language.mdc` | Technical docs English only; user manuals EN+DE (English authoritative); UI via translation catalogs; legal texts per country in the national language |
-| `.cursor/rules/versioning.mdc` | Version bumps only with explicit approval |
-| `.cursor/rules/backlog.mdc` | Backlog files, bugfix lifecycle, archive format |
-| `.cursor/rules/roadmap-nomenclature.mdc` | Version letters, epics/phases/steps, commit syntax |
-| `.cursor/rules/backlog-anonymize-users.mdc` | Scrub personal names in the bugfix/archive files before commit |
-| `.cursor/rules/streamlit-ui-state.mdc` | Editor state: language-independent versioned keys, row uids, callbacks |
-| `.cursor/skills/streamlit-apptest/` | Headless AppTest tests of the editor |
-| `.cursor/skills/bugfix-regression-test/` | Hard rule: every bugfix comes with a new regression test in the same commit |
-| `.cursor/skills/doc-review-findings/` | Process `## Document Review Findings` |
-| `.cursor/skills/session-abschluss/` | End of session: backlog sync, commit, push, publish decision (lean) |
-| `.cursor/skills/quality-gate/` | `X.Y.r` release hardening incl. SonarCloud snapshot |
+| `.claude/rules/tared-project.md` | Guardrails: license, legal drafts, no real data, tariff semantics |
+| `.claude/rules/no-implicit-fallbacks.md` | Fail loud instead of silent fallbacks |
+| `.claude/rules/docs-language.md` | Technical docs English only; user manuals EN+DE (English authoritative); UI via translation catalogs; legal texts per country in the national language |
+| `.claude/rules/versioning.md` | Version bumps only with explicit approval |
+| `.claude/rules/backlog.md` | Backlog files, bugfix lifecycle, archive format |
+| `.claude/rules/roadmap-nomenclature.md` | Version letters, epics/phases/steps, commit syntax |
+| `.claude/rules/backlog-anonymize-users.md` | Scrub personal names in the bugfix/archive files before commit |
+| `.claude/rules/streamlit-ui-state.md` | Editor state: language-independent versioned keys, row uids, callbacks |
+| `.claude/skills/streamlit-apptest/` | Headless AppTest tests of the editor |
+| `.claude/skills/bugfix-regression-test/` | Hard rule: every bugfix comes with a new regression test in the same commit |
+| `.claude/skills/doc-review-findings/` | Process `## Document Review Findings` |
+| `.claude/skills/session-abschluss/` | End of session: backlog sync, commit, push, publish decision (lean) |
+| `.claude/skills/quality-gate/` | `X.Y.r` release hardening incl. SonarCloud snapshot |
 
 Not ported from Earnie (Earnie-specific): test-health scripts, branching playbook, EHAL rules, Docker hooks, release promote job.
 
@@ -47,16 +47,16 @@ Windows PowerShell 5.x: no `&&` / `||`. In the Bash tool (Git Bash) POSIX syntax
 
 ## Chat language
 
-Reply in **German** in Claude Code chat (the user switches language spontaneously when needed; follow that). Commit messages, spec, code, issues, and all technical documents stay English. User manuals and the README exist in English (authoritative) and German (`docs-language.mdc`). Legal texts are written per country in the national language, outside this repo until reviewed.
+Reply in **German** in Claude Code chat (the user switches language spontaneously when needed; follow that). Commit messages, spec, code, issues, and all technical documents stay English. User manuals and the README exist in English (authoritative) and German (`docs-language.md`). Legal texts are written per country in the national language, outside this repo until reviewed.
 
 ## Versioning and publishing
 
-- **Never change the version** (`pyproject.toml`, `src/tared/__init__.py`) without explicit user approval; propose and ask (`versioning.mdc`).
+- **Never change the version** (`pyproject.toml`, `src/tared/__init__.py`) without explicit user approval; propose and ask (`versioning.md`).
 - Do not commit, push, tag, or publish unless asked.
 
 ## Code changes
 
-- **No silent fallbacks:** unsupported tariff features (`tiers`, `applies_to` other than `"main"`, unknown fields) must fail loudly, never be ignored (`no-implicit-fallbacks.mdc`).
+- **No silent fallbacks:** unsupported tariff features (`tiers`, `applies_to` other than `"main"`, unknown fields) must fail loudly, never be ignored (`no-implicit-fallbacks.md`).
 - Spec: `docs/spec/tariff-format.md` (English), derived from the internal development document `Earnie-Benutzertarife-Entwicklungsdokument.md` in the Earnie project folder; keep both consistent.
 - Never commit real customer data, addresses, meter numbers, or invoice files. Examples use placeholder prices.
 

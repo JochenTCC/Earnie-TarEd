@@ -14,7 +14,7 @@ coverage.xml
 user_tariffs.json
 secrets/
 .env
-.cursor/user-aliases.local.md
+.claude/user-aliases.local.md
 
 # default local data folder
 tared_data/

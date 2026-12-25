@@ -48,7 +48,7 @@ Bugfix regression:
 
 ## Fixture rules
 
-- Use **placeholder or anonymized** data only. Never commit customer data, real invoices, meter numbers, or postal codes (see `tared-project.mdc`).
+- Use **placeholder or anonymized** data only. Never commit customer data, real invoices, meter numbers, or postal codes (see `tared-project.md`).
 - Real published examples (a grid operator's price table) are marked unverified in the fixture.
 
 ## Quality bar

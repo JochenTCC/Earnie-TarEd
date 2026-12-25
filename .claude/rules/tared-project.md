@@ -1,6 +1,5 @@
 ---
 description: Earnie-TarEd project guardrails — license, legal drafts, no real data, tariff format
-alwaysApply: true
 ---
 
 # Earnie-TarEd project guardrails
@@ -15,7 +14,7 @@ Earnie-TarEd is a tariff editor and price service (rule engine, price series, pu
 
 - `LICENSE` is the **verbatim** PolyForm Noncommercial License 1.0.0. Never edit it. `NOTICE` carries the `Required Notice:` line.
 - Catalog terms, contribution terms, privacy notice, and the legal review checklist are **drafts and live outside this repo** (`Earnie-Projekt/Entwicklungsplan/Offen/Earnie-TarEd-Bedingungstexte/`) until legally reviewed. Do not re-add or paraphrase them here, and never present them as final.
-- Legal texts are written per country in the national language (DE/AT/CH: German), see `docs-language.mdc`.
+- Legal texts are written per country in the national language (DE/AT/CH: German), see `docs-language.md`.
 - Do not claim legal compliance (GDPR, consumer law, trademark) in code, docs, or commit messages.
 
 ## No real data
@@ -27,7 +26,7 @@ Earnie-TarEd is a tariff editor and price service (rule engine, price series, pu
 ## Tariff semantics
 
 - Rules act on 15-minute slots; the first matching rule wins; local time of the house profile applies.
-- Unsupported features (`tiers`, `applies_to` other than `"main"`, unknown fields) are rejected at load time (see `no-implicit-fallbacks.mdc`).
+- Unsupported features (`tiers`, `applies_to` other than `"main"`, unknown fields) are rejected at load time (see `no-implicit-fallbacks.md`).
 - Holiday logic needs a configured `region`; missing region is an error.
 
 ## Process

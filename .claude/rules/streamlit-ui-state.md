@@ -1,7 +1,8 @@
 ---
 description: Streamlit editor state — versioned language-independent widget keys, row ids, callbacks, no globals
-globs: src/tared/ui/**/*.py, tests/test_ui_app.py
-alwaysApply: false
+paths:
+  - "src/tared/ui/**/*.py"
+  - "tests/test_ui_app.py"
 ---
 
 # Streamlit UI state (Earnie-TarEd editor)

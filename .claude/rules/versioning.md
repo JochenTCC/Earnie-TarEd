@@ -1,6 +1,5 @@
 ---
 description: Package version — never change without explicit user approval
-alwaysApply: true
 ---
 
 # Versioning

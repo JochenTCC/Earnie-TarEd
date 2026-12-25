@@ -1,6 +1,13 @@
 ---
 description: Documentation and UI language policy — technical docs English only, user manuals EN+DE (English authoritative), legal texts per country in the national language
-alwaysApply: true
+paths:
+  - "docs/**"
+  - "README*.md"
+  - "CONTRIBUTING.md"
+  - "catalog/README.md"
+  - "backlog/**"
+  - "src/tared/i18n/**"
+  - "src/tared/ui/**"
 ---
 
 # Documentation and UI language policy
@@ -42,4 +49,4 @@ Specification (`docs/spec/`), backlog, rules, skills, code, comments, docstrings
 ## Relation to other rules
 
 - Assistant chat language: `CLAUDE.md`.
-- `tared-project.mdc`: license and legal-text guardrails.
+- `tared-project.md`: license and legal-text guardrails.

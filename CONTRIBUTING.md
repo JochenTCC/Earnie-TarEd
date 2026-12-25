@@ -37,7 +37,7 @@ Not possible yet: the format is a draft. Questions and comments about the format
 
 ## Conventions
 
-- **Language:** all technical documents are English only (specification, backlog, rules, code, comments, commit messages, issues, this file). The English README is authoritative; `README.de.md` is a translation. User manuals exist in English (authoritative) and German. See `.cursor/rules/docs-language.mdc`.
+- **Language:** all technical documents are English only (specification, backlog, rules, code, comments, commit messages, issues, this file). The English README is authoritative; `README.de.md` is a translation. User manuals exist in English (authoritative) and German. See `.claude/rules/docs-language.md`.
 - **UI texts** go through the translation catalogs (`src/tared/i18n/catalogs/`); never hard-code visible strings.
 - **Legal texts** are written per country in the national language (DE/AT: German, CH: German) and are not kept in this repository until legally reviewed.
 - No real names, addresses or customer data in examples, tests or issues.
