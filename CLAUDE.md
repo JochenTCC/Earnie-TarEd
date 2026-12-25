@@ -1,6 +1,6 @@
 # CLAUDE.md — Earnie-TarEd
 
-Tariff editor and price service. Draft stage: format spec and examples exist, no engine yet.
+Tariff editor and price service. Status: draft (`0.1.x`). Rule engine, price series with grid fee, browser editor and MQTT publisher work; a native Home Assistant integration does not exist yet (`README.md`).
 
 Project rules live in `.cursor/rules/*.mdc` and `.cursor/skills/*/SKILL.md` (written for Cursor, same layout as the Earnie repo). They apply to Claude Code too: read the matching rule before acting in its area. This file only lists the essentials and points there.
 
@@ -39,10 +39,10 @@ CI scans `main` and pull requests (`.github/workflows/sonarcloud.yml`, `sonar-pr
 
 ```powershell
 $env:PYTHONIOENCODING='utf-8'; $env:PYTHONUTF8='1'
-$env:PYTHONPATH='src'; python -m pytest -q
+$env:PYTHONPATH='src'; .venv\Scripts\python.exe -m pytest -q
 ```
 
-UTF-8 env is required on Windows (see skill `windows-unicode-console`).
+Always the venv's Python, never bare `python`. UTF-8 env is required on Windows (see skill `windows-unicode-console`).
 
 ## Shell
 

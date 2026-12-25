@@ -31,7 +31,7 @@ Streamlit AppTest:
 - [ ] New visible text uses a catalog key (en + de) and tests/test_i18n_catalogs.py is green
 - [ ] A new flow (step, import path, house setting) has at least one AppTest
 - [ ] Renamed/removed keys are updated in tests/test_ui_app.py
-- [ ] python -m pytest tests/test_ui_app.py -q
+- [ ] .venv\Scripts\python.exe -m pytest tests/test_ui_app.py -q
 ```
 
 ## Out of scope

@@ -31,7 +31,7 @@ Windows: UTF-8 env prefix (skill `windows-unicode-console`); PowerShell 5.x has 
 ## 1. Coverage baseline
 
 ```powershell
-$env:PYTHONIOENCODING='utf-8'; $env:PYTHONUTF8='1'; $env:PYTHONPATH='src'; python -m pytest --cov=. --cov-report=term-missing -q
+$env:PYTHONIOENCODING='utf-8'; $env:PYTHONUTF8='1'; $env:PYTHONPATH='src'; .venv\Scripts\python.exe -m pytest --cov=. --cov-report=term-missing -q
 ```
 
 Flag any module **< 40%** as a test gap (report only; not a CI failure). Record the overall line rate and per-module rates against the previous `.r`.
@@ -41,7 +41,7 @@ Flag any module **< 40%** as a test gap (report only; not a CI failure). Record 
 Requires `pip install -e ".[dev]"`.
 
 ```powershell
-$env:PYTHONIOENCODING='utf-8'; $env:PYTHONUTF8='1'; python -m vulture src tests --min-confidence 80
+$env:PYTHONIOENCODING='utf-8'; $env:PYTHONUTF8='1'; .venv\Scripts\python.exe -m vulture src tests --min-confidence 80
 ```
 
 Triage the hits. Fail-fast tests for unsupported tariff features (`tiers`, `applies_to`, unknown fields) are intentional — keep them.

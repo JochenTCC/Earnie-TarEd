@@ -24,7 +24,7 @@ UnicodeEncodeError: 'charmap' codec can't encode character '→' ...
 Before **any** Python invocation in the Shell tool, set UTF-8 for that command:
 
 ```powershell
-$env:PYTHONIOENCODING='utf-8'; $env:PYTHONUTF8='1'; python -m pytest -q
+$env:PYTHONIOENCODING='utf-8'; $env:PYTHONUTF8='1'; .venv\Scripts\python.exe -m pytest -q
 ```
 
 | Variable | Purpose |

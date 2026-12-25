@@ -43,7 +43,7 @@ Bugfix regression:
 5. **Run:**
 
    ```powershell
-   $env:PYTHONIOENCODING='utf-8'; $env:PYTHONUTF8='1'; python -m pytest tests/test_<file>.py -q --tb=short
+   $env:PYTHONIOENCODING='utf-8'; $env:PYTHONUTF8='1'; .venv\Scripts\python.exe -m pytest tests/test_<file>.py -q --tb=short
    ```
 
 ## Fixture rules

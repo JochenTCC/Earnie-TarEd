@@ -5,11 +5,11 @@ alwaysApply: true
 
 # Earnie-TarEd project guardrails
 
-Earnie-TarEd is a tariff editor and price service (rule engine, price series, publishers). Draft stage: format spec and examples, no engine yet.
+Earnie-TarEd is a tariff editor and price service (rule engine, price series, publishers). Status: draft (`0.1.x`). Rule engine, price series with grid fee, browser editor and MQTT publisher work; a native Home Assistant integration does not exist yet (`README.md`).
 
 ## Single source for the format
 
-`docs/spec/tariff-format.md` is the format spec. It is derived from the internal development document `Earnie-Benutzertarife-Entwicklungsdokument.md` (Earnie project folder, `Entwicklungsplan/Offen/`). Keep spec, examples, and code consistent; if they diverge, say so and ask.
+`docs/spec/tariff-format.md` is the format spec. It is derived from the internal development document `Earnie-Benutzertarife-Entwicklungsdokument.md` (Earnie project folder, `Entwicklungsplan/In Bearbeitung/`). Keep spec, examples, and code consistent; if they diverge, say so and ask.
 
 ## License and legal texts
 
