@@ -104,7 +104,13 @@ Mapping to the development document: T1 = `0.1.a`, T2 = `0.1.b`, T3 = `0.1.c`, T
 - [ ] Output formats for evcc, EMHASS, Predbat; price source from a Home Assistant entity (I3b)
 - [ ] Import adapters: open-energy-tariffs, SmartGridready dynamic tariff (CH)
 - [ ] DE grid-fee catalog (depends on data source and license)
-- [ ] Tariffs that change over time (new prices from a date) *(left open from `0.1.g`)* — catalog side done in `0.1.d` Catalog P2; open: several validity versions of one **user** tariff (editor and `user_tariffs.json`, today `ID_COLLISION`)
+- [ ] **DatedGrid P1 — Validity versions of a grid area** `[feat]` *(epic **DatedGrid**; decided 2026-12-26, maintainer; needed by Earnie 2.9, before 2027-07-01)*: a catalog area may appear several times with the same ID, each entry a complete version with `valid_from` / `valid_to` and its own levy set (like tariffs, spec section 4a), so decided prices can be stored ahead of their date. Reason: Kärnten and Klagenfurt change on 2027-07-01, Salzburg on 2027-10-01 (SNE-T-V 2027 § 5 (2)).
+  - Rules: no overlap; a day in a gap is an error, never the neighbour's value; versions start and end on month boundaries (fixed amounts and capacity charges are billed per month); the first may have no start, the last no end; label, land, regions and operator are equal in all versions. Files without dates stay valid, `tariff_format` stays 1.
+  - Work: parser and overlap check; the resolved `GridFee` picks the version per slot by local date; a lookup by day for fixed amounts, editor summary, invoice check (invoice month) and publisher (today); `area_document` can name a version (today it takes the first entry of an ID); the editor shows the version valid today and the next change; copying as own values takes today's version without dates; spec.
+  - **Note:** older readers reject `valid_from` on an area as an unknown field and then load no grid catalog at all. A catalog package may carry versions only when every receiver can read them; how the server knows that is open.
+  - **Done:** existing files price as before; tests for the change at midnight (06-30/07-01, 12-31/01-01), gap and overlap.
+  - **Not in scope:** versions in the user files (next item).
+- [ ] Tariffs that change over time (new prices from a date) *(left open from `0.1.g`)* — catalog side done in `0.1.d` Catalog P2; open: several validity versions of one **user** tariff (editor and `user_tariffs.json`, today `ID_COLLISION`) and of one **user** grid area
 
 ## Findings from former Research
 
