@@ -251,6 +251,7 @@
   "ui.invoice_month": "Monat der Rechnung",
   "ui.invoice_market": "Durchschnittlicher Börsenpreis des Monats (ct/kWh)",
   "ui.band_base": "Basispreis",
+  "ui.band_grid": "{band}, Netzentgelt „{window}“",
   "ui.invoice_kwh": "kWh bei „{band}“ ({cent} ct/kWh)",
   "ui.invoice_total": "Rechnungsbetrag ({currency}, inkl. USt)",
   "ui.invoice_result": "Erwartet {expected} {currency}, Rechnung {invoice} {currency}, Abweichung {deviation} %",

@@ -24,7 +24,7 @@ Pick a date and time. Earnie-TarEd shows the base price, the rule that applied, 
 ## Check against an invoice
 
 1. Open **Check against an invoice** and choose the month.
-2. Enter the kWh of that month for each price band (the base price and each time window), and the invoice total including VAT. For market-price tariffs also enter the month's average market price.
+2. Enter the kWh of that month for each price band (the base price and each time window), and the invoice total including VAT. For market-price tariffs also enter the month's average market price. If your grid area has a time window of its own in that month (for example a cheaper summer midday rate), each affected band appears twice: enter the kWh inside and outside that window separately.
 3. Earnie-TarEd recalculates the total with your tariff, adds the fixed monthly costs, and shows the difference.
 
 A difference up to 2 % is normal (rounding). A larger one usually means net/gross mixed up, a forgotten time window, a missing fee or the grid fee. The check includes one twelfth of the grid area's fixed yearly amounts (with the tariff's VAT) and says so below the result.

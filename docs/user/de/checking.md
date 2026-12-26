@@ -25,7 +25,7 @@ Wähle Datum und Uhrzeit. Earnie-TarEd zeigt Basispreis, angewendete Regel, Netz
 ## Mit einer Rechnung prüfen
 
 1. **Mit einer Rechnung prüfen** öffnen und den Monat wählen.
-2. Die kWh dieses Monats je Preisband (Basispreis und jedes Zeitfenster) eintragen, dazu den Rechnungsbetrag inklusive USt. Bei Börsentarifen außerdem den durchschnittlichen Börsenpreis des Monats.
+2. Die kWh dieses Monats je Preisband (Basispreis und jedes Zeitfenster) eintragen, dazu den Rechnungsbetrag inklusive USt. Bei Börsentarifen außerdem den durchschnittlichen Börsenpreis des Monats. Hat dein Netzgebiet in diesem Monat ein eigenes Zeitfenster (zum Beispiel einen günstigeren Mittagstarif im Sommer), erscheint jedes betroffene Preisband zweimal: Trage die kWh innerhalb und außerhalb dieses Fensters getrennt ein.
 3. Earnie-TarEd rechnet den Betrag mit deinem Tarif nach, addiert die festen Monatskosten und zeigt die Abweichung.
 
 Eine Abweichung bis 2 % ist normal (Rundung). Eine größere heißt meist: netto/brutto vertauscht, ein Zeitfenster vergessen, eine Gebühr oder das Netzentgelt fehlt. Die Prüfung enthält ein Zwölftel der Fixbeträge des Netzgebiets (mit dem USt-Satz des Tarifs) und nennt es unter dem Ergebnis.

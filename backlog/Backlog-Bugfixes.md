@@ -23,6 +23,9 @@ Fix is implemented and committed, acceptance (real tariff check, Home Assistant 
   - **Rate:** the LKWfree price sheet converts with the BAZG monthly mean rate valid at delivery, which is the rate published for the delivery month (read 2026-12-23).
   - **Acceptance:** a real LKWfree invoice month matches. Earnie must pass `exchange_rates` when it raises its pin; until then it prices CHF spot tariffs one to one, after it without the rates they fail with `EXCHANGE_RATE_MISSING`.
 
+- [ ] **Invoice check ignores the time windows of the grid fee** *(found 2026-12-25 in the Earnie code review; fixed 2026-12-26, not released)* — in areas with the reduced summer midday rate a correct invoice from April to September showed a deviation, because the bands followed the tariff rules only. `editor/invoice.py::invoice_bands` now splits them by tariff rule and grid fee rule (`Band.rule_id`, `Band.grid_label`), one more field in months with a window. Tests: `tests/test_invoice_grid_window_regression.py`.
+  - **Acceptance:** a real summer invoice from an area with the midday rate shows no deviation.
+
 ## New Bugs (do not remove - even if empty)
 
 - [ ] **Overview shows CHF tariffs under a EUR heading** *(found 2026-12-23 in a code review; not fixed)* — with an Austrian and a Swiss tariff selected, the column "Grundgebühr EUR/Monat" (`ui.ov.col.monthly_fee`) lists francs, and the comparison chart draws Rappen and EUR cents on one ct/kWh axis (`editor/comparison.py`, `day_curves`).

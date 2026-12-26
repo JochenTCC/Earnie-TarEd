@@ -251,6 +251,7 @@
   "ui.invoice_month": "Month of the invoice",
   "ui.invoice_market": "Average market price of the month (ct/kWh)",
   "ui.band_base": "base price",
+  "ui.band_grid": "{band}, grid fee \"{window}\"",
   "ui.invoice_kwh": "kWh at \"{band}\" ({cent} ct/kWh)",
   "ui.invoice_total": "Invoice total ({currency}, incl. VAT)",
   "ui.invoice_result": "Expected {expected} {currency}, invoice {invoice} {currency}, difference {deviation} %",

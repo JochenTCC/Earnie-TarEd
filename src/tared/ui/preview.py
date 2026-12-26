@@ -14,7 +14,6 @@ from tared.checks import check_grid_fee, check_tariff
 from tared.context import PricingContext
 from tared.editor.house import load_house_grids
 from tared.editor.invoice import (
-    BASE_BAND,
     TOLERANCE_PERCENT,
     invoice_bands,
     invoice_check,
@@ -126,7 +125,9 @@ def _invoice(t: Translator, tariff: Tariff, ctx: PricingContext, grid_fee: GridF
         _month_rate_hint(t, tariff, ctx, month.year, month.month)
         kwh: dict[str, float] = {}
         for band in invoice_bands(tariff, ctx, month, market_cent=market, grid_fee=grid_fee):
-            label = t.t("ui.band_base") if band.id == BASE_BAND else band.label
+            label = t.t("ui.band_base") if band.rule_id is None else band.label
+            if band.grid_label is not None:
+                label = t.t("ui.band_grid", band=label, window=band.grid_label)
             kwh[band.id] = st.number_input(
                 t.t("ui.invoice_kwh", band=label, cent=t.number(band.cent)), min_value=0.0, step=1.0,
                 key=state.k(f"ui.inv.{state.key(band.id)}"),
