@@ -4,6 +4,7 @@ Earnie rejects monthly rates of 0 and below; the editor saved them and Earnie's 
 """
 
 import json
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -43,7 +44,8 @@ def start(data_dir: Path, catalog: Path | None = None, open_id: str | None = Non
 
 
 def monthly(tariff_id: str, cent: float) -> dict:
-    rates = [{"year": 2026, "month": 12, "tariff_cent_kwh": cent}]
+    today = date.today()  # the preview prices the current month
+    rates = [{"year": today.year, "month": today.month, "tariff_cent_kwh": cent}]
     return {"id": tariff_id, "label": tariff_id, "type": "monthly_table", "land": "AT", "supplier_id": "user_s", "monthly_rates": rates, "vat_percent": 0}
 
 
