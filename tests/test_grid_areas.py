@@ -14,7 +14,7 @@ from tared.contribution import (
     grid_payload_entry,
 )
 from tared.editor.house import HOUSE_GRID_AREA, GridDraft, HouseSettings
-from tared.editor.invoice import invoice_check
+from tared.editor.invoice import BASE_BAND, invoice_check
 from tared.errors import ErrorCode, TaredError
 from tared.exchange import (
     DB_ID,
@@ -158,7 +158,7 @@ def test_series_has_a_breakdown_per_point_and_the_fixed_block_apart(ctx_at):
 
 def test_invoice_check_adds_one_twelfth_of_the_fixed_amounts_with_vat(ctx_at):
     tariff = parse_tariff(NET, IMPORT)
-    check = invoice_check(tariff, ctx_at, date(2026, 11, 1), {"base": 100.0}, 30.0, grid_fee=fee())
+    check = invoice_check(tariff, ctx_at, date(2026, 11, 1), {BASE_BAND: 100.0}, 30.0, grid_fee=fee())
     assert check.grid_fixed_eur == pytest.approx(70.0 / 12 * 1.2, abs=0.01)
     assert check.expected_eur == pytest.approx(check.energy_eur + check.fees_eur + check.grid_fixed_eur, abs=0.01)
 

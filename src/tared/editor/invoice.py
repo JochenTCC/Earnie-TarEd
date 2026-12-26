@@ -13,7 +13,8 @@ from tared.gridfee import GridFee
 from tared.rules import Rule, day_info, matching_rule
 from tared.tariff import EXPORT, Tariff, evaluate
 
-BASE_BAND = "base"
+# Rule IDs are stripped, so an ID with a space at its start or end never equals the ID of a rule ("base" is one).
+BASE_BAND = " base"
 TOLERANCE_PERCENT = 2.0  # deviation up to this is "ok"; rounding on invoices explains small gaps
 
 
@@ -51,12 +52,17 @@ def _slots_of_month(month: date, indexes: Iterable[int]):
             yield datetime(month.year, month.month, number, index // 4, index % 4 * 15)
 
 
+def grid_band_id(band_id: str, grid_rule: str) -> str:
+    """ID of the part of a band that lies inside a window of the grid fee."""
+    return f"{band_id}@grid:{grid_rule} "
+
+
 def _band(rule: Rule | None, grid_rule: str | None, grid_labels: Mapping[str, str], cent: float) -> Band:
     band_id = rule.id if rule else BASE_BAND
-    label = rule.label if rule else BASE_BAND
+    label = rule.label if rule else "base"
     if grid_rule is None:
         return Band(band_id, label, cent, rule.id if rule else None)
-    return Band(f"{band_id}@grid:{grid_rule}", label, cent, rule.id if rule else None, grid_labels[grid_rule])
+    return Band(grid_band_id(band_id, grid_rule), label, cent, rule.id if rule else None, grid_labels[grid_rule])
 
 
 def invoice_bands(
@@ -70,7 +76,8 @@ def invoice_bands(
     """Bands that occur in the month, each priced at the first slot with its pair of tariff rule and grid fee rule.
 
     A grid fee window splits the band of the tariff, because the final price differs inside and outside of it.
-        ``market_cent`` is the month's average market price and is needed for spot tariffs, in the
+
+    ``market_cent`` is the month's average market price and is needed for spot tariffs, in the
     tariff's currency.
     """
     grid_labels = {} if grid_fee is None or tariff.direction == EXPORT else {rule.id: rule.label for rule in grid_fee.rules}
@@ -135,4 +142,4 @@ def invoice_check(
     )  # fmt: skip
 
 
-__all__ = ["BASE_BAND", "Band", "InvoiceCheck", "grid_fixed_month_eur", "invoice_bands", "invoice_check", "monthly_fees_eur", "timedelta"]
+__all__ = ["BASE_BAND", "Band", "InvoiceCheck", "grid_band_id", "grid_fixed_month_eur", "invoice_bands", "invoice_check", "monthly_fees_eur", "timedelta"]

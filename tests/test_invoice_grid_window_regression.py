@@ -11,11 +11,12 @@ from conftest import at, load_example, make
 from test_grid_areas import NET, SNAP, fee
 
 from tared.editor import invoice
-from tared.editor.invoice import BASE_BAND, invoice_bands, invoice_check
+from tared.editor.invoice import BASE_BAND, grid_band_id, invoice_bands, invoice_check
 from tared.tariff import EXPORT, IMPORT, evaluate, parse_tariff
 
 JULY, JANUARY = date(2026, 7, 1), date(2026, 1, 1)
-WINDOW = f"{BASE_BAND}@grid:SNAP"
+WINDOW = grid_band_id(BASE_BAND, "SNAP")
+NOON_WINDOW = grid_band_id("noon", "SNAP")
 
 
 @pytest.fixture
@@ -45,9 +46,9 @@ def test_a_correct_july_invoice_has_no_deviation(ctx_at, tariff):
 def test_tariff_windows_are_split_where_they_overlap(ctx_at):
     rule = {"id": "noon", "label": "Noon", "time": {"from": "12:00", "to": "20:00"}, "effect": {"mode": "add_cent", "value": -2.0}}
     bands = {band.id: band for band in invoice_bands(parse_tariff({**NET, "rules": [rule]}, IMPORT), ctx_at, JULY, grid_fee=fee())}
-    assert set(bands) == {BASE_BAND, WINDOW, "noon", "noon@grid:SNAP"}
+    assert set(bands) == {BASE_BAND, WINDOW, "noon", NOON_WINDOW}
     assert len({band.cent for band in bands.values()}) == 4
-    assert (bands["noon@grid:SNAP"].rule_id, bands["noon@grid:SNAP"].label) == ("noon", "Noon")
+    assert (bands[NOON_WINDOW].rule_id, bands[NOON_WINDOW].label) == ("noon", "Noon")
 
 
 def test_checking_window_edges_finds_the_same_bands_as_every_quarter_hour(ctx_at, monkeypatch):
@@ -70,7 +71,31 @@ def test_no_split_without_a_grid_window_or_for_feed_in(ctx_at, ctx_de, tariff):
     assert SNAP["months"] == [4, 5, 6, 7, 8, 9]
 
 
-def invoice_page() -> None:
+def _rule(rule_id: str) -> dict:
+    return {"id": rule_id, "label": "Base", "time": {"from": "22:00", "to": "06:00"}, "effect": {"mode": "add_cent", "value": -2.0}}
+
+
+@pytest.mark.parametrize("rule_id", ["base", "base@grid:SNAP"])
+def test_a_time_window_named_like_the_base_band_keeps_its_own_band(ctx_at, rule_id):
+    """A window labelled "Base" gets the ID ``base``: two bands with one ID broke the page."""
+    named = parse_tariff({**NET, "rules": [_rule(rule_id)]}, IMPORT)
+    bands = invoice_bands(named, ctx_at, JULY, grid_fee=fee())
+    assert len(bands) == len({band.id for band in bands}) == 3
+    check = invoice_check(named, ctx_at, JANUARY, {BASE_BAND: 100.0, rule_id: 0.0}, 26.12, grid_fee=fee())
+    assert check.ok  # priced as the base price, not as the window
+
+
+def test_the_form_shows_a_window_named_base():
+    pytest.importorskip("streamlit")
+    from streamlit.testing.v1 import AppTest
+
+    app = AppTest.from_function(invoice_page, kwargs={"rule_id": "base"}, default_timeout=60).run()
+    app.date_input(key="t.ui.inv_month").set_value(JANUARY).run()
+    assert not app.exception
+    assert len([box for box in app.number_input if ".ui.inv." in box.key]) == 2
+
+
+def invoice_page(rule_id: str | None = None) -> None:
     from pathlib import Path
 
     from test_grid_areas import NET, fee
@@ -81,9 +106,11 @@ def invoice_page() -> None:
     from tared.ui import preview, state
     from tared.ui.config import UiConfig
 
+    window = {"id": rule_id, "time": {"from": "22:00", "to": "06:00"}, "effect": {"mode": "add_cent", "value": -2.0}}
+    raw = {**NET, "rules": [window]} if rule_id else NET
     with state.scope("t."):
         state.init(UiConfig(Path("."), None, "de", "t."))
-        preview._invoice(Translator("de"), parse_tariff(NET, IMPORT), PricingContext("Europe/Vienna", "AT", "8"), fee())
+        preview._invoice(Translator("de"), parse_tariff(raw, IMPORT), PricingContext("Europe/Vienna", "AT", "8"), fee())
 
 
 def test_the_form_shows_one_more_field_in_a_month_with_a_window():
