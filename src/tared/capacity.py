@@ -1,9 +1,7 @@
-"""Capacity charge (Leistungspreis): monthly grid fee on the highest quarter-hour import power (section 5b).
+"""Capacity charge (Leistungspreis): monthly grid fee on the highest quarter-hour import power.
 
-A grid area may carry ``capacity_charges``: a list of entries with a minimum assessed power and power bands
-priced in cent per kW and month (SNE-G-V, Austria from 2027). The charge depends on the month-to-date peak,
-so it is never folded into a slot price. Earnie-TarEd is stateless: the peak so far comes from the caller on every
-call and is never stored, guessed or taken as ``0``.
+A grid area may carry ``capacity_charges``: minimum assessed power [kW] and power bands [ct per kW and month]
+(source: SNE-G-V, Austria from 2027). The month-to-date peak is supplied by the caller and never stored.
 """
 
 from __future__ import annotations
@@ -35,13 +33,13 @@ CHARGE_FIELDS = (
     "id", "label", "basis", "min_kw", "bands", "valid_from", "valid_to", "status", "source", "note",
 )  # fmt: skip
 BAND_FIELDS = ("up_to_kw", "cent_per_kw_month")
-_EUR_DECIMALS = 2  # invoice amounts, rounded commercially (SNE-G-V section 28 (2))
+_EUR_DECIMALS = 2  # SNE-G-V section 28 (2)
 _LADDER_DECIMALS = 4
 
 
 @dataclass(frozen=True)
 class CapacityBand:
-    """The rate applies to the share of the peak below ``up_to_kw`` (``None``: no upper limit)."""
+    """One power band of a capacity charge, up to ``up_to_kw`` [kW] (``None``: no upper limit)."""
 
     up_to_kw: float | None
     cent_per_kw_month: float
@@ -83,7 +81,7 @@ class CapacityState:
 
 @dataclass(frozen=True)
 class LadderRung:
-    """Cost of a month peak of ``up_to_kw``; ``marginal_eur_per_kw`` is the slope above this point."""
+    """Cost [EUR] of a month peak of ``up_to_kw`` [kW]; ``marginal_eur_per_kw`` applies above it."""
 
     up_to_kw: float
     extra_eur: float
@@ -140,7 +138,7 @@ def _parse_bands(raw: object, where: str) -> tuple[CapacityBand, ...]:
         assert rate is not None
         last = index == len(raw) - 1
         if (up_to is None) != last:
-            raise invalid(f"{path}.up_to_kw", up_to)  # only the last band is open-ended, and it must be
+            raise invalid(f"{path}.up_to_kw", up_to)
         if up_to is not None and bands and bands[-1].up_to_kw is not None and up_to <= bands[-1].up_to_kw:
             raise invalid(f"{path}.up_to_kw", up_to)
         if up_to == 0:
@@ -164,7 +162,7 @@ def _parse_charge(raw: object, where: str) -> CapacityCharge:
     valid_from = get_date(data, "valid_from", where)
     valid_to = get_date(data, "valid_to", where)
     if valid_from is not None and valid_from.day != 1:
-        raise invalid(f"{where}.valid_from", data["valid_from"])  # a charge covers whole calendar months
+        raise invalid(f"{where}.valid_from", data["valid_from"])
     if valid_to is not None and valid_to != month_bounds(valid_to)[1]:
         raise invalid(f"{where}.valid_to", data["valid_to"])
     if valid_from is not None and valid_to is not None and valid_to < valid_from:
@@ -211,11 +209,7 @@ def parse_capacity_charges(raw: object, where: str, *, require_status: bool) -> 
 
 
 def charge_for_month(charges: tuple[CapacityCharge, ...], month: date, area_id: str) -> CapacityCharge | None:
-    """The entry that covers ``month``; ``None`` before the first entry starts (no capacity charge yet).
-
-    A month after the start of the first entry that no entry covers is ``CAPACITY_CHARGE_MISSING``: a gap
-    or an outdated list must not turn into a charge of zero.
-    """
+    """Entry covering ``month``; ``None`` before the first starts; a gap is ``CAPACITY_CHARGE_MISSING``."""
     for charge in charges:
         if charge.covers(month):
             return charge
@@ -252,12 +246,11 @@ def _raw_eur(charge: CapacityCharge, peak_kw: float) -> float:
 
 
 def capacity_charge_eur(charge: CapacityCharge, peak_kw: float) -> float:
-    """Net amount of one month for a month peak of ``peak_kw`` (minimum and bands applied), in EUR."""
+    """Net amount of one month [EUR] for a month peak of ``peak_kw`` [kW]."""
     return round(_raw_eur(charge, _check_peak(peak_kw, "peak_kw")), _EUR_DECIMALS)
 
 
 def _rate_above(charge: CapacityCharge, kw: float) -> float:
-    """EUR per kW for the peak just above ``kw``."""
     for band in charge.bands:
         if band.up_to_kw is None or kw < band.up_to_kw:
             return band.cent_per_kw_month / 100
@@ -292,14 +285,7 @@ def capacity_ladder(
     max_kw: float | None = None,
     require_state: bool = False,
 ) -> CapacityLadder:
-    """Remaining cost of ``month`` as a function of the month peak.
-
-    With ``state`` (which must belong to ``month``, else ``CAPACITY_STATE_MONTH_MISMATCH``) a rung at or below
-    the larger of ``min_kw`` and the peak so far is ``reached`` with ``extra_eur`` 0 (sunk cost). Without it the
-    ladder is absolute (``extra_eur`` is the whole month amount); ``require_state`` makes a missing state
-    ``CAPACITY_STATE_MISSING``. Rungs are at 0, the minimum, the peak so far and the band limits, plus every
-    ``step_kw`` up to ``max_kw`` (both or neither).
-    """
+    """Cost ladder [EUR net] of ``month`` by peak [kW]; with ``state`` only the extra over the peak so far."""
     first = month_bounds(month)[0]
     label = first.strftime("%Y-%m")
     if state is None and require_state:
@@ -355,12 +341,7 @@ def capacity_block(
     start: datetime,
     end: datetime,
 ) -> list[dict[str, Any]]:
-    """The ``capacity`` list of a price series: one entry per calendar month that ``[start, end)`` touches.
-
-    The state's month gets the relative ladder; a later month starts from a peak of 0 (its state is
-    ``{peak_15min_kw: 0, as_of: null}``); an earlier month, or every month without a state, is absolute
-    (``state: null``). Months before the first entry starts have no capacity charge and no entry.
-    """
+    """The ``capacity`` list of a price series: one ladder per calendar month of ``[start, end)`` with a charge."""
     local_start = ctx.to_local(start)
     last_day = (ctx.to_local(end) - timedelta(microseconds=1)).date()
     own_month = state_month(state, ctx) if state is not None else None

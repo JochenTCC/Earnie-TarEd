@@ -1,11 +1,4 @@
-"""Day-ahead price chain: cache -> ENTSO-E (token) -> Energy-Charts -> aWATTar.
-
-Same order and same freshness idea as Earnie: the Day-Ahead auction is published around 12:00 CET, so
-from 12:00 on tomorrow's prices are expected. A cache is current when it covers every slot of today
-and, after the publish hour, of tomorrow. Nothing is invented; if no source delivers everything, the
-best partial answer is used and the missing part is reported. An hourly source (aWATTar) only fills
-slots no finer source has; those slots are asked again from the finer sources once an hour.
-"""
+"""Day-ahead prices of one zone: cache, ENTSO-E (token), Energy-Charts, aWATTar."""
 
 from __future__ import annotations
 
@@ -40,19 +33,19 @@ from tared.market.sources import (
 log = logging.getLogger(__name__)
 
 DAY_AHEAD_PUBLISH_HOUR = 12
-HISTORY_DAYS = 7  # kept in the cache for the mirror forecast
+HISTORY_DAYS = 7
 RETRY_MINUTES = 10
-HOURLY_RETRY = timedelta(minutes=60)  # the cache is complete, but holds hourly means
+HOURLY_RETRY = timedelta(minutes=60)
 SOURCE_CACHE = "cache"
 
 
 @dataclass(frozen=True)
 class MarketData:
     zone: str
-    prices: Prices  # cent/kWh per 15-minute slot start (UTC)
+    prices: Prices  # [ct/kWh] per 15-minute slot start (UTC)
     source: str
     fetched_at: datetime
-    complete: bool  # covers every slot that is expected right now
+    complete: bool
     notes: tuple[TaredWarning, ...] = ()
 
 
@@ -85,9 +78,8 @@ def _missing(prices: Prices, slots: list[datetime]) -> list[datetime]:
 
 
 def _with_finer(cached: CacheEntry | None, candidates: list[tuple[str, Prices]], moment: datetime, zone: str) -> CacheEntry | None:
-    """The cache plus the incomplete quarter-hour answers of this request, so an hourly answer does not replace them."""
     finer: Prices = {}
-    for source, prices in reversed(candidates):  # the first source in the chain wins
+    for source, prices in reversed(candidates):
         if source not in HOURLY_SOURCES:
             finer.update(prices)
     if not finer:
@@ -123,11 +115,7 @@ class MarketService:
         self.history = timedelta(days=history_days)
 
     def load(self, tz: ZoneInfo, now: datetime | None = None) -> MarketData:
-        """Prices covering today and, once published, tomorrow. See the module description.
-
-        With ``history_days`` the expected window starts that many local days before today (mirror
-        sources of a forecaster); those days are fetched like today, not only taken from the cache.
-        """
+        """Prices for today and, once published, tomorrow (plus history days); none at all raises."""
         moment = now or self.clock()
         start, end = expected_window(moment, tz)
         first = (start.replace(tzinfo=None) - self.history).replace(tzinfo=tz)
@@ -153,12 +141,11 @@ class MarketService:
         best_source, best, fetched = max(pool, key=lambda item: len(slots) - len(_missing(item[1], slots)))
         fresh = {} if cached and best is cached.prices else best
         entry = self._save(best_source, fresh, _with_finer(cached, candidates, moment, self.zone), fetched, moment, start)
-        return self._result(entry, slots, tz, notes)  # complete if the parts complete each other
+        return self._result(entry, slots, tz, notes)
 
     def _refine(
         self, cached: CacheEntry, first: datetime, end: datetime, slots: list[datetime], moment: datetime, tz: ZoneInfo, notes: list[TaredWarning]
     ) -> MarketData:
-        """Replace hourly means by quarter-hour prices as far as a finer source has them by now."""
         candidates = self._fetch_all(first, end, slots, notes, finer_only=True)
         source, prices = max(candidates, key=lambda item: len(slots) - len(_missing(item[1], slots)), default=(cached.source, {}))
         fetched = moment if prices else cached.fetched_at
@@ -175,7 +162,6 @@ class MarketService:
             return None
 
     def _save(self, source: str, prices: Prices, old: CacheEntry | None, fetched: datetime, checked: datetime, today: datetime) -> CacheEntry:
-        """Write the prices plus the cached history of the last days; returns what was written."""
         floor = (today.replace(tzinfo=None) - timedelta(days=HISTORY_DAYS)).replace(tzinfo=today.tzinfo).astimezone(UTC)
         known, hourly = (old.prices, old.hourly) if old else ({}, frozenset())
         if source in HOURLY_SOURCES:
@@ -190,7 +176,6 @@ class MarketService:
         return entry
 
     def _result(self, entry: CacheEntry, slots: list[datetime], tz: ZoneInfo, notes: list[TaredWarning]) -> MarketData:
-        """The answer from ``entry``; slots without a price or with only an hourly mean are named in ``notes``."""
         missing = _missing(entry.prices, slots)
         if missing:
             first_missing = missing[0].astimezone(tz).isoformat()
@@ -212,7 +197,6 @@ class MarketService:
     def _fetch_all(
         self, start: datetime, end: datetime, slots: list[datetime], notes: list[TaredWarning], *, finer_only: bool = False
     ) -> list[tuple[str, Prices]]:
-        """Ask the sources in order (``finer_only``: without the hourly ones) and stop at the first one that covers everything."""
         attempts: list[tuple[str, Callable[[], Prices]]] = []
         if self.token and self.zone in ENTSOE_EIC:
             attempts.append((SOURCE_ENTSOE, lambda: fetch_entsoe(self.zone, start, end, self.token, self.get, self.timeout)))

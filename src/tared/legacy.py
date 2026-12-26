@@ -1,9 +1,4 @@
-"""Names from before the rename Edibert -> Earnie-TarEd (2026-12-02).
-
-None of them is read silently under its old name. An old environment variable or an old data folder stops with a
-clear error naming the new one (``TARED_EXCHANGE_OFF=1`` in particular must never be lost to a rename). A catalog
-package file with the old root key is the same format and is read as such (:mod:`tared.package`).
-"""
+"""Names from before the rename to Earnie-TarEd: old environment variables and data folders raise an error."""
 
 from __future__ import annotations
 

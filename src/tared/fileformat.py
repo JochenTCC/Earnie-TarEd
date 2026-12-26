@@ -1,8 +1,4 @@
-"""The tariff-format version track: the ``tariff_format`` root key of every tariff file, and atomic JSON writes.
-
-All four tariff-track files share one version (``TARIFF_FORMAT``). A file without the key or with a version
-this release does not know is an error; old files are brought forward by :mod:`tared.migration`.
-"""
+"""The ``tariff_format`` root key shared by all tariff files, and atomic JSON writes."""
 
 from __future__ import annotations
 
@@ -16,7 +12,7 @@ from typing import Any
 from tared.errors import ErrorCode, TaredError
 
 FORMAT_KEY = "tariff_format"
-TARIFF_FORMAT = 1  # current version, written into every new or migrated file
+TARIFF_FORMAT = 1  # current version
 SUPPORTED_TARIFF_FORMATS = (1,)
 CATALOG_FILE = "tariffs.json"
 USER_FILE = "user_tariffs.json"
@@ -45,7 +41,7 @@ def check_tariff_format(document: Mapping[str, Any], where: str) -> int:
 
 
 def write_json_atomic(path: Path, document: Mapping[str, Any]) -> None:
-    """Write UTF-8 JSON through a temporary file, so a crash never leaves a half-written file."""
+    """Write ``document`` as UTF-8 JSON; the file is replaced atomically."""
     path.parent.mkdir(parents=True, exist_ok=True)
     handle, temp_name = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
     try:

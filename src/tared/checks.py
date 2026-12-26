@@ -1,4 +1,4 @@
-"""Non-fatal checks: findings the UI shows as warnings (never an error, never silent)."""
+"""Non-fatal checks: findings the UI shows as warnings."""
 
 from __future__ import annotations
 
@@ -21,11 +21,7 @@ def _unaligned_rules(tariff: Tariff) -> list[str]:
 
 
 def check_tariff(tariff: Tariff, capabilities: Collection[str] | None = None) -> list[TaredWarning]:
-    """Warnings for a tariff.
-
-    * a rule window that is not hour-aligned in a tariff settled hourly (``settlement_mtu`` 60min)
-    * requirements (tariff or rule) that are not among the house ``capabilities`` (if given)
-    """
+    """Warnings for a tariff: rules not hour-aligned (60min settlement), unmet house ``capabilities``."""
     found: list[TaredWarning] = []
     if tariff.is_spot and tariff.settlement_mtu == "60min":
         for rule_id in _unaligned_rules(tariff):
@@ -50,8 +46,7 @@ def check_tariff(tariff: Tariff, capabilities: Collection[str] | None = None) ->
 
 
 def check_grid_fee(grid_fee: GridFee) -> list[TaredWarning]:
-    """Warnings for rules and capacity charges that were left out of a resolved grid fee, non-convex capacity
-    bands, and a capacity charge the house cannot supply the state for."""
+    """Warnings for left-out rules and capacity charges, non-convex bands and a missing quarter-hour meter."""
     found: list[TaredWarning] = []
     for skipped in grid_fee.skipped:
         if skipped.reason == SKIP_STATUS:

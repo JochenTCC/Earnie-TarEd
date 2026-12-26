@@ -1,13 +1,4 @@
-"""House settings of the editor: time zone, location, capabilities, metering and the chosen grid area.
-
-``house.json`` stores the ID of the grid area the house uses (``grid_area_id``): a catalog area of ``grid_fees.json``
-or the editor's own area ``user_house`` in ``user_grid_fees.json``; ``null`` means no grid fee. The publisher and the
-preview resolve it like Earnie's ``netznutzung``. The own values are edited as a :class:`GridDraft`.
-
-Before ``0.1.d2`` the own grid fee lived in ``house.json`` itself (``grid_enabled``, ``grid_base_cent``,
-``grid_rules``). A file with these keys is not read silently: it loads with ``legacy_grid`` set, every grid lookup is
-``HOUSE_GRID_LEGACY``, and the migration gate moves the values into ``user_grid_fees.json``.
-"""
+"""House settings of the editor (``house.json``) and the values of the own grid area."""
 
 from __future__ import annotations
 
@@ -42,7 +33,7 @@ LANDS = ("AT", "DE", "CH")
 DEFAULT_TIMEZONE = "Europe/Vienna"
 COMMON_TIMEZONES = (DEFAULT_TIMEZONE, "Europe/Berlin", "Europe/Zurich")
 HOUSE_GRID_AREA = "user_house"  # the editor's own grid area in ``user_grid_fees.json``
-LEGACY_GRID_KEYS = ("grid_enabled", "grid_base_cent", "grid_rules")  # house.json before 0.1.d2
+LEGACY_GRID_KEYS = ("grid_enabled", "grid_base_cent", "grid_rules")
 HOUSE_KEYS = ("timezone", "land", "region", "capabilities", "power_metering", "grid_area_id")
 
 
@@ -56,7 +47,7 @@ class HouseSettings:
     capabilities: list[str] = field(default_factory=list)
     power_metering: str = METERING[0]  # unmetered_power (households) or metered_power
     grid_area_id: str | None = None  # catalog area, HOUSE_GRID_AREA, or None (no grid fee)
-    legacy_grid: dict[str, Any] | None = None  # the pre-0.1.d2 grid keys of the file, until migrated
+    legacy_grid: dict[str, Any] | None = None
     path: str = field(default="", compare=False)
 
     def context(self) -> PricingContext:
@@ -72,7 +63,7 @@ class HouseSettings:
             )
 
     def grid_fee(self, grids: GridFeeCatalog) -> GridFee | None:
-        """The resolved grid fee of the chosen area, or ``None`` when the house has none."""
+        """Resolved grid fee of the chosen area or ``None``; ``HOUSE_GRID_LEGACY`` on an unmigrated file."""
         self._check_migrated()
         if self.grid_area_id is None:
             return None
@@ -84,8 +75,7 @@ class HouseSettings:
         return resolve_grid_fee(config, grids)
 
     def legacy_migration_input(self) -> tuple[list[dict[str, Any]], dict[str, list[Any]], str | None]:
-        """What the migration needs from a pre-0.1.d2 ``house.json``: the own area, its rule set and the area the
-        house uses (``user_house`` when the own grid fee was switched on, else ``None``)."""
+        """``(areas, rule_sets, chosen area ID or None)`` from the legacy grid keys, for the migration."""
         legacy = self.legacy_grid or {}
         rules = [RuleDraft.from_raw(item) for item in legacy.get("grid_rules") or []]
         base = float(legacy.get("grid_base_cent") or 0.0)
@@ -154,7 +144,7 @@ def save_house(path: Path, house: HouseSettings) -> None:
 
 
 def grid_catalog_path(catalog: Path | None) -> Path | None:
-    """The catalog ``grid_fees.json`` next to ``tariffs.json`` (as a package import writes both)."""
+    """Path of ``grid_fees.json`` next to the catalog file, or ``None`` without a catalog."""
     return None if catalog is None else catalog.parent / GRID_CATALOG_FILE
 
 
@@ -164,12 +154,12 @@ def load_house_grids(catalog: Path | None, data_dir: Path) -> GridFeeCatalog:
     return load_grid_fees(grid_path if grid_path is not None and grid_path.exists() else None, data_dir / USER_GRID_FILE)
 
 
-# --- own grid values ----------------------------------------------------------------------------------------------
+# --- own grid values
 
 
 @dataclass
 class PartDraft:
-    """One component (cent/kWh) or fixed amount (EUR/year) as edited; ``values`` per metering type."""
+    """One grid component [ct/kWh] or fixed amount [EUR/year] as edited; ``values`` per metering type."""
 
     id: str = ""
     label: str = ""
@@ -196,11 +186,7 @@ class PartDraft:
 
 @dataclass
 class GridDraft:
-    """The own grid area (``user_house``) as edited: work price, rules, components and fixed amounts.
-
-    Fields the editor does not edit (land, regions, operator, source, capacity charges, levy set, ``db_ref``) are kept
-    in ``extra`` / ``levies`` as they are, so a catalog copy saved unchanged keeps its database version.
-    """
+    """The own grid area (``user_house``) as edited; unedited fields are kept in ``extra`` and ``levies``."""
 
     base: dict[str, float] = field(default_factory=lambda: dict.fromkeys(METERING, 0.0))
     rules: list[RuleDraft] = field(default_factory=list)

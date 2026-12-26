@@ -15,8 +15,6 @@ from tared.tariff import EXPORT, IMPORT, Tariff, parse_tariff, with_periods
 
 USER_PREFIX = "user_"
 
-# Root keys of a tariff file. Besides the two lists and the format version these are maintenance data of
-# the Earnie catalog, ignored here. ``earnie_data_model`` is not one of them: only the migration reads it.
 ROOT_FIELDS = (
     "import_tariffs", "export_tariffs", FORMAT_KEY, "catalog_as_of", "user_tariffs_as_of",
     "oemag_monthly_feed_in_rates", "monthly_float_reference_cent_kwh",
@@ -72,20 +70,18 @@ def _add_section(result: TariffSet, raw_list: object, direction: str, origin: st
     for raw in raw_list:
         tariff = parse_tariff(raw, direction)
         _check_prefix(tariff.id, origin)
-        if origin == "user" and tariff.check is not None:  # only the tariff database checks; a copy drops it
+        if origin == "user" and tariff.check is not None:
             raise TaredError(
                 ErrorCode.CHECK_NOT_IN_USER_FILE,
                 f"User tariff '{tariff.id}' carries a database check; only catalog entries do.",
                 tariff_id=tariff.id,
             )
-        if tariff.id in table:  # already loaded from the other file
+        if tariff.id in table:
             raise TaredError(
                 ErrorCode.ID_COLLISION, f"Duplicate {direction} tariff ID '{tariff.id}'.", tariff_id=tariff.id
             )
         versions.setdefault(tariff.id, []).append(tariff)
     for tariff_id, entries in versions.items():
-        # Several entries of one ID are validity versions: only in the catalog (the tariff database writes
-        # them) and only when each states where it starts; anything else is a plain duplicate.
         if len(entries) > 1 and (origin != "catalog" or any(entry.valid_from is None for entry in entries)):
             raise TaredError(
                 ErrorCode.ID_COLLISION, f"Duplicate {direction} tariff ID '{tariff_id}'.", tariff_id=tariff_id
@@ -116,11 +112,7 @@ def parse_tariff_documents(
 
 
 def load_tariffs(catalog: Path | None = None, user: Path | None = None) -> TariffSet:
-    """Load the catalog and the user file (optional, may not exist) into one set.
-
-    Both files need a supported ``tariff_format``. The same ID in both files is an error, as is a wrong
-    ID prefix; nothing is overridden silently.
-    """
+    """Catalog and optional user file (may be missing) as one ``TariffSet``; duplicate or wrong-prefix IDs raise."""
     catalog_doc = _read_json(catalog) if catalog is not None else None
     user_doc = _read_json(user) if user is not None and user.exists() else None
     return parse_tariff_documents(catalog_doc, user_doc, (str(catalog), str(user)))

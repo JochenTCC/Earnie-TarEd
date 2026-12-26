@@ -1,9 +1,4 @@
-"""Tariff overview (Editor P4a/P4b): one table per direction with filters, a gross/net switch, row selection,
-the actions open, copy as template and delete, and the comparison of the selection below the table.
-
-The rows, columns, filters, the selection rules and which action fits come from :mod:`tared.editor.overview`;
-this module translates and draws them. The selection is kept by row key (``origin:id``), never by table position.
-"""
+"""Tariff overview tables with filters, gross/net switch, selection, actions and comparison."""
 
 from __future__ import annotations
 
@@ -58,8 +53,8 @@ from tared.ui import preview, state
 from tared.ui.config import UiConfig
 from tared.ui.number_columns import localized_number_column
 
-ALL = ""  # the "all" option of a filter
-PRICE_COLUMNS = {"base_price", "remuneration"}  # hold this month's rate for monthly tables
+ALL = ""
+PRICE_COLUMNS = {"base_price", "remuneration"}
 Leave = Callable[[tuple], None]
 
 
@@ -78,7 +73,6 @@ def _index(options: Sequence[str], value: str | None) -> int:
 
 
 def _choice(column, label: str, options: list[str], name: str, preset: str | None, format_func) -> str:
-    """A selectbox whose value outlives the edit view: it starts from the kept value (or ``preset``)."""
     value = column.selectbox(
         label, options, index=_index(options, state.kept(name, preset)), format_func=format_func, key=state.k(name)
     )
@@ -87,11 +81,6 @@ def _choice(column, label: str, options: list[str], name: str, preset: str | Non
 
 
 def _filters(t: Translator, direction: str, rows: list[OverviewRow], house_land: str | None, house_region: str | None) -> OverviewFilter:
-    """The filter row of one tab; every key is per direction, so each table keeps its own filters.
-
-    The widgets are not drawn in the edit view, and Streamlit drops their state then; the values are kept in the
-    editor state (``state.keep``) and come back as the widgets' start values.
-    """
     land_col, kind_col, origin_col, text_col, region_col = st.columns([2, 3, 2, 3, 2])
     land = _choice(land_col, t.t("ui.filter_land"), [ALL, *lands_of(rows)], f"ov.{direction}.land.{house_land}", house_land,
                    lambda c: _all_or(t, c, str))  # fmt: skip
@@ -131,7 +120,6 @@ def _column_config(t: Translator, column: Column, month: str | None):
 
 
 def _cell(t: Translator, column: Column, value):
-    """Codes become text in the UI language; everything else stays as the model returns it."""
     if column.unit != Unit.CODE or value is None:
         return value
     if column.id == "origin":
@@ -147,7 +135,6 @@ def _cell(t: Translator, column: Column, value):
 
 def _table(t: Translator, direction: str, shown: list[OverviewRow], basis: Basis, today: date, all_columns: bool,
            selected: set[str]) -> list[int]:  # fmt: skip
-    """Draw the table; returns the positions (among ``shown``) the user selected."""
     cols = columns(direction)
     values = [row_values(row, basis, today) for row in shown]
     month = today.strftime("%Y-%m") if any(row.tariff.type == "monthly_table" for row in shown) else None
@@ -164,7 +151,6 @@ def _table(t: Translator, direction: str, shown: list[OverviewRow], basis: Basis
         placeholder="",
         on_select="rerun",
         selection_mode="multi-row",
-        # a new key for every other set of rows: a fresh widget instead of positions that now mean other rows
         key=state.k(f"ov.{direction}.table.{selection_stamp(shown)}"),
         selection_default={"selection": {"rows": selected_positions(shown, selected), "columns": []}},
     )
@@ -175,7 +161,6 @@ def _table(t: Translator, direction: str, shown: list[OverviewRow], basis: Basis
 
 
 def _db_ref(config: UiConfig, row: OverviewRow) -> Mapping[str, str] | None:
-    """The database reference a copy carries: a template's own, a catalog entry's for a package catalog only."""
     if row.origin == Origin.TEMPLATE:
         if row.db_ref is None:
             raise ValueError(f"Template row '{row.key}' without a database reference.")
@@ -188,14 +173,13 @@ def _db_ref(config: UiConfig, row: OverviewRow) -> Mapping[str, str] | None:
 
 
 def _copy(t: Translator, config: UiConfig, direction: str, chosen: list[OverviewRow], leave: Leave) -> None:
-    """One tariff: its unsaved copy opens in the form. Several: the copies are saved, none is opened."""
     taken = user_tariff_ids(config.user_file)[direction]
     made = copies(chosen, taken, t.t("ui.copy_suffix"), lambda row: _db_ref(config, row))
     if len(made) == 1:
         leave(("copy", made[0], direction))
         return
     refusals = [text for raw in made if (text := config.save_refusal(direction, raw)) is not None]
-    if refusals:  # none is saved: half a selection would be hard to see through
+    if refusals:
         state.notify("\n\n".join(refusals), "error")
         return
     for raw in made:
@@ -213,14 +197,13 @@ def _delete(t: Translator, config: UiConfig, direction: str, tariff_ids: tuple[s
             config.on_change("delete", direction, tariff_id)
     draft = state.draft()
     if draft is not None and draft.direction == direction and draft.id in tariff_ids:
-        state.adopt(None)  # the open tariff is gone
+        state.adopt(None)
     state.set_pending_delete(None)
     state.set_selection(direction, set())
     state.notify(t.t("ui.ov.deleted", count=len(tariff_ids)))
 
 
 def _ask_delete(t: Translator, config: UiConfig, direction: str, chosen: list[OverviewRow]) -> None:
-    """Delete, or hold the delete for confirmation when the host's guard warns about any of the tariffs."""
     require(Action.DELETE, chosen)
     tariff_ids = tuple(row.tariff.id for row in chosen)
     guard = config.delete_guard
@@ -238,7 +221,6 @@ def _open(direction: str, chosen: list[OverviewRow], leave: Leave) -> None:
 
 
 def _text(t: Translator, column: Column, value: Any) -> str:
-    """A parameter value as text (the comparison table mixes kinds of values in one column)."""
     value = _cell(t, column, value)
     if value is None:
         return ""
@@ -250,7 +232,6 @@ def _text(t: Translator, column: Column, value: Any) -> str:
 
 
 def _headers(chosen: list[OverviewRow]) -> list[str]:
-    """Column titles: the labels, made unique (the same label can be own tariff and catalog entry)."""
     titles: list[str] = []
     for row in chosen:
         title, number = row.tariff.label, 2
@@ -262,7 +243,7 @@ def _headers(chosen: list[OverviewRow]) -> list[str]:
 
 def _parameters(t: Translator, direction: str, chosen: list[OverviewRow], basis: Basis, today: date) -> None:
     only = False
-    if len(chosen) > 1:  # one tariff has no differences to filter by
+    if len(chosen) > 1:
         name = f"ov.{direction}.cmp.diff"
         only = st.toggle(t.t("ui.ov.cmp_diff_only"), value=state.kept(name, False), key=state.k(name))
         state.keep(name, only)
@@ -279,7 +260,7 @@ def _parameters(t: Translator, direction: str, chosen: list[OverviewRow], basis:
         ],
         columns=["diff", "parameter", *titles],
     )  # fmt: skip
-    shown = ["diff", "parameter", *titles] if len(chosen) > 1 else ["parameter", *titles]  # one tariff: nothing differs
+    shown = ["diff", "parameter", *titles] if len(chosen) > 1 else ["parameter", *titles]
     st.dataframe(
         frame, hide_index=True, key=state.k(f"ov.{direction}.cmp.table"), column_order=shown,
         column_config={"diff": st.column_config.TextColumn("≠", help=t.t("ui.ov.cmp_diff_help"), width="small"),
@@ -327,7 +308,6 @@ def _chart(t: Translator, config: UiConfig, direction: str, chosen: list[Overvie
         .encode(
             x=alt.X("hour:Q", title=t.t("ui.chart_x"), scale=alt.Scale(domain=[0, 24])),
             y=alt.Y("cent:Q", title=t.t("ui.ov.cmp_chart_y", basis=t.t(f"ui.ov.basis.{basis}"))),
-            # a categorical palette: one clearly different colour per tariff (the theme default is shades of blue)
             color=alt.Color("tariff:N", title=None, sort=list(titles.values()), scale=alt.Scale(scheme="tableau10")),
             tooltip=["tariff", "hour", "cent"],
         )
@@ -336,9 +316,6 @@ def _chart(t: Translator, config: UiConfig, direction: str, chosen: list[Overvie
 
 
 def _comparison(t: Translator, config: UiConfig, direction: str, chosen: list[OverviewRow], basis: Basis, today: date) -> None:
-    """The comparison of the selected rows, below the table: always shown while one to ``COMPARE_LIMIT`` rows are
-    selected (one row shows that tariff's parameters and day curve). More: a note and nothing drawn, never the
-    first few, since a larger selection is fine for copy and delete."""
     if not chosen:
         return
     if len(chosen) > COMPARE_LIMIT:
@@ -374,7 +351,6 @@ def _delete_prompt(t: Translator, config: UiConfig, direction: str) -> None:
 
 def _actions(t: Translator, config: UiConfig, direction: str, rows: list[OverviewRow], chosen: list[OverviewRow],
              hidden: int, leave: Leave) -> None:  # fmt: skip
-    """What is selected, and the three actions; one that does not fit is disabled and its help says why."""
     if chosen:
         labels = ", ".join(row.tariff.label for row in chosen)
         note = f" {t.t('ui.ov.hidden', count=hidden)}" if hidden else ""
@@ -428,8 +404,6 @@ def _tab_title(t: Translator, direction: str, rows: list[OverviewRow]) -> str:
 
 
 def _template_rows(t: Translator) -> list[OverviewRow]:
-    """Rows of the templates loaded from the tariff database, while the opt-in is on. A template that does not
-    parse is named, not shown."""
     loaded = state.templates()
     if loaded is None or not state.kept("templates.opt_in", False):
         return []
@@ -445,8 +419,7 @@ def _template_rows(t: Translator) -> list[OverviewRow]:
 
 def render(t: Translator, config: UiConfig, house_land: str | None, house_region: str | None, leave: Leave,
            today: date | None = None) -> None:  # fmt: skip
-    """Both tables (import, export) in tabs, with the gross/net switch above them. ``leave(action)`` opens a
-    tariff or an unsaved copy in the edit view (the caller asks first when the open draft is not saved)."""
+    """Both tables (import, export) in tabs; ``leave(action)`` opens a tariff or unsaved copy for editing."""
     day = today or date.today()
     document = read_document(config.user_file)
     catalog = read_catalog(config.catalog, day) if config.catalog is not None else []

@@ -1,9 +1,4 @@
-"""Earnie-TarEd brand assets for the stand-alone page: sidebar logo and browser tab icon.
-
-The embedded editor (``embed.render_body``) shows no logo; the host application brings its own.
-The PNG files are rendered from the SVG sources next to them (wordmark as outlines of Comfortaa Bold, SIL OFL,
-with a 36-unit outline stroke; no font needed).
-"""
+"""Logo and browser tab icon of the stand-alone page (wordmark: Comfortaa Bold, SIL OFL)."""
 
 from __future__ import annotations
 

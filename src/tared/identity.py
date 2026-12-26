@@ -1,10 +1,4 @@
-"""Tariff database identity and version: a stable ID per tariff or grid area and a hash per price state.
-
-The identity names *which* tariff an entry is (land, direction and catalog ID; the catalog ID stands for
-supplier and product). The version is a SHA-256 over the price-relevant values in canonical JSON, so the
-same prices give the same version however the file is written, and every price change gives a new one.
-User tariffs have no identity of their own: the tariff database assigns one when a tariff is shared.
-"""
+"""Tariff database identity and version: a stable ID per tariff or grid area and a SHA-256 per price state."""
 
 from __future__ import annotations
 
@@ -31,16 +25,12 @@ from tared.tariff import EXPORT, IMPORT, Tariff, parse_tariff
 
 GRID = "grid"
 ALL_MONTHS = frozenset(range(1, 13))
-# What decides a price. Display and bookkeeping fields (ID, label, supplier, notes, source, regions,
-# requirements, last check, origin) never change a price, so they never change the version.
 PRICE_FIELDS = (
     "direction", "type", "land", "currency", "settlement_fee_cent_kwh", "markup_percent", "prices_include_vat",
     "vat_percent", "settlement_mtu", "fix_cent_kwh", "k_push_cent", "feed_in_fee_factor", "feed_in_fix_cent",
     "monthly_rates", "fees", "rules", "price_floor_cent_kwh", "price_cap_cent_kwh", "holiday_mode",
     "extra_holiday_dates", "valid_from", "valid_to",
 )  # fmt: skip
-# Base-price fields each kind of tariff reads (see ``tariff._base_cent``); the others are ignored for it, so a
-# value the type never uses (the editor drops it) does not change the version.
 BASE_FIELDS = ("settlement_fee_cent_kwh", "markup_percent", "fix_cent_kwh", "k_push_cent", "feed_in_fee_factor",
                "feed_in_fix_cent", "monthly_rates")  # fmt: skip
 USED_BASE_FIELDS = {
@@ -56,7 +46,6 @@ CHARGE_IGNORED = ("id", "label", "source", "note")
 
 
 def _plain(value: Any) -> Any:
-    """Parsed values as JSON data: numbers as floats, sets sorted, dates as ISO text."""
     if isinstance(value, bool) or value is None or isinstance(value, str):
         return value
     if isinstance(value, (int, float)):
@@ -65,7 +54,7 @@ def _plain(value: Any) -> Any:
         return value.isoformat()
     if isinstance(value, Rule):
         fields = {f.name: getattr(value, f.name) for f in dataclasses.fields(value) if f.name not in RULE_IGNORED}
-        if fields["months"] == ALL_MONTHS:  # every month and no month filter mean the same
+        if fields["months"] == ALL_MONTHS:
             fields["months"] = None
         return {key: _plain(item) for key, item in fields.items()}
     if dataclasses.is_dataclass(value) and not isinstance(value, type):
@@ -85,10 +74,7 @@ def _digest(value: Any) -> str:
 
 
 def tariff_identity(raw: Mapping[str, Any], direction: str) -> str:
-    """Database ID of a catalog tariff: ``<LAND>/<direction>/<catalog id>``.
-
-    A user tariff (``user_`` ID) has none (``DB_ID_UNAVAILABLE``); a tariff without ``land`` cannot get one.
-    """
+    """Database ID ``<LAND>/<direction>/<id>`` of a catalog tariff; raises for user tariffs or without ``land``."""
     tariff = parse_tariff(raw, direction)
     if tariff.id.startswith(USER_PREFIX):
         raise TaredError(
@@ -109,8 +95,7 @@ def version_of(tariff: Tariff) -> str:
 
 
 def tariff_version(raw: Mapping[str, Any], direction: str) -> str:
-    """Version of a raw tariff entry (validated first). Defaults written out or left away give the same
-    version, as do number spellings (``20`` / ``20.0``), key order, rule IDs and labels."""
+    """Version (SHA-256 hex) of the price-relevant values of a raw tariff entry, validated first."""
     return version_of(parse_tariff(raw, direction))
 
 
@@ -147,14 +132,10 @@ def _parts_plain(parts: Any) -> list[Any]:
 
 
 def entry_version(entry: Mapping[str, Any]) -> str:
-    """Version of an inlined grid area (``gridfee.area_document``): SHA-256 (hex) over the **parsed** prices: land,
-    work price, rules of its rule set (as for tariffs, without ``id``, ``label``, ``source``, ``note``), components,
-    fixed amounts and capacity charges (without their names), and the levies of its levy set. So a copy under another
-    ID or set name, or saved unchanged by the editor, keeps the version, and every price change makes a new one.
-    ``valid_from`` / ``valid_to`` of the area do not count: a copy has none, and ending a version is no price change."""
+    """Version (SHA-256 hex) of the prices of an inlined grid area (``gridfee.area_document``)."""
     area = dict(as_dict(entry.get("area"), "area"))
     rules, levies = list(entry.get("rules") or []), entry.get("levies")
-    probe_id = "user_probe"  # IDs never enter a version; validated as a user area (rule statuses optional)
+    probe_id = "user_probe"
     document: dict[str, Any] = {FORMAT_KEY: TARIFF_FORMAT, "rule_sets": {}, "levy_sets": {}, "areas": []}
     probe = {key: value for key, value in area.items() if key not in ("rule_set", "levy_set", "db_ref", "check", "id", *VALIDITY_FIELDS)}
     probe["id"] = probe_id
@@ -185,8 +166,7 @@ def entry_version(entry: Mapping[str, Any]) -> str:
 
 
 def grid_area_version(area: Mapping[str, Any], rule_sets: Mapping[str, Any], levy_sets: Mapping[str, Any] | None = None) -> str:
-    """Version of a grid area of a document: its prices with the rules of its ``rule_set`` and the levies of its
-    ``levy_set`` (a ``levy_set`` without ``levy_sets`` is ``VALUE_INVALID``)."""
+    """Version of a grid ``area`` with the rules and levies it names in ``rule_sets`` / ``levy_sets``."""
     document = {"rule_sets": dict(rule_sets), "levy_sets": dict(levy_sets or {}), "areas": [dict(area)]}
     return entry_version(area_document(document, str(area.get("id"))))
 
@@ -198,8 +178,7 @@ def grid_document_versions(document: Mapping[str, Any]) -> list[tuple[dict[str, 
 
 
 def grid_db_ref_for(document: Mapping[str, Any], area_id: str, day: date | None = None) -> dict[str, str]:
-    """The ``db_ref`` a copy of the catalog grid area ``area_id`` carries: database ID and version (of the entry valid
-    on ``day``, needed when the area has several)."""
+    """``{"id", "version"}`` of catalog grid area ``area_id``; ``day`` is needed with several versions."""
     entry = area_document(document, area_id, day)
     return {"id": grid_area_identity(entry["area"]), "version": entry_version(entry)}
 

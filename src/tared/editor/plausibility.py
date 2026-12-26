@@ -11,7 +11,7 @@ from tared.errors import ErrorCode, TaredError, TaredWarning, WarningCode
 from tared.rules import DayInfo, Rule, date_matches, day_info, window_slots
 from tared.tariff import EXPORT, IMPORT, Tariff
 
-IMPORT_PRICE_RANGE = (5.0, 60.0)  # cent/kWh, typical household work price incl. everything
+IMPORT_PRICE_RANGE = (5.0, 60.0)  # [ct/kWh]
 EXPORT_PRICE_MAX = 30.0
 RULE_PRICE_MAX = 80.0
 
@@ -31,12 +31,12 @@ def _day(tariff: Tariff, ctx: PricingContext, when: date) -> DayInfo:
         return day_info(tariff.rules, tariff.holiday_mode, tariff.extra_holiday_dates, local, ctx)
     except TaredError as err:
         if err.code in (ErrorCode.HOLIDAY_REGION_MISSING, ErrorCode.HOLIDAY_REGION_UNKNOWN):
-            return DayInfo(when.weekday(), False)  # no calendar: the analysis ignores holidays
+            return DayInfo(when.weekday(), False)
         raise
 
 
 def analyze_rules(tariff: Tariff, ctx: PricingContext, year: int) -> dict[str, RuleStats]:
-    """Walk through the calendar years ``year`` and ``year + 1`` and count wins per rule."""
+    """Per rule ID: matching and winning time slots in the years ``year`` and ``year + 1``."""
     stats = {rule.id: RuleStats() for rule in tariff.rules}
     windows: dict[str, frozenset[int]] = {rule.id: window_slots(rule) for rule in tariff.rules}
     day = date(year, 1, 1)

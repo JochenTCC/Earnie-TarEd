@@ -28,7 +28,6 @@ def _number(t: Translator, label_key: str, value: float, name: str, **options) -
 
 
 def _cent(t: Translator, label_key: str, value: float, name: str, **options) -> float:
-    """A ct/kWh amount: three decimals, as on the price sheets."""
     return _number(t, label_key, value, name, format=widgets.CENT_FORMAT, **options)
 
 
@@ -69,7 +68,6 @@ def _monthly_fields(t: Translator, draft: TariffDraft) -> None:
 
 
 def _regions_field(t: Translator, draft: TariffDraft) -> None:
-    """Federal states / cantons the tariff is offered in (empty = the whole land); the key follows the land."""
     if draft.land is None:
         draft.regions = []
         return
@@ -143,10 +141,6 @@ def _limit(t: Translator, label: str, current: float | None, name: str) -> float
 
 
 def _holiday_mode_field(t: Translator, draft: TariffDraft) -> None:
-    """Only for a tariff that differs from the default (holidays like a Sunday); new tariffs name holidays in the rules.
-
-    Once shown it stays while the step is open, so choosing the default does not take the field away.
-    """
     key = state.key("holiday_mode")
     if draft.holiday_mode == DEFAULT_HOLIDAY_MODE and key not in st.session_state:
         return
@@ -177,13 +171,12 @@ STEPS = {1: ("editor.step.base_price", step_base), 2: ("editor.step.time_windows
 
 
 def _db_ref_note(t: Translator, draft: TariffDraft) -> None:
-    """Where the tariff was copied from, and whether its prices still match that version (Catalog P3)."""
     ref = draft.extra.get("db_ref")
     if not isinstance(ref, dict):
         return
     try:
         differs = differs_from_db(draft.to_raw(), draft.direction)
-    except TaredError:  # the form shows the error itself; the note waits for a valid tariff
+    except TaredError:
         return
     key = "ui.db_ref_differs" if differs else "ui.db_ref_same"
     st.caption(t.t(key, id=ref.get("id"), version=str(ref.get("version"))[:8]))
@@ -192,7 +185,6 @@ def _db_ref_note(t: Translator, draft: TariffDraft) -> None:
 def render_steps(t: Translator, draft: TariffDraft) -> None:
     """Step selector (language-independent keys) and the form of the chosen step."""
     _db_ref_note(t, draft)
-    # Versioned key: a new draft gets a new widget, so the browser cannot send back the step of the old one.
     step = st.radio(
         t.t("ui.step"), list(STEPS), index=state.step() - 1, format_func=lambda n: f"{n}. {t.t(STEPS[n][0])}",
         horizontal=True, key=state.key("step_radio"),

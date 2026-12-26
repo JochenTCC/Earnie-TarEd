@@ -1,8 +1,4 @@
-"""``python -m tared exchange``: load the catalog package, list templates, query status and report use.
-
-The tariffs in use are the ones ``publish.json`` names; a host such as Earnie collects its own and calls
-:mod:`tared.exchange` directly.
-"""
+"""``python -m tared exchange``: load the catalog package, list templates, query status, report use."""
 
 from __future__ import annotations
 
@@ -43,13 +39,13 @@ def _client() -> ExchangeClient:
 
 
 def used_refs(data_dir: Path, catalog: Path | None, config_path: Path | None) -> list[DbRef]:
-    """Database versions of the tariffs ``publish.json`` names (a tariff standing for none is left out)."""
+    """Database versions of the ``publish.json`` tariffs and the house grid area; none = left out."""
     refs = load_publish_config(config_path or data_dir / CONFIG_NAME).tariffs
     return list(used_ref_map(data_dir, catalog, refs).values())
 
 
 def used_ref_map(data_dir: Path, catalog: Path | None, refs: Sequence[TariffRef]) -> dict[TariffRef, DbRef]:
-    """The database version each of ``refs`` stands for; a tariff standing for none has no entry."""
+    """Database version per tariff ref, plus the house grid area; unknown tariff: ``TARIFF_NOT_FOUND``."""
     user = read_document(data_dir / "user_tariffs.json")
     raws: dict[tuple[str, str], Any] = {(d, raw.get("id")): raw for d, section in SECTIONS.items() for raw in user.get(section, [])}
     from_package = False
@@ -72,8 +68,7 @@ def used_ref_map(data_dir: Path, catalog: Path | None, refs: Sequence[TariffRef]
 
 
 def house_grid_ref(data_dir: Path, catalog: Path | None, from_package: bool) -> tuple[TariffRef, DbRef] | None:
-    """The grid area of ``house.json`` as ``(TariffRef(area_id, "grid"), db_ref)`` when it stands for a database
-    version (0.1.d2: use reports and the status query cover the chosen grid area like the published tariffs)."""
+    """``(TariffRef(area_id, grid), db_ref)`` of the house's grid area, or ``None`` without a version."""
     house = load_house(data_dir / "house.json")
     area_id = house.grid_area_id
     if house.legacy_grid is not None or area_id is None:
@@ -141,7 +136,6 @@ def run_exchange(args: argparse.Namespace, t: Translator, sleep: Callable[[float
 
 
 def _templates(args: argparse.Namespace, t: Translator, client: ExchangeClient) -> list[str]:
-    """Route 5 as a list (or JSON). Templates are unchecked: copy one in the editor, never import it as catalog."""
     found = client.list_templates(args.land, args.direction, args.grid_area, args.supplier)
     if args.format == "json":
         items = [{"db_id": item.db_id, "version": item.version, "direction": item.direction, "tariff": dict(item.tariff),

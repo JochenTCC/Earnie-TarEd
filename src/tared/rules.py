@@ -1,4 +1,4 @@
-"""Time rules: parsing, matching and effects. First matching rule wins (see the spec)."""
+"""Time rules: parsing, matching and effects; the first matching rule wins."""
 
 from __future__ import annotations
 
@@ -50,14 +50,14 @@ _HHMM = re.compile(r"^(\d{1,2}):(\d{2})$")
 @dataclass(frozen=True)
 class Effect:
     mode: str
-    value: float | None  # None only in grid-fee catalog rules whose value is not known yet
+    value: float | None  # None only in grid-fee catalog rules
 
 
 @dataclass(frozen=True)
 class DayInfo:
     """What the weekday filters see for one local date."""
 
-    weekday: int  # effective weekday (holiday counts as Sunday in "sunday" mode)
+    weekday: int  # effective weekday, 0 = Monday .. 6 = Sunday
     is_holiday: bool
 
 
@@ -185,11 +185,7 @@ def _parse_status(data: Mapping[str, Any], path: str) -> str | None:
 
 
 def parse_rule(raw: object, owner_id: str, index: int, *, grid: bool = False) -> Rule:
-    """Validate one rule. Unknown fields and bad values are coded errors.
-
-    ``grid=True`` is for grid-fee rules: optional ``status``/``source``/``note`` and an effect
-    whose value may still be unknown (``null``).
-    """
+    """Validate one rule; ``grid=True`` for grid-fee rules (``status``/``source``/``note``, value may be null)."""
     path = f"{owner_id}.rules[{index}]"
     data = as_dict(raw, path)
     rule_id = get_str(data, "id", path, required=True)
@@ -349,7 +345,7 @@ def day_info(
     local: datetime,
     ctx: PricingContext,
 ) -> DayInfo:
-    """Weekday and holiday flag for ``local``; the calendar is only built when it can matter."""
+    """Effective weekday (0 = Monday) and holiday flag of the date of ``local``."""
     weekday = local.weekday()
     if not needs_calendar(rules, holiday_mode):
         return DayInfo(weekday, False)

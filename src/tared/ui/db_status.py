@@ -1,11 +1,4 @@
-"""Status of a copied tariff in the tariff database (0.1.d D4): trust level, check, use, newer or merged entry.
-
-The answer comes from the server on request, or from the publisher's last status query (``exchange_state.json``
-in the data folder), so the editor shows something without asking the server on every rerun. Only a tariff whose
-prices still match its ``db_ref`` has a status: a changed copy is a version the database does not know.
-When moderation merged the entry into another one, the editor offers to re-link the copy; it never does so
-without the user's confirmation, because the copy is the user's.
-"""
+"""Status of a copied tariff in the tariff database: trust level, check, use, newer or merged entry."""
 
 from __future__ import annotations
 
@@ -33,9 +26,9 @@ def _from_publisher(config: UiConfig, db_id: str, version: str) -> dict[str, Any
     try:
         saved = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return None  # the publisher reports its own broken file; the editor just has no status to show
+        return None
     if saved.get("state_format") != STATE_FORMAT:
-        return None  # an older publisher state has no check state; the publisher drops it on its next start
+        return None
     for item in saved.get("status") or []:
         if (item.get("db_id"), item.get("version")) == (db_id, version):
             return {**item, "status_at": saved.get("status_at")}
@@ -71,14 +64,13 @@ def _show(t: Translator, found: dict[str, Any]) -> None:
     version, checked = found.get("version"), found.get("latest_checked_version")
     if checked and checked != version:
         st.info(t.t("ui.db_status_checked_available", version=str(checked)[:8]))
-    elif checked and state_name in CATALOG_CHECK_STATES:  # the copied version itself was promoted
+    elif checked and state_name in CATALOG_CHECK_STATES:
         st.info(t.t("ui.db_status_checked_same", version=str(checked)[:8]))
     if found.get("latest_version") and found["latest_version"] != found.get("version", found["latest_version"]):
         st.caption(t.t("ui.db_status_newer", valid_from=found.get("latest_valid_from") or "–"))
 
 
 def _merged(t: Translator, draft: TariffDraft, found: dict[str, Any], db_id: str) -> None:
-    """Hint for a merged entry; the copy is re-linked only after an explicit confirmation."""
     target = found.get("merged_into")
     if not found.get("known") or not isinstance(target, dict):
         return
@@ -110,7 +102,7 @@ def render(t: Translator, config: UiConfig, draft: TariffDraft) -> None:
         if differs_from_db(draft.to_raw(), draft.direction):
             return
     except TaredError:
-        return  # the form shows the error itself
+        return
     db_id, version = str(ref.get("id")), str(ref.get("version"))
     found = state.db_status().get((db_id, version))
     if found is not None:

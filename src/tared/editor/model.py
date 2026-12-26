@@ -21,7 +21,7 @@ TYPE_BY_KIND = {
 }
 DAY_NAMES = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 HOLIDAY = "holiday"
-FEE_KEYS = ("monthly_fee_eur", "metering_monthly_fee_eur", "other_monthly_fee_eur")  # the grid base fee is part of the grid area
+FEE_KEYS = ("monthly_fee_eur", "metering_monthly_fee_eur", "other_monthly_fee_eur")
 _UMLAUTS = {"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss", "Ä": "ae", "Ö": "oe", "Ü": "ue"}
 
 
@@ -34,7 +34,7 @@ def slugify(text: str) -> str:
 
 
 def unique_rule_ids(rules: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Rule IDs derived from labels can clash (two rows named alike); later ones get ``_2``, ``_3``."""
+    """Make the rule ``id`` values unique in place (suffixes ``_2``, ``_3``) and return the same list."""
     seen: set[str] = set()
     for rule in rules:
         base, number = rule["id"], 2
@@ -45,7 +45,6 @@ def unique_rule_ids(rules: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def _days_from_raw(raw: object) -> list[str]:
-    """Weekday filter as an ordered list of day names (plus ``holiday``); empty = every day."""
     if raw is None:
         return []
     items = [raw] if isinstance(raw, str) else list(raw)  # type: ignore[call-overload]
@@ -87,8 +86,8 @@ class RuleDraft:
     value: float = 0.0
     valid_from: str | None = None
     valid_to: str | None = None
-    extra: dict[str, Any] = field(default_factory=dict)  # fields the form does not edit (kept as they are)
-    uid: int = field(default=0, compare=False, repr=False)  # stable key for form widgets, never stored
+    extra: dict[str, Any] = field(default_factory=dict)
+    uid: int = field(default=0, compare=False, repr=False)
 
     @classmethod
     def from_raw(cls, raw: Mapping[str, Any]) -> RuleDraft:
@@ -136,9 +135,9 @@ class TariffDraft:
     label: str = ""
     supplier: str = ""
     kind: str = "fixed"
-    price_cent: float = 0.0  # fix_cent_kwh (import) or k_push_cent (export)
+    price_cent: float = 0.0  # [ct/kWh] fix_cent_kwh (import) or k_push_cent (export)
     markup_percent: float = 0.0
-    fee_cent: float = 0.0  # settlement_fee_cent_kwh
+    fee_cent: float = 0.0  # [ct/kWh] settlement_fee_cent_kwh
     feed_in_fee_factor: float = 0.0
     feed_in_fix_cent: float = 0.0
     monthly_rates: list[tuple[int, int, float]] = field(default_factory=list)

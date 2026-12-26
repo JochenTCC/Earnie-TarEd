@@ -13,9 +13,8 @@ from tared.gridfee import GridFee
 from tared.rules import Rule, day_info, matching_rule
 from tared.tariff import EXPORT, Tariff, evaluate
 
-# Rule IDs are stripped, so an ID with a space at its start or end never equals the ID of a rule ("base" is one).
 BASE_BAND = " base"
-TOLERANCE_PERCENT = 2.0  # deviation up to this is "ok"; rounding on invoices explains small gaps
+TOLERANCE_PERCENT = 2.0  # [%]
 
 
 @dataclass(frozen=True)
@@ -24,7 +23,7 @@ class Band:
 
     id: str
     label: str
-    cent: float  # final price in cent/kWh, incl. grid fee and VAT as configured
+    cent: float  # [ct/kWh], incl. grid fee and VAT as configured
     rule_id: str | None = None  # the tariff rule, None = base price
     grid_label: str | None = None  # the time window of the grid fee, None = outside every window
 
@@ -37,11 +36,10 @@ class InvoiceCheck:
     fees_eur: float
     deviation_percent: float
     ok: bool
-    grid_fixed_eur: float = 0.0  # the grid area's fixed amounts for the month, with the tariff's VAT
+    grid_fixed_eur: float = 0.0  # [EUR] for the month, incl. the tariff's VAT
 
 
 def _window_starts(rules: Iterable[Rule]) -> list[int]:
-    """Quarter hours of a day at which a window can start or end; the matching rule never changes in between."""
     minutes = {0, *(minute for rule in rules for minute in (rule.from_min, rule.to_min))}
     return sorted({index for minute in minutes if (index := -(-minute // 15)) < 96})
 
@@ -73,14 +71,8 @@ def invoice_bands(
     market_cent: float | None = None,
     grid_fee: GridFee | None = None,
 ) -> list[Band]:
-    """Bands that occur in the month, each priced at the first slot with its pair of tariff rule and grid fee rule.
-
-    A grid fee window splits the band of the tariff, because the final price differs inside and outside of it.
-
-    ``market_cent`` is the month's average market price and is needed for spot tariffs, in the
-    tariff's currency.
-    """
-    if grid_fee is not None:  # versions change at the start of a month only; an export tariff has no grid fee
+    """Price bands of the month by tariff rule and grid fee rule; ``market_cent`` [ct/kWh] for spot."""
+    if grid_fee is not None:
         grid_fee = None if tariff.direction == EXPORT else grid_fee.at(month)
     grid_labels = {} if grid_fee is None else {rule.id: rule.label for rule in grid_fee.rules}
     most = (len(tariff.rules) + 1) * (len(grid_labels) + 1)
@@ -103,13 +95,13 @@ def invoice_bands(
 
 
 def monthly_fees_eur(tariff: Tariff) -> float:
-    """Fixed monthly fees as they appear on the invoice (gross, like the work price)."""
+    """Sum of the tariff's fixed monthly fees, gross [tariff currency per month]."""
     total = sum(tariff.fees.values())
     return total if tariff.prices_include_vat else total * (1.0 + tariff.vat_percent / 100.0)
 
 
 def grid_fixed_month_eur(tariff: Tariff, grid_fee: GridFee | None, month: date) -> float:
-    """One twelfth of the grid area's fixed yearly amounts (net) in ``month`` with the tariff's VAT, as on the invoice."""
+    """One month of the grid area's fixed amounts incl. tariff VAT [EUR]; 0.0 for export or no grid fee."""
     if grid_fee is None or tariff.direction == EXPORT:
         return 0.0
     return grid_fee.at(month).fixed_eur_year / 12.0 * (1.0 + tariff.vat_percent / 100.0)
@@ -125,8 +117,7 @@ def invoice_check(
     market_cent: float | None = None,
     grid_fee: GridFee | None = None,
 ) -> InvoiceCheck:
-    """Compare the invoice total with kWh per band times band price plus the monthly fees and the grid area's
-    fixed amounts (one twelfth of the yearly amount)."""
+    """Compare a gross invoice total with ``kwh_by_band`` [kWh]; invalid for export, total <= 0, unknown band."""
     if tariff.direction == EXPORT or invoice_eur <= 0:
         raise invalid("invoice_eur", invoice_eur)
     bands = {band.id: band for band in invoice_bands(tariff, ctx, month, market_cent=market_cent, grid_fee=grid_fee)}

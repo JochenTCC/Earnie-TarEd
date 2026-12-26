@@ -34,19 +34,7 @@ class HostHouse:
 
 @dataclass(frozen=True)
 class UiConfig:
-    """Where the editor reads and writes, and what a host page hooks into.
-
-    ``delete_guard(direction, tariff_id)``: a warning text when deleting that user tariff needs a
-    confirmation (e.g. the host's scenarios that use it), or ``None`` to delete right away.
-    ``save_guard(direction, raw)``: a text when the host cannot use that tariff entry; it is shown as an error and the
-    tariff is not written. ``None`` allows saving.
-    ``on_change(action, direction, tariff_id)``: called after the editor wrote ``user_tariffs.json``
-    (``action`` is ``"save"`` or ``"delete"``), before the page reruns.
-    ``contribution_transport``: sends shared tariffs to the tariff database; ``None`` = no endpoint configured,
-    sharing is off and the share section says so.
-    ``exchange``: client of the tariff database server for the package download and the status of a copied
-    tariff; ``None`` = both are off and the editor says so.
-    """
+    """Where the editor reads and writes, and the optional host hooks and database server clients."""
 
     data_dir: Path
     catalog: Path | None
@@ -79,8 +67,7 @@ def check_language(language: str, source: str) -> str:
 
 
 def config_from_env() -> UiConfig:
-    """Data folder (default ``./tared_data``), optional catalog file, start language, and the client of the
-    tariff database server with its share transport (both off with ``TARED_EXCHANGE_OFF=1``)."""
+    """UI configuration from the ``TARED_*`` environment variables (data folder, catalog, language, exchange)."""
     from tared.exchange import (
         ExchangeClient,
         ServerTransport,

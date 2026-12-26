@@ -58,7 +58,7 @@ class PricingContext:
         return moment.astimezone(self.tz)
 
     def calendar_for(self, extra_dates: frozenset[date]) -> HolidayCalendar:
-        """Holiday calendar for this location; a missing region is an error."""
+        """Holiday calendar plus ``extra_dates``; without ``land`` or ``region`` ``HOLIDAY_REGION_MISSING``."""
         if not self.land or not self.region:
             raise TaredError(
                 ErrorCode.HOLIDAY_REGION_MISSING,

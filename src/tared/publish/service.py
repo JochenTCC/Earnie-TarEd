@@ -83,7 +83,7 @@ class Publisher:
     ) -> None:
         self.config = config
         self.house = house
-        self._grids = grids  # catalog and user grid areas; reloaded with the tariffs after a package import
+        self._grids = grids
         self.link = link
         self.market = market
         self.forecaster = forecaster
@@ -95,10 +95,10 @@ class Publisher:
         self._take(tariffs)
 
     def _take(self, tariffs: TariffSet) -> None:
-        self.grid_fee = self.house.grid_fee(self._grids())  # the house's area, resolved once per load
+        self.grid_fee = self.house.grid_fee(self._grids())
         self.items: list[tuple[TariffRef, Tariff]] = [(ref, tariffs.get(ref.direction, ref.id)) for ref in self.config.tariffs]
 
-    # -- topics ---------------------------------------------------------------------------------
+    # -- topics
 
     def announce(self) -> None:
         """Home Assistant discovery for every configured tariff, and the bridge status."""
@@ -111,7 +111,7 @@ class Publisher:
     def _put(self, ref: TariffRef, leaf: str, payload: str) -> None:
         self.link.publish(payloads.topic(self.config.mqtt.base_topic, ref.direction, ref.id, leaf), payload)
 
-    # -- one cycle ------------------------------------------------------------------------------
+    # -- one cycle
 
     def run_cycle(self, now: datetime) -> CycleReport:
         """Publish the current state of every tariff. A tariff without data goes ``offline``, never to a guess."""
@@ -131,7 +131,6 @@ class Publisher:
         return report
 
     def _exchange(self, now: datetime, report: CycleReport) -> None:
-        """The catalog exchange jobs that are due; after a package import the tariffs are loaded again."""
         if self.exchange is None:
             return
         tick = self.exchange.tick(now, now.astimezone(self.tz).date())
@@ -169,7 +168,6 @@ class Publisher:
         log.info("Published %s: %s ct/kWh", ref.id, body["current_cent_kwh"])
 
     def _rates(self, tariff: Tariff, now: datetime, start: datetime, end: datetime) -> Mapping[tuple[int, int], float] | None:
-        """EUR/CHF per month for a CHF tariff on market prices; its notes go into the cycle's report."""
         if tariff.price_currency != CHF or not tariff.any_version_uses_market_price:
             return None
         loaded = load_exchange_rates(start, end, self.market.path.parent, self.tz, get=self.market.get, timeout=self.market.timeout, now=now)
@@ -184,8 +182,6 @@ class Publisher:
         return all(slot in data.prices for slot in window_slots(start, end))
 
     def _valid_on(self, tariff: Tariff, day: date) -> bool:
-        """Whether tariff, grid area and capacity charge have a version for ``day``. On the last valid day today is
-        still published, with ``tomorrow_valid`` false; the next day the tariff goes offline."""
         try:
             version_at(tariff, day)
             if self.grid_fee is not None and tariff.direction == IMPORT:
@@ -245,7 +241,7 @@ class Publisher:
             return ()
         return series.points
 
-    # -- loop -----------------------------------------------------------------------------------
+    # -- loop
 
     def run_forever(self, clock: Callable[[], datetime] | None = None, sleep: Callable[[float], None] = time.sleep) -> None:
         """Publish at start and at every quarter-hour. Ctrl+C says ``offline`` and returns."""
@@ -262,7 +258,6 @@ class Publisher:
 
 
 def _covered_end(prices: Mapping[datetime, float], start: datetime, end: datetime) -> datetime:
-    """End of the gap-free part of ``[start, end)``, cut to whole hours so every tariff can use it."""
     count, slot = 0, start
     while slot < end and slot in prices:
         count += 1
@@ -287,8 +282,7 @@ def build_publisher(
     forecaster_loader: Callable[[str, str], Forecaster] = load_forecaster,
     exchange_factory: Callable[[ExchangeSettings], CatalogExchange | None] | None = None,
 ) -> Publisher:
-    """Wire a publisher from the files in ``data_dir``. The ENTSO-E token is read from ``ENTSOE_API_TOKEN``, the forecast key from ``TARED_FORECAST_KEY``,
-    the exchange settings from ``TARED_EXCHANGE_URL`` / ``TARED_EXCHANGE_OFF``."""
+    """Publisher from the files in ``data_dir``; reads ``ENTSOE_API_TOKEN``, ``TARED_FORECAST_KEY``, exchange env."""
     environment = os.environ if env is None else env
     check_environment(environment)
     config = load_publish_config(config_path or data_dir / CONFIG_NAME)
@@ -303,14 +297,13 @@ def build_publisher(
     if config.exchange is not None and config.exchange.any:
         make = exchange_factory or (lambda settings: _exchange_from_env(settings, data_dir, catalog, config, environment))
         exchange = make(config.exchange)
-    house.grid_fee(load_house_grids(catalog, data_dir))  # an unknown or unmigrated grid area stops before MQTT connects
+    house.grid_fee(load_house_grids(catalog, data_dir))
     return Publisher(config, tariffs, house, link_factory(config.mqtt), market, forecaster, exchange,
                      reload=lambda: load_tariffs(catalog, user_file), grids=lambda: load_house_grids(catalog, data_dir))  # fmt: skip
 
 
 def _exchange_from_env(settings: ExchangeSettings, data_dir: Path, catalog: Path | None, config: PublishConfig,
                        env: Mapping[str, str]) -> CatalogExchange | None:  # fmt: skip
-    """The exchange of the stand-alone publisher, or ``None`` (logged) when ``TARED_EXCHANGE_OFF=1`` switches it off."""
     exchange_config = exchange_config_from_env(env)
     if exchange_config is None:
         log.warning("Catalog exchange is configured in publish.json but switched off by TARED_EXCHANGE_OFF=1.")

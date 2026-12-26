@@ -1,8 +1,4 @@
-"""Price series: the single interface from tariff rules to prices over a horizon.
-
-``tariff_price_series`` evaluates every 15-minute slot between ``start`` and ``end`` and groups them
-to the requested resolution (15, 30 or 60 minutes). This is what publishers and the optimizer use.
-"""
+"""Price series: prices from tariff rules over a time range, at 15, 30 or 60 minute resolution."""
 
 from __future__ import annotations
 
@@ -30,19 +26,13 @@ from tared.tariff import (
 RESOLUTIONS = (15, 30, 60)
 QUALITY_EXACT = "exact"
 QUALITY_FORECAST = "forecast"
-METHOD_EXACT = "exact"  # method of every slot that is not a forecast
+METHOD_EXACT = "exact"
 _SLOT = timedelta(minutes=15)
 
 
 @dataclass(frozen=True)
 class PricePoint:
-    """One price interval. ``cent`` = ``supplier_cent`` + ``grid_cent`` + ``vat_cent`` (rounded).
-
-    ``grid_cent`` is net. For a gross tariff ``supplier_cent`` already includes VAT, so ``vat_cent`` is the VAT
-    on the grid fee only. ``market_cent`` is the market price the tariff used (after hourly settlement, in the
-    tariff's currency, mean over the point), ``None`` for a tariff that uses none. ``method`` is ``exact`` or, for a forecast point, the
-    ``forecast_method`` the caller named (``mirror``, ``hold``, a plug-in name; ``None`` if it named none).
-    """
+    """One interval [ct/kWh]: ``cent`` = ``supplier_cent`` + ``grid_cent`` (net) + ``vat_cent``."""
 
     start: datetime
     end: datetime
@@ -53,7 +43,7 @@ class PricePoint:
     quality: str
     market_cent: float | None = None
     method: str | None = METHOD_EXACT
-    grid_breakdown: tuple[tuple[str, float], ...] | None = None  # net parts of ``grid_cent``; None without grid fee
+    grid_breakdown: tuple[tuple[str, float], ...] | None = None  # net parts of ``grid_cent`` [ct/kWh]; None without grid fee
 
     def to_dict(self) -> dict[str, Any]:
         result = {
@@ -79,8 +69,8 @@ class PriceSeries:
     resolution_min: int
     points: tuple[PricePoint, ...]
     warnings: tuple[TaredWarning, ...]
-    capacity: tuple[dict[str, Any], ...] | None = None  # section 5b; None when the grid fee has no capacity charge
-    grid_fixed: dict[str, Any] | None = None  # section 5a; the area's fixed yearly amounts, never in a slot price
+    capacity: tuple[dict[str, Any], ...] | None = None  # None when the grid fee has no capacity charge
+    grid_fixed: dict[str, Any] | None = None  # fixed yearly amounts [EUR per year]
 
     def to_dict(self) -> dict[str, Any]:
         result: dict[str, Any] = {
@@ -117,7 +107,6 @@ def _check_alignment(local_start: datetime, resolution_min: int) -> None:
 
 
 def _market_for(tariff: Tariff, slot: datetime, ctx: PricingContext, market: Mapping[datetime, float]) -> float | None:
-    """Market price of the slot; hourly settled spot tariffs use the mean of the four slots of the hour."""
     if not tariff.uses_market_price:
         return None
     if tariff.is_spot and tariff.settlement_mtu == "60min":
@@ -145,7 +134,7 @@ def _point(
     group: list[tuple[datetime, PriceResult, bool, float | None]], ctx: PricingContext, size: int, forecast_method: str | None
 ) -> PricePoint:
     results = [item[1] for item in group]
-    markets = [item[3] for item in group if item[3] is not None]  # all or none: per tariff
+    markets = [item[3] for item in group if item[3] is not None]
     forecast = any(item[2] for item in group)
     mean_cent = sum(result.cent for result in results) / size
     supplier = sum(result.after_limits_cent for result in results) / size
@@ -173,7 +162,7 @@ def _point(
 
 
 def distinct_notes(notes: list[TaredWarning]) -> list[TaredWarning]:
-    """Each warning once (a fallback month repeats in every slot of the month), in order of first sight."""
+    """The warnings without duplicates, in order of first occurrence."""
     seen: set[tuple[str, tuple[tuple[str, str], ...]]] = set()
     result = []
     for note in notes:
@@ -200,21 +189,7 @@ def tariff_price_series(
     exchange_rates: Mapping[tuple[int, int], float] | None = None,
     market_currency: str = EUR,
 ) -> PriceSeries:
-    """Prices from ``start`` (inclusive) to ``end`` (exclusive) at the requested resolution.
-
-    ``market`` holds the day-ahead price (cent/kWh) per 15-minute slot start. Slots at or after
-    ``forecast_from`` are marked ``forecast`` when the tariff depends on market prices, with
-    ``forecast_method`` as their ``method``. A missing price is an error; nothing is carried over or invented.
-    ``market`` is in ``market_currency`` (every source: EUR). A CHF tariff that uses it needs ``exchange_rates``
-    (CHF per EUR by local year and month), else ``EXCHANGE_RATE_MISSING``.
-    A monthly rate taken from another month (Earnie's fallback) is in ``warnings`` as ``MONTH_RATE_FALLBACK``,
-    once per requested month.
-
-    For an import tariff whose ``grid_fee`` carries a capacity charge, ``capacity`` holds one block per calendar
-    month of the range (section 5b); ``capacity_state`` is the measured month-to-date peak, never assumed.
-    The slot prices do not change. The grid area's fixed yearly amounts come as the ``grid_fixed`` block, also never
-    folded into a slot price; every point of an import tariff with a grid fee carries ``grid_breakdown``.
-    """
+    """Prices of ``[start, end)``; ``market`` [ct/kWh] per 15-minute slot start; a missing price raises."""
     local_start = ctx.to_local(start)
     _check_alignment(local_start, resolution_min)
     slots = _slot_starts(local_start.astimezone(UTC), ctx.to_local(end).astimezone(UTC), resolution_min)
@@ -241,10 +216,7 @@ def tariff_price_series(
 
 
 def grid_fixed_block(grid_fee: GridFee, day: date) -> dict[str, Any] | None:
-    """The fixed yearly amounts of the grid area as a separate block (net, EUR per year); ``None`` without any.
-
-    They are those of the version valid on ``day``. A version with an end names it in ``valid_to``, so a reader sees
-    that a longer range needs the next one."""
+    """Fixed yearly amounts of the area valid on ``day`` [EUR per year, net]; ``None`` without any."""
     version = grid_fee.at(day)
     if not version.fixed:
         return None

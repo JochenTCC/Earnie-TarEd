@@ -1,9 +1,4 @@
-"""Import of a signed catalog package in the standalone editor (Catalog P5): check, preview, decide, write.
-
-The package comes from a file or from the tariff database server (route 1: the one catalog of checked versions;
-unchecked versions are templates to copy, never a catalog). Only the standalone page offers
-it; a host application (Earnie) owns its catalog files and imports itself.
-"""
+"""Import of a signed catalog package in the stand-alone editor: check, preview, decide, write."""
 
 from __future__ import annotations
 
@@ -55,7 +50,6 @@ def _summary(t: Translator, plan: ImportPlan) -> None:
 
 
 def _decisions(t: Translator, plan: ImportPlan) -> dict[str, str]:
-    """One choice per conflict; nothing is preselected, so every lost monthly rate is a conscious decision."""
     if not plan.conflicts:
         return {}
     st.warning(t.t("ui.package_conflicts", count=len(plan.conflicts)))
@@ -73,7 +67,6 @@ def _decisions(t: Translator, plan: ImportPlan) -> dict[str, str]:
 
 
 def _download(t: Translator, config: UiConfig) -> None:
-    """Button that loads the newest catalog package."""
     if config.exchange is None:
         st.caption(t.t("ui.package_server_off"))
         return
@@ -92,7 +85,6 @@ def _download(t: Translator, config: UiConfig) -> None:
 
 
 def _document(t: Translator, config: UiConfig) -> dict | None:
-    """The package to check: an uploaded file wins over one loaded from the server."""
     upload = st.file_uploader(t.t("ui.package_file"), type=["json"], key=state.k("package.file"))
     _download(t, config)
     if upload is not None:

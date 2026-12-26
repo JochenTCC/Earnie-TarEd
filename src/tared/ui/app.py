@@ -1,4 +1,4 @@
-"""Entry point for ``streamlit run`` (kept tiny so the page logic can be imported and tested)."""
+"""Entry point for ``streamlit run``."""
 
 from tared.ui.main import main
 

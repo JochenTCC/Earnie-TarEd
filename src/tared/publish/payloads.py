@@ -87,10 +87,7 @@ def attributes(
     catalog: dict[str, Any] | None = None,
     grid_fixed: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Sensor attributes: today/tomorrow lists, the current components and day statistics; ``catalog`` is the
-    tariff's database version and status (``None`` without exchange or when the tariff stands for no version).
-    ``grid_breakdown`` splits the current net grid fee (EUR/kWh) into the work price and the area's components;
-    ``grid_fixed`` is the area's fixed yearly amounts (``series.grid_fixed_block``), never part of a price."""
+    """Sensor attributes dict: today, tomorrow, forecast, current components, day statistics, metadata."""
     today = _on(points, now.date())
     tomorrow = _on(points, now.date() + timedelta(days=1))
     current = current_point(points, now)

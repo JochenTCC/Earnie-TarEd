@@ -1,7 +1,6 @@
 """Coded errors: stable ``code`` plus parameters, English message for logs.
 
-The UI never shows ``str(error)`` to the user. It translates ``error.<code>`` via
-:class:`tared.i18n.Translator`, using ``error.params`` as placeholders.
+A UI translates ``error.<code>`` via :class:`tared.i18n.Translator` with ``error.params`` as placeholders.
 """
 
 from __future__ import annotations
@@ -41,7 +40,7 @@ class ErrorCode(StrEnum):
     GRID_ID_COLLISION = "GRID_ID_COLLISION"  # params: grid_id
     GRID_ID_PREFIX_MISSING = "GRID_ID_PREFIX_MISSING"  # params: grid_id
     GRID_ID_PREFIX_RESERVED = "GRID_ID_PREFIX_RESERVED"  # params: grid_id
-    # Tariff-format version track (``tariff_format`` root key)
+    # Tariff-format version (``tariff_format`` root key)
     FORMAT_MISSING = "FORMAT_MISSING"  # params: path
     FORMAT_UNSUPPORTED = "FORMAT_UNSUPPORTED"  # params: path, value, supported
     MIGRATION_ANSWER_MISSING = "MIGRATION_ANSWER_MISSING"  # params: question_id
@@ -54,7 +53,7 @@ class ErrorCode(StrEnum):
     CAPACITY_STATE_MISSING = "CAPACITY_STATE_MISSING"  # params: month
     CAPACITY_STATE_MONTH_MISMATCH = "CAPACITY_STATE_MONTH_MISMATCH"  # params: month, state_month
     TARIFF_NOT_VALID = "TARIFF_NOT_VALID"  # params: tariff_id, date
-    # Tariff database and catalog packages (Catalog P1-P5)
+    # Tariff database and catalog packages
     DB_ID_UNAVAILABLE = "DB_ID_UNAVAILABLE"  # params: tariff_id
     DB_REF_LEGACY = "DB_REF_LEGACY"  # params: path
     CHECK_NOT_IN_USER_FILE = "CHECK_NOT_IN_USER_FILE"  # params: tariff_id
@@ -74,28 +73,25 @@ class ErrorCode(StrEnum):
     FORECAST_KEY_MISSING = "FORECAST_KEY_MISSING"  # params: env
     MQTT_LIBRARY_MISSING = "MQTT_LIBRARY_MISSING"  # params: none
     MQTT_CONNECTION_FAILED = "MQTT_CONNECTION_FAILED"  # params: host, port
-    # Sharing with the tariff database (Catalog P6)
+    # Sharing with the tariff database
     CONTRIBUTION_INDIVIDUAL = "CONTRIBUTION_INDIVIDUAL"  # params: tariff_id
     CONTRIBUTION_LAND_MISSING = "CONTRIBUTION_LAND_MISSING"  # params: tariff_id
     CONTRIBUTION_GRID_AREA_UNAVAILABLE = "CONTRIBUTION_GRID_AREA_UNAVAILABLE"  # params: area_id
     CONTRIBUTION_TRANSPORT_OFF = "CONTRIBUTION_TRANSPORT_OFF"  # params: none
-    # Exchange with the tariff database server (Catalog P7)
+    # Exchange with the tariff database server
     EXCHANGE_OFF = "EXCHANGE_OFF"  # params: env
     EXCHANGE_UNREACHABLE = "EXCHANGE_UNREACHABLE"  # params: route
     EXCHANGE_ACCESS_DENIED = "EXCHANGE_ACCESS_DENIED"  # params: route, server_code
     EXCHANGE_RATE_LIMITED = "EXCHANGE_RATE_LIMITED"  # params: route, retry_after
     EXCHANGE_REJECTED = "EXCHANGE_REJECTED"  # params: route, server_code
     EXCHANGE_ANSWER_INVALID = "EXCHANGE_ANSWER_INVALID"  # params: route
-    # Names from before the rename Edibert -> Earnie-TarEd (tared.legacy)
+    # Legacy names (tared.legacy)
     LEGACY_ENVIRONMENT = "LEGACY_ENVIRONMENT"  # params: names
     LEGACY_DATA_DIR = "LEGACY_DATA_DIR"  # params: legacy, path
 
 
 class TaredError(Exception):
-    """Error with a stable code and parameters.
-
-    ``message`` is English and meant for logs and developers.
-    """
+    """Error with a stable code and parameters; the message is English, for logs."""
 
     def __init__(self, code: ErrorCode, message: str, **params: Any) -> None:
         super().__init__(message)
@@ -127,11 +123,11 @@ class WarningCode(StrEnum):
     CAPACITY_BANDS_NOT_CONVEX = "CAPACITY_BANDS_NOT_CONVEX"  # params: charge_id
     CAPACITY_STATE_UNAVAILABLE = "CAPACITY_STATE_UNAVAILABLE"  # params: area_id
     PACKAGE_EXPIRED = "PACKAGE_EXPIRED"  # params: valid_until
-    # Catalog exchange inside the publisher (0.1.d client follow-ups)
+    # Catalog exchange inside the publisher
     EXCHANGE_JOB_FAILED = "EXCHANGE_JOB_FAILED"  # params: job, code
     PACKAGE_HELD_CONFLICTS = "PACKAGE_HELD_CONFLICTS"  # params: package_id, count
     PACKAGE_HELD_REMOVES_USED = "PACKAGE_HELD_REMOVES_USED"  # params: package_id, entries
-    # Sharing with the tariff database (Catalog P6)
+    # Sharing with the tariff database
     CONTRIBUTION_TRANSPORT_OFF = "CONTRIBUTION_TRANSPORT_OFF"  # params: none
 
 

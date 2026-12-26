@@ -48,13 +48,11 @@ def _hints(t: Translator, tariff: Tariff, ctx: PricingContext, grid_fee: GridFee
 
 
 def _currency_hint(t: Translator, tariff: Tariff) -> None:
-    """The user enters market prices in the tariff's currency; no rate is fetched here."""
     if tariff.price_currency == CHF:
         st.caption(t.t("ui.market_in_chf"))
 
 
 def _month_rate_hint(t: Translator, tariff: Tariff, ctx: PricingContext, year: int, month: int) -> None:
-    """A monthly table without this month: say which month's rate is used instead (``MONTH_RATE_FALLBACK``)."""
     if tariff.type != "monthly_table":
         return
     _rate, notes = monthly_rate(tariff, ctx.to_local(datetime(year, month, 1)))
@@ -165,7 +163,6 @@ def _save(t: Translator, draft: TariffDraft, validation: Validation, config: UiC
 
 
 def _house_facts(config: UiConfig) -> tuple[PricingContext, GridFee | None, list[str]]:
-    """Context, grid fee and capabilities: from the host when it supplies them, else the editor's house settings."""
     host = config.host_house
     if host is not None:
         return host.context, host.grid_fee, list(host.capabilities)

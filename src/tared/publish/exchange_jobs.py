@@ -1,17 +1,4 @@
-"""Catalog exchange inside the publisher loop (backlog ``0.1.d``, client follow-ups).
-
-Three jobs, each switched on in ``publish.json`` (``exchange``): report use of the published tariffs (one request
-per tariff at a random time of the day), ask the status of their database versions once a day, and load the
-catalog package once a week or when the current one nears ``valid_until``. They run beside the prices: a failure
-is logged and retried an hour later, it never takes a price offline. A package is imported only when nothing is
-lost silently: a locally entered monthly rate or a tariff the publisher uses that the package would drop holds the
-import back, and the editor's import dialog decides. When it is imported the publisher reloads its tariffs.
-
-What the jobs know survives a restart in ``exchange_state.json`` in the data folder, so a restart neither reports
-twice nor asks again early. The catalog package holds checked versions only; unchecked versions are templates the
-user copies in the editor, never a catalog. The ``catalog`` attribute of a published tariff carries the check state
-(from the status query, else from the imported catalog's ``check``), the derived trust level and "check overdue".
-"""
+"""Catalog exchange jobs of the publisher loop: report use, query status, load the catalog package."""
 
 from __future__ import annotations
 
@@ -50,7 +37,6 @@ log = logging.getLogger(__name__)
 
 STATE_FILE = "exchange_state.json"
 STATE_FORMAT = 2
-# Format 1 (contract v1) saved status entries without check state: its status list is dropped and asked again.
 OLD_STATE_FORMAT = 1
 STATUS_EVERY = timedelta(days=1)
 PACKAGE_EVERY = timedelta(days=7)
@@ -58,7 +44,6 @@ PACKAGE_BEFORE_EXPIRY = timedelta(days=7)
 RETRY_AFTER = timedelta(hours=1)
 REPORT_DAY = timedelta(days=1)
 JOB_REPORT, JOB_STATUS, JOB_PACKAGE = "report_use", "status", "packages"
-# Held-back warning of the access-key era: its code no longer exists; a saved hold is dropped and the check runs again.
 RETIRED_HOLD = "PACKAGE_HELD_DATABASE"
 
 
@@ -72,7 +57,7 @@ class ExchangeState:
     status_at: datetime | None = None
     status: list[dict[str, Any]] = field(default_factory=list)
     package_next: datetime | None = None
-    package_held: dict[str, Any] | None = None  # the warning of the last held package
+    package_held: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         def iso(value: datetime | None) -> str | None:
@@ -127,7 +112,7 @@ def _status_dict(entry: StatusEntry) -> dict[str, Any]:
 @dataclass
 class TickResult:
     notes: list[TaredWarning] = field(default_factory=list)
-    imported: bool = False  # the catalog files were replaced: reload the tariffs
+    imported: bool = False  # the catalog files were replaced
 
 
 def _job_failed(job: str, err: TaredError) -> TaredWarning:
@@ -154,20 +139,19 @@ class CatalogExchange:
         self.settings = settings
         self.data_dir = data_dir
         self.catalog = catalog
-        self.published = published  # a package that removes one of these catalog tariffs is held back
+        self.published = published
         self.trusted_keys = trusted_keys
         self.planner = planner
         self.state_path = data_dir / STATE_FILE
         self.state = load_state(self.state_path)
         self._refs = refs
-        self.refs: dict[TariffRef, DbRef] = dict(refs())  # database version of each published tariff
-        self._refs_month: tuple[int, int] | None = None  # month (house time) of the last tick, see _refresh_refs
+        self.refs: dict[TariffRef, DbRef] = dict(refs())
+        self._refs_month: tuple[int, int] | None = None
         self.checks: dict[tuple[str, str], CatalogCheck] = self._catalog_checks()
 
-    # -- one tick ---------------------------------------------------------------------------------
+    # -- one tick
 
     def _refresh_refs(self, day: date, result: TickResult) -> None:
-        """A new month may start another validity version of the grid area: its database version is read again."""
         month = (day.year, day.month)
         if self._refs_month not in (None, month):
             try:
@@ -175,7 +159,7 @@ class CatalogExchange:
             except TaredError as err:
                 log.warning("The database versions in use cannot be read again: %s", err)
                 result.notes.append(_job_failed(JOB_REPORT, err))
-                return  # tried again at the next tick
+                return
         self._refs_month = month
 
     def tick(self, now: datetime, today: date | None = None) -> TickResult:
@@ -201,7 +185,7 @@ class CatalogExchange:
     def _save(self) -> None:
         write_json_atomic(self.state_path, self.state.to_dict())
 
-    # -- report use -------------------------------------------------------------------------------
+    # -- report use
 
     def _reports(self, now: datetime, result: TickResult) -> None:
         state = self.state
@@ -218,13 +202,13 @@ class CatalogExchange:
                 self.client.report_usage(item["db_id"], item["version"], usage_pseudonym(secret, item["db_id"]))
             except TaredError as err:
                 if err.code != ErrorCode.EXCHANGE_REJECTED:
-                    raise  # not taken now: the report stays for the next tick
+                    raise
                 log.warning("Use report for %s was rejected and is dropped for today: %s", item["db_id"], err)
                 result.notes.append(_job_failed(JOB_REPORT, err))
             state.pending.pop(0)
             self._save()
 
-    # -- status -----------------------------------------------------------------------------------
+    # -- status
 
     def _status(self, now: datetime, result: TickResult) -> None:
         state = self.state
@@ -238,7 +222,6 @@ class CatalogExchange:
         state.status_next = now + STATUS_EVERY
 
     def _catalog_checks(self) -> dict[tuple[str, str], CatalogCheck]:
-        """``check`` of every catalog tariff by ``(db_id, version)``, from the imported catalog file."""
         if self.catalog is None or not self.catalog.exists():
             return {}
         tariffs = parse_tariff_documents(self._read(self.catalog), None, (str(self.catalog), "-"))
@@ -252,8 +235,7 @@ class CatalogExchange:
         return found
 
     def status_block(self, ref: TariffRef, today: date | None = None) -> dict[str, Any] | None:
-        """The ``catalog`` attribute of one published tariff: database version, check state, trust level and the
-        last known status. The check state comes from the status query, else from the catalog entry's ``check``."""
+        """The ``catalog`` attribute of a published tariff (version, check, trust, status), or ``None``."""
         db_ref = self.refs.get(ref)
         if db_ref is None:
             return None
@@ -289,7 +271,7 @@ class CatalogExchange:
         })  # fmt: skip
         return block
 
-    # -- catalog package --------------------------------------------------------------------------
+    # -- catalog package
 
     def _read(self, path: Path) -> dict[str, Any] | None:
         if not path.exists():
@@ -312,7 +294,7 @@ class CatalogExchange:
                 result.notes.append(TaredWarning(code, "catalog package still held back", state.package_held["params"]))
             return
         state.package_next = now + RETRY_AFTER
-        assert self.catalog is not None  # checked in __init__
+        assert self.catalog is not None
         grid_path = self.catalog.parent / GRID_CATALOG_FILE
         local = self._read(self.catalog)
         info = (local or {}).get(PACKAGE_INFO_KEY) or {}
@@ -346,7 +328,6 @@ class CatalogExchange:
 
     @staticmethod
     def _next_package_check(now: datetime, valid_until: str | None) -> datetime:
-        """In a week, or earlier when the package expires within it (never sooner than tomorrow)."""
         regular = now + PACKAGE_EVERY
         if not valid_until:
             return regular

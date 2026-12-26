@@ -1,12 +1,7 @@
-"""Decimal separator and number text per UI language, shared with hosts such as Earnie.
-
-No Streamlit and no global state: the caller passes the language. Units stay with the caller
-(catalog texts in Earnie-TarEd, the host's own wording elsewhere).
-"""
+"""Decimal separator and number text per UI language."""
 
 from __future__ import annotations
 
-# One entry per language in ``tared.i18n.SUPPORTED_LANGUAGES`` (checked by the tests).
 DECIMAL_SEPARATORS = {"en": ".", "de": ","}
 _THOUSANDS_SEPARATORS = {"en": ",", "de": "."}
 
@@ -41,12 +36,7 @@ def plotly_separators(language: str) -> str:
 
 
 def language_from_accept_language(header: str | None) -> str | None:
-    """The supported language the browser prefers most, from an ``Accept-Language`` header.
-
-    Entries are ranked by their ``q`` weight (ties keep the header order); region tags count for
-    their language (``de-AT`` -> ``de``). ``None`` when the header names no supported language: the
-    host decides what then applies.
-    """
+    """Most preferred supported language of an ``Accept-Language`` header, or ``None``."""
     if not header:
         return None
     ranked: list[tuple[float, int, str]] = []

@@ -1,9 +1,4 @@
-"""Templates of the tariff database in the editor (0.1.d D4): opt-in, filter, "Copy as template".
-
-Templates are versions nobody checked (route 5). They are shown only after the user switched them on, always with
-their trust level, and only copied into the user's own tariffs: the copy carries ``db_ref`` (database ID and
-version) and is the user's own from then on. A template is never imported as catalog.
-"""
+"""Unchecked templates of the tariff database in the editor: opt-in, filter, copy as template."""
 
 from __future__ import annotations
 
@@ -27,7 +22,6 @@ def template_copy(template: Template, taken: set[str], label_suffix: str) -> dic
 
 
 def _load(t: Translator, config: UiConfig, filters: tuple[str, str, str | None, str | None]) -> None:
-    """Load the templates (a callback, so the table shows them in the same run); an error becomes the notice."""
     assert config.exchange is not None
     try:
         found = config.exchange.list_templates(*filters)
@@ -42,8 +36,6 @@ def _opted(name: str) -> None:
 
 
 def _opt_in(t: Translator) -> bool:
-    """The opt-in, kept in the editor state: the expander is not drawn in the edit view, and the table above it
-    reads the value before the expander runs, so a change is stored in its callback."""
     name = "templates.opt_in"
     agreed = st.checkbox(t.t("ui.templates_opt_in"), value=state.kept(name, False), key=state.k(name),
                          on_change=state.bound(_opted), args=(name,))  # fmt: skip
@@ -52,8 +44,7 @@ def _opt_in(t: Translator) -> bool:
 
 
 def render(t: Translator, config: UiConfig, land: str | None) -> None:
-    """Expander with the opt-in and the filters (land, direction, supplier search) and "load". The loaded
-    templates appear as rows of the overview table (origin "template", with their trust level)."""
+    """Expander with opt-in, filters (land, direction, supplier) and load button for templates."""
     with st.expander(t.t("ui.templates_title")):
         if config.exchange is None:
             st.caption(t.t("ui.templates_off"))

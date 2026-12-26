@@ -1,9 +1,4 @@
-"""Tariff overview (Editor P4, concept "tariff overview" 2026-11-11): rows, columns, filters and price basis (no UI).
-
-One table per direction lists every tariff at hand: the own tariffs of ``user_tariffs.json``, the catalog
-(only the version valid today, as ``read_catalog`` picks it) and, later, loaded templates. Values come from
-the parsed :class:`~tared.tariff.Tariff`, so a tariff the engine rejects is rejected here as well.
-"""
+"""Tariff overview: rows, columns, filters, price basis, selection and actions (no UI)."""
 
 from __future__ import annotations
 
@@ -22,7 +17,7 @@ from tared.trust import trust_level
 
 
 class Origin(StrEnum):
-    """Where a row comes from. ``TEMPLATE`` rows (templates loaded from the tariff database) follow in P4c."""
+    """Where a row comes from: own tariff, catalog or template."""
 
     OWN = "own"
     CATALOG = "catalog"
@@ -39,10 +34,10 @@ class Basis(StrEnum):
 class Unit(StrEnum):
     """What a column holds; the UI picks the column type and number format from it."""
 
-    TEXT = "text"  # plain text (label, supplier, land, regions)
-    CODE = "code"  # a code the UI translates (origin, price kind, requirements, check state)
-    CENT = "cent"  # cent/kWh on the chosen basis
-    EUR_MONTH = "eur_month"  # EUR per month on the chosen basis
+    TEXT = "text"  # plain text
+    CODE = "code"  # a code the UI translates
+    CENT = "cent"  # [ct/kWh] on the chosen basis
+    EUR_MONTH = "eur_month"  # [EUR per month] on the chosen basis
     PERCENT = "percent"
     COUNT = "count"
     DATE = "date"
@@ -52,7 +47,7 @@ class Unit(StrEnum):
 class Column:
     id: str
     unit: Unit
-    default: bool  # shown in the default view; the others on request
+    default: bool  # shown in the default view
 
 
 _HEAD = (
@@ -63,13 +58,13 @@ _HEAD = (
 )
 _DIRECTION_COLUMNS = {
     IMPORT: (
-        Column("base_price", Unit.CENT, True),  # fixed price or this month's rate; empty for market prices
+        Column("base_price", Unit.CENT, True),
         Column("markup_percent", Unit.PERCENT, True),  # market prices only
         Column("markup_cent", Unit.CENT, True),  # market prices only (``settlement_fee_cent_kwh``)
     ),
     EXPORT: (
-        Column("remuneration", Unit.CENT, True),  # fixed price or this month's rate; empty for market prices
-        Column("market_factor", Unit.PERCENT, True),  # ``feed_in_fee_factor`` in percent of |market price|
+        Column("remuneration", Unit.CENT, True),
+        Column("market_factor", Unit.PERCENT, True),  # ``feed_in_fee_factor`` in percent of the market price
         Column("fixed_deduction", Unit.CENT, True),  # ``settlement_fee_cent_kwh``, subtracted
         Column("fixed_addition", Unit.CENT, False),  # ``feed_in_fix_cent``, added
     ),
@@ -85,12 +80,12 @@ _TAIL = (
     Column("valid_from", Unit.DATE, False),
     Column("valid_to", Unit.DATE, False),
     Column("last_verified", Unit.DATE, False),
-    Column("check", Unit.CODE, True),  # check state of a catalog entry, trust level of a template
+    Column("check", Unit.CODE, True),  # catalog: check state; template: trust level
 )
 
 
 def columns(direction: str) -> tuple[Column, ...]:
-    """The columns of the ``direction`` table, in display order."""
+    """The columns of the ``direction`` table in display order; ``ValueError`` for an unknown direction."""
     if direction not in _DIRECTION_COLUMNS:
         raise ValueError(f"direction must be '{IMPORT}' or '{EXPORT}', got '{direction}'.")
     return (*_HEAD, *_DIRECTION_COLUMNS[direction], *_TAIL)
@@ -98,11 +93,7 @@ def columns(direction: str) -> tuple[Column, ...]:
 
 @dataclass(frozen=True)
 class OverviewRow:
-    """One tariff in the table: where it comes from, the stored entry and the parsed tariff.
-
-    Template rows also carry their database reference (the copy keeps it), their trust level and whether the
-    database knows a checked version of the same tariff.
-    """
+    """One tariff in the table; template rows also carry ``db_ref``, trust level and checked-version flag."""
 
     origin: Origin
     raw: Mapping[str, Any]
@@ -113,7 +104,7 @@ class OverviewRow:
 
     @property
     def key(self) -> str:
-        """Stable row ID (``origin:id``): the same ID can exist as own tariff, catalog entry and template."""
+        """Row ID ``origin:id``."""
         return f"{self.origin}:{self.tariff.id}"
 
     @property
@@ -127,8 +118,7 @@ def _row(origin: Origin, raw: Mapping[str, Any], direction: str) -> OverviewRow:
 
 
 def template_row(template: Template) -> OverviewRow:
-    """A loaded template as a row: the payload tariff under the local part of its database ID (as the copy names
-    it), parsed strictly; an invalid template raises."""
+    """A template as a row, with the local part of its database ID; an invalid template raises."""
     parts = template.db_id.split("/", 2)
     if len(parts) != 3 or not parts[2]:
         raise ValueError(f"Template database ID '{template.db_id}' is not '<land>/<direction>/<id>'.")
@@ -146,12 +136,8 @@ def build_rows(
     catalog: Iterable[CatalogEntry] = (),
     templates: Iterable[OverviewRow] = (),
 ) -> list[OverviewRow]:
-    """Own tariffs (file order), the catalog entries of ``direction`` (as ``read_catalog`` returns them), then the
-    template rows of ``direction`` (see :func:`template_row`).
-
-    Every entry is parsed; an invalid or unsupported one raises (no row is dropped silently).
-    """
-    columns(direction)  # checks the direction
+    """Own rows, then catalog and template rows of ``direction``; an invalid entry raises."""
+    columns(direction)
     rows = [_row(Origin.OWN, raw, direction) for raw in user_document.get(SECTIONS[direction], [])]
     rows.extend(_row(Origin.CATALOG, entry.raw, direction) for entry in catalog if entry.direction == direction)
     for row in templates:
@@ -164,11 +150,7 @@ def build_rows(
 
 @dataclass(frozen=True)
 class OverviewFilter:
-    """The filters above one table; ``None`` / empty = any.
-
-    ``land``: tariffs of that land; a tariff without a land states no restriction and is kept.
-    ``region_only``: drop tariffs whose ``regions`` exclude the house region (needs ``house_land``/``house_region``).
-    """
+    """Filters above one table; ``None`` or empty = any; ``region_only`` needs the house land and region."""
 
     land: str | None = None
     kind: str | None = None
@@ -219,11 +201,7 @@ def on_basis(value: float | None, tariff: Tariff, basis: Basis) -> float | None:
 
 
 def month_value(tariff: Tariff, today: date) -> float | None:
-    """Rate of a monthly table for the month of ``today``, as stored; ``None`` if that month is missing.
-
-    Exactly this month: the table shows no other month's rate in its place (the engine's fallback with a
-    warning belongs to pricing, not to a parameter column).
-    """
+    """Stored rate [ct/kWh] of a monthly table for the month of ``today``, ``None`` if missing; else raises."""
     if tariff.type != "monthly_table":
         raise ValueError(f"Tariff '{tariff.id}' is no monthly table.")
     return tariff.monthly_rates.get((today.year, today.month))
@@ -238,7 +216,6 @@ class RowValues:
 
 
 def _price(row: OverviewRow, today: date) -> tuple[float | None, bool]:
-    """Base price (import) or remuneration (export) as stored, and whether this month's rate is missing."""
     tariff = row.tariff
     if tariff.is_spot:
         return None, False
@@ -246,7 +223,7 @@ def _price(row: OverviewRow, today: date) -> tuple[float | None, bool]:
         value = month_value(tariff, today)
         return value, value is None
     fixed = tariff.fix_cent_kwh if tariff.direction == IMPORT else tariff.k_push_cent
-    if fixed is None:  # parse_tariff requires it; reaching this means the model changed
+    if fixed is None:
         raise ValueError(f"Tariff '{tariff.id}' has no fixed price.")
     return fixed, False
 
@@ -283,13 +260,13 @@ def row_values(row: OverviewRow, basis: Basis, today: date) -> RowValues:
         values["fixed_deduction"] = on_basis(tariff.settlement_fee_cent_kwh, tariff, basis) if spot else None
         values["fixed_addition"] = on_basis(tariff.feed_in_fix_cent, tariff, basis) if spot else None
     expected = {column.id for column in columns(tariff.direction)}
-    if set(values) != expected:  # a column without a value (or the other way round) is a programming error
+    if set(values) != expected:
         raise ValueError(f"Overview columns and values differ: {sorted(set(values) ^ expected)}.")
     return RowValues(values, month_missing)
 
 
 def counts(rows: Iterable[OverviewRow]) -> dict[Origin, int]:
-    """Rows per origin (for the tab titles)."""
+    """Number of rows per origin."""
     result = dict.fromkeys(Origin, 0)
     for row in rows:
         result[row.origin] += 1
@@ -297,15 +274,14 @@ def counts(rows: Iterable[OverviewRow]) -> dict[Origin, int]:
 
 
 DIRECTIONS = (IMPORT, EXPORT)
-COMPARE_LIMIT = 5  # at most this many tariffs in the comparison; more is refused, never cut silently
+COMPARE_LIMIT = 5  # maximum number of tariffs in the comparison
 
 
-# --- Selection (kept by row key, not by table position: a filter changes the positions) ---
+# --- Selection (by row key)
 
 
 def selection_stamp(shown: Sequence[OverviewRow]) -> str:
-    """Short hash of the shown row keys in order: part of the table's widget key, so every other set of
-    rows (filter, new or deleted tariff) starts a fresh table widget instead of reusing old positions."""
+    """Short hash of the shown row keys in order."""
     return hashlib.sha1("|".join(row.key for row in shown).encode("utf-8")).hexdigest()[:10]
 
 
@@ -316,10 +292,7 @@ def selected_positions(shown: Sequence[OverviewRow], selected: Iterable[str]) ->
 
 
 def merge_selection(selected: Iterable[str], shown: Sequence[OverviewRow], picked: Iterable[int]) -> set[str]:
-    """The selection after a run: the shown rows count as the table says, selected rows the filters hide stay.
-
-    A position outside ``shown`` is an error: it would select a row the user never saw.
-    """
+    """New selection: ``picked`` positions of ``shown`` plus selected hidden rows; bad position raises."""
     visible = {row.key for row in shown}
     chosen: set[str] = set()
     for index in picked:
@@ -330,7 +303,7 @@ def merge_selection(selected: Iterable[str], shown: Sequence[OverviewRow], picke
 
 
 def prune_selection(selected: Iterable[str], rows: Iterable[OverviewRow]) -> set[str]:
-    """Drop keys of rows that no longer exist (a deleted tariff, a catalog entry gone after a package import)."""
+    """The selected keys that still exist in ``rows``."""
     existing = {row.key for row in rows}
     return {key for key in selected if key in existing}
 
@@ -341,7 +314,7 @@ def rows_of(rows: Iterable[OverviewRow], selected: Iterable[str]) -> list[Overvi
     return [row for row in rows if row.key in keys]
 
 
-# --- Actions on the selection ---
+# --- Actions on the selection
 
 
 class Action(StrEnum):
@@ -351,12 +324,7 @@ class Action(StrEnum):
 
 
 def refusal(action: Action, chosen: Sequence[OverviewRow]) -> str | None:
-    """Why ``action`` does not fit the selection (a code the UI translates), or ``None`` when it does.
-
-    open: exactly one own tariff. copy: one or more tariffs that are not own (catalog, template).
-    delete: one or more own tariffs. The comparison is no action: it shows whenever one to ``COMPARE_LIMIT`` rows
-    are selected.
-    """
+    """Code why ``action`` (open, copy, delete) does not fit the selection, or ``None`` if it fits."""
     own = [row for row in chosen if row.origin == Origin.OWN]
     if action == Action.OPEN:
         return None if len(chosen) == 1 and len(own) == 1 else "open_one_own"
@@ -368,7 +336,7 @@ def refusal(action: Action, chosen: Sequence[OverviewRow]) -> str | None:
 
 
 def require(action: Action, chosen: Sequence[OverviewRow]) -> None:
-    """Fail loud when an action is run on a selection it does not fit (the UI disables it first)."""
+    """``ValueError`` when ``action`` does not fit the selection."""
     reason = refusal(action, chosen)
     if reason is not None:
         raise ValueError(f"Action '{action}' does not fit the selection ({reason}).")
@@ -380,10 +348,7 @@ def copies(
     label_suffix: str,
     db_ref: Callable[[OverviewRow], Mapping[str, str] | None],
 ) -> list[dict[str, Any]]:
-    """Own copies of the selected catalog tariffs (or templates), with IDs unique among ``taken`` and each other.
-
-    ``db_ref(row)``: the database reference the copy carries (``None`` for a catalog that is no package).
-    """
+    """Own copies of catalog or template rows with unique IDs; ``db_ref(row)`` may return ``None``."""
     require(Action.COPY, chosen)
     used = set(taken)
     result = []

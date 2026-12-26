@@ -125,7 +125,7 @@ def _parse_forecast(raw: object) -> ForecastSettings | None:
         raise invalid("forecast.method", method)
     name = get_str(data, "name", "forecast", required=method == METHOD_PLUGIN)
     if name and method != METHOD_PLUGIN:
-        raise invalid("forecast.name", name)  # a name only makes sense for a plug-in
+        raise invalid("forecast.name", name)
     return ForecastSettings(method, name or "", int(hours) if hours is not None else 48)
 
 
@@ -136,7 +136,7 @@ def _parse_exchange(raw: object) -> ExchangeSettings | None:
     check_known(data, _EXCHANGE_FIELDS, "exchange")
     for name in _EXCHANGE_FIELDS:
         if name not in data:
-            raise missing(f"exchange.{name}")  # every job is switched on or off explicitly
+            raise missing(f"exchange.{name}")
     return ExchangeSettings(*(get_bool(data, name, "exchange", False) for name in _EXCHANGE_FIELDS))
 
 

@@ -1,9 +1,4 @@
-"""Comparison of overview rows (Editor P4c): parameters side by side and day curves in one chart (no UI).
-
-At most ``COMPARE_LIMIT`` tariffs; more is an error the UI turns into a message, never a silent cut to the first
-few. Day curves are computed like the editor's preview (representative days of a month, house context and grid
-fee, market-price tariffs on the example market curve) and put on the table's gross/net basis.
-"""
+"""Comparison of overview rows: parameters side by side and day curves (no UI)."""
 
 from __future__ import annotations
 
@@ -54,15 +49,12 @@ def _comparable(value: Any) -> Any:
     if isinstance(value, list):
         return tuple(value)
     if isinstance(value, float):
-        return round(value, 6)  # gross/net division must not make equal prices look different
+        return round(value, 6)
     return value
 
 
 def parameter_lines(rows: Sequence[OverviewRow], basis: Basis, today: date) -> list[ParameterLine]:
-    """Every overview column of the direction as one line; ``differs`` when not all tariffs hold the same value.
-
-    The label is left out (it heads the tariff columns); the origin stays, it is a fact about the row.
-    """
+    """One line per overview column except the label; ``differs`` if the tariffs' values differ."""
     check_count(rows)
     cells = [row_values(row, basis, today).values for row in rows]
     lines = []
@@ -83,8 +75,7 @@ class CurvePoint:
 
 @dataclass(frozen=True)
 class CurveGap:
-    """Why a tariff has no curve for the chosen day: ``no_calendar`` (house without land/region), ``no_holiday``
-    (no holiday in that month) or ``error`` (a coded pricing error, e.g. no rate for the month)."""
+    """A tariff without a curve: ``reason`` is ``no_calendar``, ``no_holiday`` or ``error`` (with ``error``)."""
 
     row_key: str
     reason: str
@@ -96,11 +87,10 @@ class Curves:
     day_key: str
     points: tuple[CurvePoint, ...]
     gaps: tuple[CurveGap, ...]
-    notes: tuple[tuple[str, TaredWarning], ...] = ()  # (row key, e.g. MONTH_RATE_FALLBACK)
+    notes: tuple[tuple[str, TaredWarning], ...] = ()  # (row key, warning)
 
 
 def _net(cent: float, row: OverviewRow, basis: Basis) -> float:
-    """``day_curve`` prices are final prices incl. VAT; the net basis takes the tariff's VAT out again."""
     if basis == Basis.GROSS:
         return cent
     if basis == Basis.NET:
@@ -127,8 +117,7 @@ def day_curves(
     day_key: str,
     basis: Basis,
 ) -> Curves:
-    """One day curve per tariff for the representative day ``day_key`` of the month; a tariff without that day or
-    with a pricing error is a gap with its reason, never left out silently."""
+    """Day curves of one ``day_key`` [ct/kWh on ``basis``] with gaps (tariffs without one) and notes."""
     check_count(rows)
     if day_key not in DAY_KEYS:
         raise ValueError(f"Unknown day type '{day_key}'.")
@@ -142,7 +131,7 @@ def day_curves(
                 gaps.append(CurveGap(row.key, _holiday_gap(row, ctx)))
                 continue
             curve = day_curve(row.tariff, ctx, day, grid_fee=grid_fee)
-            if row.tariff.type == "monthly_table":  # a rate taken from another month is said, as in the preview
+            if row.tariff.type == "monthly_table":
                 notes.extend((row.key, note) for note in monthly_rate(row.tariff, ctx.to_local(datetime(year, month, 1)))[1])
         except TaredError as err:
             gaps.append(CurveGap(row.key, "error", err))

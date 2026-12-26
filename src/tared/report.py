@@ -1,4 +1,4 @@
-"""Text lines that explain one slot price (shared by the command line and the editor)."""
+"""Text lines that explain one slot price."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ def price_lines(t: Translator, tariff: Tariff, result: PriceResult, local: datet
         lines.append(t.t("cli.grid", cent=n(result.grid_cent)))
         if result.grid_rule_id:
             lines.append(t.t("cli.grid_rule", rule=result.grid_rule_id))
-        if len(result.grid_breakdown) > 1:  # work price plus the area's components
+        if len(result.grid_breakdown) > 1:
             for part, cent in result.grid_breakdown:
                 lines.append(t.t("cli.grid_part", part=part, cent=n(cent)))
     if tariff.prices_include_vat:

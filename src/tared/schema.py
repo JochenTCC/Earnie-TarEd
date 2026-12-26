@@ -1,8 +1,4 @@
-"""JSON Schema of a single tariff entry, generated from the field tables of the parser.
-
-The schema is for editors and external tools. The parser stays the single source of
-truth; ``tests/test_schema.py`` checks that both agree on field names and on the examples.
-"""
+"""JSON Schema of a single tariff entry, for editors and external tools."""
 
 from __future__ import annotations
 
@@ -153,7 +149,7 @@ def tariff_schema() -> dict[str, Any]:
 
 
 def tariff_field_names() -> tuple[str, ...]:
-    """Fields the parser accepts (used by the consistency test)."""
+    """Fields of a tariff entry that the parser accepts."""
     return TARIFF_FIELDS
 
 

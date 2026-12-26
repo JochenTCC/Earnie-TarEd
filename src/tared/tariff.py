@@ -1,4 +1,4 @@
-"""Tariff model: strict parser and the per-slot price evaluation (supplier part)."""
+"""Tariff model: strict parser and the price evaluation per slot."""
 
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ if TYPE_CHECKING:
 
 IMPORT = "import"
 EXPORT = "export"
-EUR = "EUR"  # currency of every market source
+EUR = "EUR"
 CHF = "CHF"
 
 
@@ -54,7 +54,6 @@ SPOT_IMPORT_TYPES = ("spot_hourly",)
 SPOT_EXPORT_TYPES = ("spot_hourly",)
 
 FEE_FIELDS = ("monthly_fee_eur", "metering_monthly_fee_eur", "other_monthly_fee_eur")
-# The grid base fee belongs to the grid area (``fixed_eur_year``, 0.1.d2); a tariff with it is migrated explicitly.
 LEGACY_GRID_FEE_FIELD = "grid_monthly_fee_eur"
 TARIFF_FIELDS = (
     "id", "label", "type", "land", "regions", "currency", "supplier_id", "notes",
@@ -68,20 +67,17 @@ TARIFF_FIELDS = (
 )  # fmt: skip
 UNSUPPORTED_FIELDS = ("tiers", "demand")
 
-# ``db_ref``: the tariff-database entry a user tariff was copied from (Catalog P3); contract v2 dropped ``database``
 DB_REF_FIELDS = ("id", "version")
-LEGACY_DB_REF_FIELD = "database"  # v1 key; a file with it is migrated explicitly (``DB_REF_LEGACY``)
-# ``check``: the check state of a catalog entry as the tariff database signed it (package format 2)
+LEGACY_DB_REF_FIELD = "database"
 CHECK_FIELDS = ("state", "checked_at", "source", "released_by")
 
-# Monthly-table fallback (Earnie's order): exact month, else these two, never more.
 FALLBACK_PRIOR_YEAR = "prior_year"
 FALLBACK_PRIOR_MONTH = "prior_month"
 
 
 @dataclass(frozen=True)
 class DbRef:
-    """Origin of a tariff in the tariff database: database ID and version (hash, Catalog P1)."""
+    """Tariff database entry a tariff comes from: database ID and version (hash)."""
 
     id: str
     version: str
@@ -143,8 +139,7 @@ class Tariff:
     valid_to: date | None = None  # last day of this version; None = open end
     db_ref: DbRef | None = None
     check: CatalogCheck | None = None  # catalog entries of a package only
-    # All validity versions of this ID in date order, set on the newest one when a catalog holds several;
-    # empty for a tariff with a single entry. Pricing picks the version per slot (:func:`version_at`).
+    # all validity versions in date order, on the newest one; empty for a single entry
     periods: tuple[Tariff, ...] = ()
 
     @property
@@ -183,12 +178,12 @@ class PriceResult:
     base_cent: float
     rule_id: str | None
     after_rule_cent: float
-    after_limits_cent: float  # supplier part after rules and floor/cap, before grid fee and VAT
-    cent: float  # final, rounded to 4 decimals: (supplier part + grid fee) incl. VAT
-    grid_cent: float = 0.0  # net: work price after the grid rules plus the area's components
+    after_limits_cent: float  # [ct/kWh] after rules and floor/cap, before grid fee and VAT
+    cent: float  # [ct/kWh] final, incl. VAT, 4 decimals
+    grid_cent: float = 0.0  # [ct/kWh], net
     grid_rule_id: str | None = None
     warnings: tuple[TaredWarning, ...] = field(default=())  # e.g. MONTH_RATE_FALLBACK
-    grid_breakdown: tuple[tuple[str, float], ...] = ()  # ("work", cent) then (component id, cent); net
+    grid_breakdown: tuple[tuple[str, float], ...] = ()  # ("work", cent) then (component id, cent); [ct/kWh], net
 
 
 def _parse_monthly_rates(raw: object, path: str) -> dict[tuple[int, int], float]:
@@ -273,7 +268,7 @@ def _build(raw: Mapping[str, Any], direction: str, tariff_type: str, tid: str) -
     if valid_from and valid_to and valid_to < valid_from:
         raise invalid(f"{tid}.valid_to", valid_to.isoformat())
     vat = get_number(raw, "vat_percent", tid, minimum=0)
-    if vat is None:  # gross and net prices both need the rate; never a silent 0 %
+    if vat is None:
         raise TaredError(
             ErrorCode.VAT_PERCENT_MISSING,
             f"Tariff '{tid}' has no 'vat_percent' (0 is allowed).",
@@ -336,7 +331,7 @@ def _parse_db_ref(raw: object, path: str) -> DbRef | None:
 
 
 def parse_check(raw: object, path: str) -> CatalogCheck | None:
-    """The ``check`` block of a catalog entry; only the two states a signed catalog carries are valid here."""
+    """The ``check`` block of a catalog entry, or ``None``; only the two catalog states are valid."""
     if raw is None:
         return None
     data = as_dict(raw, path)
@@ -362,11 +357,7 @@ def covers(tariff: Tariff, day: date) -> bool:
 
 
 def with_periods(versions: list[Tariff]) -> Tariff:
-    """One tariff from several validity versions of the same ID: the newest, carrying all of them.
-
-    Every version needs ``valid_from`` and they must not overlap (``TARIFF_VALIDITY_OVERLAP``); a gap is
-    allowed and fails only when a slot falls into it (``TARIFF_NOT_VALID``).
-    """
+    """The newest of several validity versions of one ID, carrying all in ``periods``; overlap raises."""
     tid = versions[0].id
     for version in versions:
         if version.valid_from is None:
@@ -395,7 +386,6 @@ def version_at(tariff: Tariff, day: date) -> Tariff:
 
 
 def _parse_regions(raw: Mapping[str, Any], tid: str) -> tuple[str, ...]:
-    """``regions``: a non-empty list of subdivision codes of the tariff's ``land``; absent = whole land."""
     value = raw.get("regions")
     if value is None:
         return ()
@@ -416,12 +406,7 @@ def _previous_month(year: int, month: int) -> tuple[int, int]:
 
 
 def monthly_rate(tariff: Tariff, local: datetime) -> tuple[float, tuple[TaredWarning, ...]]:
-    """Rate of a ``monthly_table`` tariff for the month of ``local``, as in Earnie.
-
-    Order: the exact month, else the same month of the previous year, else the previous calendar month
-    (January looks at December of the year before). A fallback is returned with a ``MONTH_RATE_FALLBACK``
-    warning; if none of the three exists, it is ``PRICE_MISSING``. No further step back.
-    """
+    """``(rate [ct/kWh], warnings)`` for the month of ``local``; a substitute month warns, none raises."""
     month = (local.year, local.month)
     rate = tariff.monthly_rates.get(month)
     if rate is not None:
@@ -467,7 +452,7 @@ def _base_cent(tariff: Tariff, local: datetime, epex_cent: float | None) -> tupl
     if tariff.type == "monthly_table":
         return monthly_rate(tariff, local)
     fixed = tariff.fix_cent_kwh if tariff.direction == IMPORT else tariff.k_push_cent
-    assert fixed is not None  # guaranteed by parse_tariff
+    assert fixed is not None
     return fixed, ()
 
 
@@ -482,11 +467,7 @@ def _clamp(value: float, tariff: Tariff) -> float:
 def market_in_tariff_currency(
     tariff: Tariff, local: datetime, market_cent: float | None, exchange_rates: Mapping[tuple[int, int], float] | None, market_currency: str = EUR
 ) -> float | None:
-    """The market price in the currency of ``tariff`` (the version of the slot).
-
-    ``exchange_rates`` holds CHF per EUR by local (year, month) (``market.exchange_rate``). A CHF tariff with a
-    EUR market price and no rate for the month is ``EXCHANGE_RATE_MISSING``, never one to one.
-    """
+    """``market_cent`` [ct/kWh] in the tariff's currency; ``exchange_rates``: CHF per EUR by (year, month)."""
     currency = tariff.price_currency
     if market_cent is None or not tariff.uses_market_price or currency == market_currency:
         return market_cent
@@ -511,14 +492,7 @@ def evaluate(
     exchange_rates: Mapping[tuple[int, int], float] | None = None,
     market_currency: str = EUR,
 ) -> PriceResult:
-    """Price (cent/kWh) of the slot starting at ``slot_start``, with intermediate steps.
-
-    Order: base price, first matching rule, floor/cap, grid fee (import only, optional), VAT. The grid fee is
-    always net: with gross prices only the grid fee gets the VAT, with net prices the whole sum does. A monthly
-    rate taken from another month is reported in ``PriceResult.warnings`` (``MONTH_RATE_FALLBACK``).
-
-    The result is in the tariff's currency; for ``epex_cent`` see :func:`market_in_tariff_currency`.
-    """
+    """Price of one slot [ct/kWh, incl. VAT] with intermediate steps; ``grid_fee`` counts for import only."""
     local = ctx.to_local(slot_start)
     tariff = version_at(tariff, local.date())
     epex_cent = market_in_tariff_currency(tariff, local, epex_cent, exchange_rates, market_currency)
@@ -538,7 +512,7 @@ def evaluate(
         grid = grid_fee.slot(local, ctx)
         grid_cent, grid_rule, breakdown = grid.total_cent, grid.rule_id, grid.breakdown
     vat = 1.0 + tariff.vat_percent / 100.0
-    if tariff.prices_include_vat:  # supplier part is gross already; the grid fee is net and gets the VAT here
+    if tariff.prices_include_vat:
         gross = limited + grid_cent * vat
     else:
         gross = (limited + grid_cent) * vat

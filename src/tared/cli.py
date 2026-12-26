@@ -2,12 +2,15 @@
 
 * ``python -m tared price --tariff FILE --at 2026-10-12T23:30 --tz Europe/Vienna``
 * ``python -m tared series --tariff FILE --from 2026-12-15T00:00 --to 2026-12-16T00:00 --tz Europe/Vienna``
-* ``python -m tared capacity --grid-fee FILE --month 2027-01 --tz Europe/Vienna --peak-so-far 4.2 --as-of 2027-01-14T18:00``
+* ``python -m tared capacity --grid-fee FILE --month 2027-01 --tz Europe/Vienna``
+  (month-to-date peak: ``--peak-so-far 4.2 --as-of 2027-01-14T18:00``)
 * ``python -m tared package verify FILE``
 * ``python -m tared package import FILE --catalog tariffs.json --grid-catalog grid_fees.json [--keep-local KEY]``
-* ``python -m tared exchange fetch|status|report ...`` (server exchange, internal doc ``catalog-exchange``)
+* ``python -m tared grid check FILE``
+* ``python -m tared exchange {fetch,status,report} ...`` (server exchange, internal doc ``catalog-exchange``)
 * ``python -m tared schema``
 * ``python -m tared publish --data-dir DIR [--once] [--dry-run]``
+* ``python -m tared ui``
 """
 
 from __future__ import annotations
@@ -186,12 +189,11 @@ def _load_market(path: Path | None, ctx: PricingContext) -> dict[datetime, float
 
 
 def _exchange_rates(rate: float | None, start: datetime, end: datetime) -> dict[tuple[int, int], float] | None:
-    """The rate given with ``--eur-chf`` for every month the range touches."""
     if rate is None:
         return None
     if rate <= 0:
         raise invalid("--eur-chf", rate)
-    months = range(start.year * 12 + start.month - 2, end.year * 12 + end.month + 1)  # one month margin for time zones
+    months = range(start.year * 12 + start.month - 2, end.year * 12 + end.month + 1)
     return {(index // 12, index % 12 + 1): rate for index in months}
 
 
@@ -266,7 +268,7 @@ def run_capacity(args: argparse.Namespace, t: Translator) -> tuple[list[str], li
     grid_fee = resolve_grid_fee(load_grid_fee_config(args.grid_fee), load_grid_fees(args.grid_catalog, args.user_grid_fees))
     notes = [t.warning(item) for item in check_grid_fee(grid_fee)]
     month = _parse_month(args.month)
-    grid_fee.at(month)  # a month without a version is an error, not "no capacity charge"
+    grid_fee.at(month)
     charge = charge_for_month(grid_fee.capacity, month, grid_fee.area_id)
     if charge is None:
         return [t.t("cli.capacity_none", area_id=grid_fee.area_id, month=args.month)], notes
@@ -324,8 +326,7 @@ def run_package(args: argparse.Namespace, t: Translator) -> tuple[list[str], lis
 
 
 def run_grid_check(args: argparse.Namespace, t: Translator) -> list[str]:
-    """``grid check``: the operator's validated file path (0.1.d2). The file loads like a catalog ``grid_fees.json``;
-    each area is listed with database ID, version and check, and the fixed amounts per metering type."""
+    """``grid check``: output lines per area of a grid file (ID, version, check, fixed amounts per metering)."""
     from tared.identity import grid_area_identity, grid_document_versions
 
     try:
@@ -335,7 +336,7 @@ def run_grid_check(args: argparse.Namespace, t: Translator) -> list[str]:
     catalog = parse_grid_fee_catalog(document, CATALOG, str(args.file))
     lines = []
     for raw, version in grid_document_versions(document):
-        area_id = raw["id"].strip()  # as the parser reads it
+        area_id = raw["id"].strip()
         area = next(
             item for item in catalog.areas[area_id].periods or (catalog.areas[area_id],)
             if item.valid_from == get_date(raw, "valid_from", area_id)
@@ -360,7 +361,7 @@ def run_grid_check(args: argparse.Namespace, t: Translator) -> list[str]:
 
 
 def run_ui(args: argparse.Namespace, t: Translator) -> int:
-    """Start Streamlit with the editor page. Settings travel as environment variables."""
+    """Run the editor page in Streamlit; returns the exit code (2 if Streamlit is missing)."""
     if importlib.util.find_spec("streamlit") is None:
         print(t.t("cli.ui_missing"), file=sys.stderr)
         return 2

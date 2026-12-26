@@ -1,4 +1,4 @@
-"""Signed catalog packages (Catalog P4, package format 2): format, signature check and the content checks.
+"""Signed catalog packages (package format 2): format, signature and content checks.
 
 A package is one JSON file::
 
@@ -7,14 +7,7 @@ A package is one JSON file::
      "content": {"tariffs.json": {...}, "grid_fees.json": {...}},
      "signature": "<base64 Ed25519 signature over the canonical manifest>"}
 
-The signature covers the manifest; the manifest holds the SHA-256 of every content file. So nothing in the
-package can change without breaking the check, and the check needs no network. Earnie-TarEd only verifies:
-the private key lives with the tariff database, never in this repository and never on a server.
-There is one tariff database and one catalog: every tariff and every grid area of a package carries its ``check``
-(``checked`` or ``released_by_supplier``), because the signature stands for checked versions only. Format 1 (with
-``manifest.database``) was never published and is not read.
-An expired package (``valid_until`` in the past) stays usable and only warns: a client keeps the last package
-received.
+The manifest holds the SHA-256 of every content file. An expired package stays usable and only warns.
 """
 
 from __future__ import annotations
@@ -53,11 +46,7 @@ MANIFEST_FIELDS = ("package_id", "issued_at", "valid_until", "tariff_format", "k
 CONTENT_FILES = (CATALOG_FILE, GRID_CATALOG_FILE)
 SECTIONS = {IMPORT: "import_tariffs", EXPORT: "export_tariffs"}
 
-# Public keys of the tariff database by key ID (raw Ed25519 key, base64). Several entries allow a key change:
-# a new key is added before the first package signed with it, an old one is removed after its last package
-# expired. Empty until the first signing key exists; callers can pass their own (tests, a self-hosted base).
-# "edibert-2026-1" keeps its name from before the rename: 2.8 clients trust only this key, so packages stay signed
-# with it until a key "tared-2026-1" is added here and those clients are gone.
+# raw Ed25519 public keys (base64) by key ID
 TRUSTED_KEYS: Mapping[str, str] = {"edibert-2026-1": "6sbs0jOqfz4ue7lCike6mVkZX2Zs4m+EqXgrgWPaM44="}
 
 
@@ -111,11 +100,7 @@ def build_package(
     manifest: Mapping[str, Any],
     private_key: Ed25519PrivateKey,
 ) -> dict[str, Any]:
-    """A signed package from the two catalog documents and the manifest fields (without ``files``).
-
-    For the tariff database's signing step and for tests; the result passes :func:`verify_package` with the
-    matching public key.
-    """
+    """Signed package dict from both catalog documents and the manifest fields (without ``files``)."""
     content = {CATALOG_FILE: dict(tariffs), GRID_CATALOG_FILE: dict(grid_fees)}
     signed = {**manifest, "files": {name: content_hash(doc) for name, doc in content.items()}}
     signature = private_key.sign(canonical_bytes(signed))
@@ -218,7 +203,7 @@ def _check_content(content: Mapping[str, Any], manifest: PackageManifest) -> tup
             raise invalid(f"{name}.tariff_format", document.get("tariff_format"))
     parse_tariff_documents(tariffs, None, (CATALOG_FILE, "-"))
     parse_grid_fee_catalog(grid_fees, where=GRID_CATALOG_FILE)
-    for direction, section in SECTIONS.items():  # every database entry needs its identity and its check
+    for direction, section in SECTIONS.items():
         for raw in tariffs.get(section) or []:
             tariff_identity(raw, direction)
             if raw.get("check") is None:
@@ -228,7 +213,7 @@ def _check_content(content: Mapping[str, Any], manifest: PackageManifest) -> tup
                     f"Package tariff '{tariff_id}' has no check; a signed package carries checked versions only.",
                     tariff_id=tariff_id,
                 )
-    for area in grid_fees.get("areas") or []:  # grid areas too (0.1.d2): checked or operator-released only
+    for area in grid_fees.get("areas") or []:
         grid_area_identity(area)
         if area.get("check") is None:
             area_id = str(area.get("id"))
@@ -246,15 +231,9 @@ def verify_package(
     trusted_keys: Mapping[str, str] | None = None,
     today: date | None = None,
 ) -> CatalogPackage:
-    """Check a package offline: format, manifest, signature, content hashes, then the catalogs themselves.
-
-    The signature is checked before the content is read. ``trusted_keys`` replaces :data:`TRUSTED_KEYS`;
-    ``today`` (default: the local date) decides ``PACKAGE_EXPIRED``, which is a warning only.
-    """
+    """Verified :class:`CatalogPackage`; coded error on any failed check, an expired one only warns."""
     data = as_dict(document, "package")
     if LEGACY_PACKAGE_KEY in data and PACKAGE_KEY not in data:
-        # Same format under the root key from before the rename (2.8 clients, saved files); the signature covers
-        # the manifest only, so the root key can differ.
         data = {(PACKAGE_KEY if key == LEGACY_PACKAGE_KEY else key): item for key, item in data.items()}
     value = data.get(PACKAGE_KEY)
     if isinstance(value, bool) or value not in SUPPORTED_PACKAGE_FORMATS:

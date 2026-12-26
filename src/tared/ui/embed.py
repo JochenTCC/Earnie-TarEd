@@ -1,8 +1,4 @@
-"""The editor as a component of a host page (Earnie's *Tarife* page), and a tariff preview for the host.
-
-The host owns the page: page config, title, language and the house. The editor brings its tariff list,
-form and preview and keeps every key behind ``UiConfig.key_prefix``.
-"""
+"""The editor as a component of a host page, and a tariff preview for the host."""
 
 from __future__ import annotations
 
@@ -44,7 +40,6 @@ def _find_user_tariff(config: UiConfig, direction: str, tariff_id: str) -> Mappi
 
 
 def _open_requested(t: Translator, config: UiConfig, request: tuple[str, str] | None) -> None:
-    """Adopt the host's ``open_tariff`` once; the same request on later reruns keeps the user's edits."""
     if request is None or request == state.opened():
         return
     state.set_opened(request)
@@ -59,8 +54,7 @@ def _open_requested(t: Translator, config: UiConfig, request: tuple[str, str] | 
 
 
 def render_body(t: Translator, config: UiConfig) -> None:
-    """Form and preview of the open tariff in the edit view (shared by the standalone page and the embed); the
-    overview view draws nothing here. Notices are shown by ``sidebar.render_tools``."""
+    """Form and preview of the open tariff; draws nothing in the overview view."""
     if state.view() != state.EDIT:
         return
     draft = state.draft()
@@ -84,15 +78,7 @@ def render_editor(
     list_container: Any = None,
     open_tariff: tuple[str, str] | None = None,
 ) -> None:
-    """The editor inside a host page.
-
-    ``config.key_prefix`` must be non-empty; ``config.host_house`` (optional) replaces the editor's own
-    house settings, and then nothing is read from or written to ``house.json``. The house settings and
-    the own grid fee and the row with the tariff list, new/copy/import go into ``list_container`` (default: above form and preview).
-    ``open_tariff=(direction, id)`` opens that user tariff once per distinct request; an unknown ID is shown
-    as an error. ``share_default`` (required, no default) says whether saved tariffs start selected in the
-    share section: ``ShareDefault.OPT_IN`` for Earnie, ``ShareDefault.SHARE`` for stand-alone Earnie-TarEd.
-    """
+    """Editor in a host page; needs ``config.key_prefix``; ``open_tariff=(direction, id)`` opens a user tariff."""
     check_share_default(share_default)
     _check_prefix(config.key_prefix)
     check_language(config.language, "language")

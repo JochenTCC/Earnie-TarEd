@@ -17,9 +17,9 @@ class CacheEntry:
     zone: str
     source: str
     fetched_at: datetime  # when the prices were downloaded
-    checked_at: datetime  # when the sources were last asked (also if they had nothing new)
+    checked_at: datetime  # when the sources were last asked
     prices: Prices
-    hourly: frozenset[datetime] = field(default_factory=frozenset)  # slots that only hold the mean of their hour
+    hourly: frozenset[datetime] = field(default_factory=frozenset)  # slots that hold only the mean of their hour
 
 
 def cache_path(data_dir: Path, zone: str) -> Path:
@@ -27,7 +27,7 @@ def cache_path(data_dir: Path, zone: str) -> Path:
 
 
 def write_cache(path: Path, entry: CacheEntry) -> None:
-    """Atomic write; the cache can always be rebuilt from the sources."""
+    """Write the price cache file atomically."""
     path.parent.mkdir(parents=True, exist_ok=True)
     document = {
         "zone": entry.zone,
@@ -60,7 +60,7 @@ def read_cache(path: Path) -> CacheEntry | None:
             fetched_at=datetime.fromisoformat(data["fetched_at"]),
             checked_at=datetime.fromisoformat(data["checked_at"]),
             prices=prices,
-            hourly=frozenset(datetime.fromisoformat(stamp).astimezone(UTC) for stamp in data.get("hourly", [])),  # absent before 2026-12
+            hourly=frozenset(datetime.fromisoformat(stamp).astimezone(UTC) for stamp in data.get("hourly", [])),
         )
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
         raise ValueError(f"cache '{path}' is unreadable: {exc}") from exc

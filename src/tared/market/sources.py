@@ -1,8 +1,4 @@
-"""Day-ahead price sources: ENTSO-E (token), Energy-Charts (free), aWATTar (free).
-
-Every parser returns ``{slot_start_utc: cent_per_kwh}`` with one entry per 15-minute slot
-(coarser source steps are expanded). HTTP goes through an injectable ``HttpGet`` so tests need no network.
-"""
+"""Day-ahead price sources ENTSO-E (token), Energy-Charts and aWATTar (free) with their parsers."""
 
 from __future__ import annotations
 
@@ -20,15 +16,15 @@ from typing import Any
 from tared.errors import ErrorCode, TaredError
 
 SLOT = timedelta(minutes=15)
-_MAX_STEP = timedelta(hours=1)  # coarsest source resolution; a longer step is a gap, never filled
+_MAX_STEP = timedelta(hours=1)
 SOURCE_ENTSOE = "entsoe"
 SOURCE_ENERGY_CHARTS = "energy-charts"
 SOURCE_AWATTAR = "awattar"
-HOURLY_SOURCES = frozenset({SOURCE_AWATTAR})  # publish the mean of each hour, not the quarter-hour prices
+HOURLY_SOURCES = frozenset({SOURCE_AWATTAR})
 
 ENTSOE_URL = "https://web-api.tp.entsoe.eu/api"
 ENERGY_CHARTS_URL = "https://api.energy-charts.info/price"
-# aWATTar has no Swiss service, so Switzerland has no third source.
+# no aWATTar service for CH
 AWATTAR_URLS = {"AT": "https://api.awattar.at/v1/marketdata", "DE-LU": "https://api.awattar.de/v1/marketdata"}
 USER_AGENT = "Earnie-TarEd (tariff price service)"
 
@@ -39,14 +35,14 @@ ENTSOE_EIC = {"AT": "10YAT-APG------L", "DE-LU": "10Y1001A1001A82H", "CH": "10YC
 _ENTSOE_NS = {"p": "urn:iec62325.351:tc57wg16:451-3:publicationdocument:7:3"}
 _ENTSOE_STEP_MIN = {"PT15M": 15, "PT60M": 60}
 _ENTSOE_STAMP = "%Y-%m-%dT%H:%MZ"
-_ENTSOE_DAY_AHEAD_SEQUENCE = "1"  # SDAC; AT also has EXAA as sequence 2
+_ENTSOE_DAY_AHEAD_SEQUENCE = "1"  # sequence 1 = SDAC; AT also has EXAA as sequence 2
 
 HttpGet = Callable[[str, Mapping[str, str], float], str]
 Prices = dict[datetime, float]
 
 
 class SourceError(Exception):
-    """A source answered with something unusable. The chain notes it and tries the next source."""
+    """A source failed or answered with something unusable."""
 
 
 class RateLimited(SourceError):
@@ -60,7 +56,7 @@ class RateLimited(SourceError):
 def _retry_after(value: str | None) -> float | None:
     try:
         return max(float(value), 0.0) if value else None
-    except ValueError:  # an HTTP date instead of seconds: the caller's own pause applies
+    except ValueError:
         return None
 
 
@@ -75,7 +71,7 @@ def http_get(url: str, params: Mapping[str, str], timeout: float) -> str:
         if exc.code == 429:
             raise RateLimited(f"HTTP 429 (too many requests) from {url}", _retry_after(exc.headers.get("Retry-After"))) from exc
         raise SourceError(redact(str(exc))) from exc
-    except (OSError, http.client.HTTPException, UnicodeDecodeError) as exc:  # also a connection cut while reading
+    except (OSError, http.client.HTTPException, UnicodeDecodeError) as exc:
         raise SourceError(redact(str(exc))) from exc
 
 
@@ -105,7 +101,7 @@ def _step_for(timestamps: list[datetime], index: int, last_step: timedelta) -> t
 
 
 def parse_energy_charts(text: str) -> Prices:
-    """Energy-Charts ``/price``: ``unix_seconds`` and ``price`` (EUR/MWh); hourly or quarter-hourly."""
+    """Prices [ct/kWh] per 15-minute UTC slot from an Energy-Charts ``/price`` answer (EUR/MWh)."""
     try:
         data = json.loads(text)
         seconds, values = data["unix_seconds"], data["price"]
@@ -118,7 +114,7 @@ def parse_energy_charts(text: str) -> Prices:
     step = SLOT
     for index, stamp in enumerate(stamps):
         step = _step_for(stamps, index, step)
-        if values[index] is not None:  # the API uses null for slots without a price
+        if values[index] is not None:
             _expand(table, stamp, step, float(values[index]) / 10)
     if not table:
         raise SourceError("Energy-Charts returned no price")
@@ -126,7 +122,7 @@ def parse_energy_charts(text: str) -> Prices:
 
 
 def parse_awattar(text: str) -> Prices:
-    """aWATTar ``/marketdata``: ``data`` entries with millisecond timestamps and EUR/MWh."""
+    """Prices [ct/kWh] per 15-minute UTC slot from an aWATTar ``/marketdata`` answer (EUR/MWh)."""
     try:
         entries = json.loads(text)["data"]
         table: Prices = {}
@@ -155,7 +151,7 @@ def _entsoe_period(period: ET.Element, table: Prices) -> None:
     end = datetime.strptime(_entsoe_text(period, "p:timeInterval/p:end"), _ENTSOE_STAMP).replace(tzinfo=UTC)
     count = int((end - start) / timedelta(minutes=step_min))
     given = {int(_entsoe_text(point, "p:position")): float(_entsoe_text(point, "p:price.amount")) for point in period.findall("p:Point", _ENTSOE_NS)}
-    # Curve type A03 omits a point when the price equals the previous one: carry it forward.
+    # ENTSO-E curve type A03: omitted points repeat the previous price
     current: float | None = None
     for position in range(1, count + 1):
         current = given.get(position, current)
@@ -165,17 +161,11 @@ def _entsoe_period(period: ET.Element, table: Prices) -> None:
 
 
 def _entsoe_sequence(series: ET.Element) -> str:
-    """The series' classification sequence; a document without the element has only one auction."""
     return _entsoe_text(series, "p:classificationSequence_AttributeInstanceComponent.position") or _ENTSOE_DAY_AHEAD_SEQUENCE
 
 
 def parse_entsoe(text: str) -> Prices:
-    """ENTSO-E A44 ``Publication_MarketDocument``; finer resolutions win over coarser ones.
-
-    Only classification sequence 1 counts: the single European day-ahead auction (SDAC), which the
-    other sources publish too. Austria has a second auction (EXAA, sequence 2) that ENTSO-E publishes
-    hours earlier and with other prices; taking it would fill tomorrow before SDAC is known.
-    """
+    """Day-ahead (SDAC) prices [ct/kWh] per 15-minute UTC slot from an ENTSO-E A44 document."""
     all_series: list[ET.Element] = []
     try:
         root = ET.fromstring(text)

@@ -53,13 +53,13 @@ class PahoLink:
         self.client.loop_start()
 
     def _on_connect(self, client, _userdata, _flags, _reason, _properties) -> None:
-        client.publish(self.status_topic, ONLINE, qos=1, retain=True)  # also after every reconnect
+        client.publish(self.status_topic, ONLINE, qos=1, retain=True)
 
     def publish(self, topic: str, payload: str, *, retain: bool = True) -> None:
         info = self.client.publish(topic, payload, qos=1, retain=retain)
         try:
             info.wait_for_publish(CONNECT_TIMEOUT_S)
-        except (RuntimeError, ValueError) as exc:  # not connected / queue full; paho reconnects and sends its queue then
+        except (RuntimeError, ValueError) as exc:
             log.warning("MQTT: '%s' is not delivered yet: %s", topic, exc)
 
     def close(self) -> None:

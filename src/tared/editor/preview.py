@@ -15,10 +15,7 @@ DAY_KEYS = ("weekday", "saturday", "sunday", "holiday")
 
 
 def example_market_profile() -> tuple[float, ...]:
-    """Day-ahead price (cent/kWh) per 15 minutes of an illustrative day: cheap night, PV dip, evening peak.
-
-    Made up for the preview of spot tariffs; it is not a forecast.
-    """
+    """Made-up day-ahead prices [ct/kWh], 96 quarter-hour values; not a forecast."""
     values: list[float] = []
     for index in range(96):
         hour = index / 4
@@ -32,7 +29,7 @@ def example_market_profile() -> tuple[float, ...]:
 
 
 def representative_dates(ctx: PricingContext, tariff: Tariff, year: int, month: int) -> dict[str, date]:
-    """First Wednesday, Saturday and Sunday of the month and, if a calendar is available, the first holiday."""
+    """Dates of the month by key ``weekday``, ``saturday``, ``sunday``, ``holiday``; missing ones omitted."""
     days = dict.fromkeys(DAY_KEYS)
     for number in range(1, calendar.monthrange(year, month)[1] + 1):
         when = date(year, month, number)
@@ -65,11 +62,7 @@ def day_curve(
     grid_fee: GridFee | None = None,
     market_profile: tuple[float, ...] | None = None,
 ) -> tuple[PricePoint, ...]:
-    """The prices of one local day (96 values; 92 or 100 on daylight-saving days).
-
-    Spot tariffs use ``market_profile`` by local time of day (default: the example curve),
-    in the tariff's currency.
-    """
+    """Price points of one local day in 15-minute steps; market tariffs use ``market_profile`` [ct/kWh]."""
     start = datetime(day.year, day.month, day.day)
     end = start + timedelta(days=1)
     market = None

@@ -1,10 +1,4 @@
-"""Forecaster choice of the product: the free methods plus plug-ins loaded with a key.
-
-``plugin`` loads a model from an installed package (entry-point group ``tared.forecasters``). The free
-edition ships none. It needs a key: Earnie-TarEd insists that one is given and hands it to the factory
-(``factory(key=...)``); checking it is the job of the plug-in, so the free edition holds no validation.
-The key guards only these plug-ins; a forecaster object handed to the library directly needs none.
-"""
+"""Forecaster choice of the product: the free methods plus ``tared.forecasters`` plug-ins with a key."""
 
 from __future__ import annotations
 

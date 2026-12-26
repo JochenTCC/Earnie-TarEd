@@ -1,4 +1,4 @@
-"""Small strict readers for JSON fields. All problems are coded :class:`TaredError`."""
+"""Strict readers for JSON fields; problems raise a coded :class:`TaredError`."""
 
 from __future__ import annotations
 

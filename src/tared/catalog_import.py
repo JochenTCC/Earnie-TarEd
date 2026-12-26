@@ -1,10 +1,7 @@
-"""Import of a verified catalog package (Catalog P5): plan first, then apply with the caller's decisions.
+"""Import of a verified catalog package over the local catalog files: plan, then apply.
 
-The package replaces ``tariffs.json`` and ``grid_fees.json`` as a whole; ``user_tariffs.json`` and
-``user_grid_fees.json`` are never touched. The one thing a replacement could lose silently is a monthly rate
-entered locally (a tariff's ``monthly_rates`` row or a row of a monthly reference curve at the root) that the
-package does not have or has with another value. Each such row is a conflict; the caller decides per conflict
-(:data:`KEEP_LOCAL` or :data:`TAKE_PACKAGE`), and an undecided conflict stops the import.
+It replaces ``tariffs.json`` and ``grid_fees.json``; the user files are never touched. A locally entered monthly
+rate the package would drop or change is a conflict to be decided (:data:`KEEP_LOCAL` or :data:`TAKE_PACKAGE`).
 """
 
 from __future__ import annotations
@@ -33,14 +30,13 @@ ROOT = "root"
 GRID = "grid"
 RULE_SET = "rule_set"
 LEVY_SET = "levy_set"
-PACKAGE_INFO_KEY = "package"  # root key of the imported tariffs.json: which package it came from
+PACKAGE_INFO_KEY = "package"  # root key of the imported tariffs.json
 PACKAGE_INFO_FIELDS = ("package_id", "issued_at", "valid_until")
 
 
 @dataclass(frozen=True)
 class EntryChange:
-    """A catalog entry the import adds, changes or removes; ``key`` is ``import/<id>``, ``export/<id>``,
-    ``grid/<area id>``, ``rule_set/<id>`` or ``levy_set/<id>``."""
+    """A catalog entry added, changed or removed; ``key`` is e.g. ``import/<id>`` or ``grid/<area id>``."""
 
     key: str
     change: str
@@ -48,11 +44,7 @@ class EntryChange:
 
 @dataclass(frozen=True)
 class MonthConflict:
-    """A locally entered monthly rate the package would drop or change.
-
-    ``key`` is ``<direction>/<tariff id>/<YYYY-MM>`` or ``root/<curve key>/<YYYY-MM>``; ``package_cent`` is
-    ``None`` when the package has no row for that month.
-    """
+    """A local monthly rate the package would drop (``package_cent`` ``None``) or change; [ct/kWh]."""
 
     key: str
     local_cent: float
@@ -152,7 +144,6 @@ def _put_row(table: list[dict[str, Any]], month: str, cent: float) -> None:
 
 
 def _version_for(entries: list[dict[str, Any]], month: str) -> dict[str, Any]:
-    """The validity version a kept row belongs to: the one covering the month's first day, else the newest."""
     first = date.fromisoformat(f"{month}-01")
     for entry in entries:
         start, end = entry.get("valid_from"), entry.get("valid_to")
@@ -162,11 +153,7 @@ def _version_for(entries: list[dict[str, Any]], month: str) -> dict[str, Any]:
 
 
 def apply_package_import(plan: ImportPlan, resolutions: Mapping[str, str]) -> tuple[dict[str, Any], dict[str, Any]]:
-    """The new ``tariffs.json`` and ``grid_fees.json`` documents: the package plus the rows kept locally.
-
-    Every conflict needs a decision (``PACKAGE_IMPORT_CONFLICT``); unknown keys or choices are ``VALUE_INVALID``.
-    The result is loaded once more before it is returned, so an import never writes a catalog that does not load.
-    """
+    """New ``(tariffs.json, grid_fees.json)`` documents; every conflict in ``resolutions`` needs a choice."""
     _check_resolutions(plan, resolutions)
     tariffs = copy.deepcopy(dict(plan.package.tariffs))
     grid_fees = copy.deepcopy(dict(plan.package.grid_fees))
@@ -191,8 +178,7 @@ def apply_package_import(plan: ImportPlan, resolutions: Mapping[str, str]) -> tu
 
 
 def write_catalog_pair(tariffs_path: Path, tariffs: Mapping[str, Any], grid_path: Path, grid_fees: Mapping[str, Any]) -> None:
-    """Write both catalog files: both are written completely to temporary files before either is replaced,
-    so a failed write leaves the old pair in place."""
+    """Write both catalog files; a failure while writing the temporary files keeps the old pair."""
     staged: list[tuple[Path, Path]] = []
     try:
         for path, document in ((grid_path, grid_fees), (tariffs_path, tariffs)):

@@ -1,14 +1,7 @@
-"""Sharing user tariffs with the tariff database (backlog ``0.1.d`` Catalog P6): payload, selection, transport.
+"""Sharing user tariffs and grid areas with the tariff database: payload, selection, transport interface.
 
-The payload is built from a **whitelist**: prices, type, rules, fees, VAT, land, supplier and product, the
-origin of the price sheet and the validity. Everything else (the local ID, notes, ``behavior_notes``,
-``$comment``, rule labels, any future field) is dropped, never copied. A tariff marked ``individual`` is
-always refused (``CONTRIBUTION_INDIVIDUAL``).
-
-Nothing here talks to a server. The transport is a replaceable adapter (:class:`ContributionTransport`);
-without a configured one sharing is off and says so (``CONTRIBUTION_TRANSPORT_OFF``). The exchange with the
-server (route, answer, ``db_ref``) is Catalog P7; identity and version hash (Catalog P1) are attached to the
-envelope there, see :func:`contribution_payload`.
+A payload holds only whitelisted fields; a tariff marked ``individual`` is never shared (``CONTRIBUTION_INDIVIDUAL``).
+Without a configured transport sharing is off (``CONTRIBUTION_TRANSPORT_OFF``). See internal doc ``catalog-exchange``.
 """
 
 from __future__ import annotations
@@ -25,9 +18,6 @@ from tared.tariff import EXPORT, FEE_FIELDS, IMPORT, DbRef, parse_tariff
 
 CONTRIBUTION_FORMAT = 1
 
-# Top-level tariff fields that go into the payload. ``area_id``, ``valid_from`` and ``valid_to`` are not
-# tariff fields yet (grid-fee contributions, validity versions of Catalog P2); a tariff carrying them fails
-# ``parse_tariff`` today, so they appear in a payload only once the format allows them.
 TARIFF_WHITELIST = (
     "type", "label", "supplier_id", "land", "regions", "currency",
     "fix_cent_kwh", "k_push_cent", "monthly_rates", "settlement_fee_cent_kwh", "markup_percent",
@@ -36,7 +26,6 @@ TARIFF_WHITELIST = (
     *FEE_FIELDS,
     "area_id", "source", "last_verified", "valid_from", "valid_to",
 )  # fmt: skip
-# Rule fields that go into the payload: everything that changes a price, not the free-text ``label``.
 RULE_WHITELIST = ("id", "valid_from", "valid_to", "months", "weekdays", "time", "effect", "when_market_cent_kwh", "requires")
 _NESTED_WHITELIST = {
     "monthly_rates": ("year", "month", "tariff_cent_kwh"),
@@ -50,12 +39,12 @@ _NESTED_WHITELIST = {
 class ShareDefault(StrEnum):
     """Whether a user tariff is selected for sharing before the user decides (set by the embedding program)."""
 
-    SHARE = "share"  # stand-alone Earnie-TarEd: shared unless the user leaves it out
-    OPT_IN = "opt_in"  # Earnie: shared only after the user selects it
+    SHARE = "share"  # selected unless the user leaves it out
+    OPT_IN = "opt_in"  # selected only by the user
 
 
 def check_share_default(value: object) -> ShareDefault:
-    """The embedding program must say how sharing starts; there is no implicit default."""
+    """``value`` if it is a :class:`ShareDefault`, else ``TypeError``."""
     if not isinstance(value, ShareDefault):
         raise TypeError(f"share_default must be a ShareDefault ({', '.join(s.value for s in ShareDefault)}), got {value!r}.")
     return value
@@ -85,13 +74,7 @@ def _tariff_fields(raw: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def contribution_payload(raw: Mapping[str, Any], direction: str) -> dict[str, Any]:
-    """The payload for one user tariff (the stored object of ``user_tariffs.json``).
-
-    The tariff is checked like any tariff first (``parse_tariff``: an invalid tariff is never shared), then
-    copied field by field from the whitelist. ``individual: true`` is ``CONTRIBUTION_INDIVIDUAL``; a tariff
-    without ``land`` is ``CONTRIBUTION_LAND_MISSING`` (the server needs the land for the database ID).
-    Catalog P1/P7 add ``identity`` and ``version`` to this envelope; nothing else goes in.
-    """
+    """Payload for one user tariff; raises if invalid, ``individual`` or without ``land``."""
     tariff = parse_tariff(raw, direction)
     if tariff.individual:
         raise TaredError(
@@ -99,7 +82,7 @@ def contribution_payload(raw: Mapping[str, Any], direction: str) -> dict[str, An
             f"Tariff '{tariff.id}' is marked individual and is never shared.",
             tariff_id=tariff.id,
         )
-    if tariff.land is None:  # the database ID starts with the land; the server rejects a tariff without one
+    if tariff.land is None:
         raise TaredError(
             ErrorCode.CONTRIBUTION_LAND_MISSING,
             f"Tariff '{tariff.id}' has no land and cannot be shared.",
@@ -122,7 +105,7 @@ class ContributionItem:
     label: str
     payload: dict[str, Any] | None
     error: TaredError | None
-    db_ref: DbRef | None = None  # the database entry the tariff stands for; sent as ``based_on``
+    db_ref: DbRef | None = None  # sent as ``based_on``
 
     @property
     def shareable(self) -> bool:
@@ -158,8 +141,7 @@ class SendStatus(StrEnum):
 
 @dataclass(frozen=True)
 class SendResult:
-    """Answer of a transport for one payload. ``code`` names the reason of a rejection; ``db_ref`` is the database
-    entry an accepted or duplicate tariff now stands for (contract: internal doc ``catalog-exchange``)."""
+    """Transport answer for one payload: ``code`` of a rejection, ``db_ref`` of the database entry."""
 
     status: SendStatus
     code: str | None = None
@@ -168,18 +150,13 @@ class SendResult:
 
 @runtime_checkable
 class ContributionTransport(Protocol):
-    """Sends one payload. An implementation sends ``payload_text(payload)`` unchanged and raises a coded
-    ``TaredError`` when it cannot deliver; it never retries silently with other content."""
+    """Sends ``payload_text(payload)`` unchanged; raises a coded ``TaredError`` if it cannot deliver."""
 
     def send(self, payload: Mapping[str, Any], db_ref: DbRef | None) -> SendResult: ...
 
 
 def send_selected(transport: ContributionTransport | None, items: Sequence[ContributionItem]) -> list[SendResult]:
-    """Send each shareable item (payload and ``db_ref``) through ``transport``, in order.
-
-    ``None`` (no endpoint configured) is ``CONTRIBUTION_TRANSPORT_OFF``; an item that cannot be shared is a
-    ``ValueError`` (the caller offers only shareable items).
-    """
+    """Send the items in order; no transport is ``CONTRIBUTION_TRANSPORT_OFF``, unshareable is ``ValueError``."""
     if transport is None:
         raise TaredError(ErrorCode.CONTRIBUTION_TRANSPORT_OFF, "No contribution transport is configured; sharing is off.")
     refused = [item.tariff_id for item in items if item.payload is None]
@@ -188,12 +165,9 @@ def send_selected(transport: ContributionTransport | None, items: Sequence[Contr
     return [transport.send(item.payload, item.db_ref) for item in items]  # type: ignore[arg-type]
 
 
-# --- grid areas (0.1.d2) ------------------------------------------------------------------------------------------
+# --- grid areas
 
 GRID = "grid"
-# Area fields that go into a grid-area payload: what changes a price, plus land, regions, network operator and the
-# label and source of the area. Component, fixed-amount and rule labels are free text and are dropped (as for tariff
-# rules); their IDs name the lines of a breakdown.
 GRID_AREA_WHITELIST = (
     "label", "land", "regions", "operator", "base_cent_kwh", "components", "fixed_eur_year", "capacity_charges", "source",
 )  # fmt: skip
@@ -244,12 +218,7 @@ def grid_payload_entry(grid_area: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def grid_contribution_payload(document: Mapping[str, Any], area_id: str) -> dict[str, Any]:
-    """The payload for one user grid area of ``user_grid_fees.json`` (the editor's own area ``user_house``).
-
-    The area is validated with its rule and levy set first, then copied field by field from the whitelist; there is
-    no free text beyond the area label and source, and no meter or consumption data. Without ``land`` it is
-    ``CONTRIBUTION_LAND_MISSING``; an area that does not load is the load error.
-    """
+    """Payload for one user grid area; without ``land`` it is ``CONTRIBUTION_LAND_MISSING``."""
     from tared.gridfee import USER, area_document, parse_grid_fee_catalog
 
     parse_grid_fee_catalog(document, USER)

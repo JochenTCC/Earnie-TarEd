@@ -21,5 +21,5 @@ def main() -> None:
         st.title(t.t("ui.title"))
         sidebar.render_grid(t, config)
         sidebar.render_tools(t, config)
-        share.render(t, config, ShareDefault.SHARE)  # stand-alone Earnie-TarEd shares by default (concept 2026-10-29)
+        share.render(t, config, ShareDefault.SHARE)
         render_body(t, config)

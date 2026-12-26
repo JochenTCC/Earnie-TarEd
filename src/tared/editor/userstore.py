@@ -29,11 +29,7 @@ SECTIONS = {IMPORT: "import_tariffs", EXPORT: "export_tariffs"}
 
 
 def read_document(path: Path) -> dict[str, Any]:
-    """The user file as dict; a missing file is an empty document of the current ``tariff_format``.
-
-    An existing file must carry a supported ``tariff_format`` (``FORMAT_MISSING`` / ``FORMAT_UNSUPPORTED``),
-    so the editor never writes into a file that still needs a migration.
-    """
+    """The user file as dict, an empty document if missing; an unsupported ``tariff_format`` raises."""
     if not path.exists():
         return {FORMAT_KEY: TARIFF_FORMAT, "import_tariffs": [], "export_tariffs": []}
     try:
@@ -71,16 +67,12 @@ def user_tariff_ids(path: Path) -> dict[str, set[str]]:
 def copy_as_template(
     raw: Mapping[str, Any], taken: set[str], label_suffix: str, db_ref: Mapping[str, str] | None = None
 ) -> dict[str, Any]:
-    """Copy a (catalog) tariff as the starting point of an own tariff: new ``user_`` ID, new label.
-
-    The copy is valid without a time limit (``valid_from`` / ``valid_to`` of the catalog version are dropped)
-    and carries ``db_ref`` when the tariff came from the tariff database (a package catalog or a template).
-    """
+    """Own copy with new ``user_`` ID and label, without validity dates and check; ``db_ref`` if given."""
     copy = json.loads(json.dumps(raw))
     copy.pop("valid_from", None)
     copy.pop("valid_to", None)
     copy.pop("db_ref", None)
-    copy.pop("check", None)  # the database's check covers its entry, never the user's copy
+    copy.pop("check", None)
     if db_ref is not None:
         copy["db_ref"] = dict(db_ref)
     base = USER_PREFIX + slugify(str(raw.get("id", "tariff")).removeprefix(USER_PREFIX))
@@ -128,10 +120,7 @@ def _item(raw: Mapping[str, Any], direction: str, taken: Mapping[str, set[str]])
 
 
 def parse_import_text(text: str, direction_hint: str, taken: Mapping[str, set[str]]) -> list[ImportItem]:
-    """Tariffs from JSON text: a single tariff object or a document with import/export lists.
-
-    A tariff ID without the ``user_`` prefix is renamed (and reported). Nothing is stored here.
-    """
+    """Import items from JSON text (one tariff or a document); IDs get ``user_``; nothing is stored."""
     try:
         data = json.loads(text)
     except ValueError as exc:
@@ -142,7 +131,7 @@ def parse_import_text(text: str, direction_hint: str, taken: Mapping[str, set[st
     unknown = [key for key in document if key not in ROOT_FIELDS]
     if unknown:
         raise TaredError(ErrorCode.TARIFF_UNKNOWN_FIELD, f"Unknown field '{unknown[0]}'.", field=unknown[0])
-    if FORMAT_KEY in document:  # a pasted document may come without a version; a stated one must be readable
+    if FORMAT_KEY in document:
         check_tariff_format(document, "(text)")
     items: list[ImportItem] = []
     for direction, section in SECTIONS.items():

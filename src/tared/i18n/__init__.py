@@ -1,10 +1,4 @@
-"""Translation catalogs and the per-session :class:`Translator`.
-
-English is authoritative. Catalogs are flat JSON files ``catalogs/<lang>.json``
-(key -> text with ``{name}`` placeholders). There is no global language state:
-create one ``Translator`` per session (Streamlit serves several sessions from one
-process).
-"""
+"""Translation catalogs (``catalogs/<lang>.json``) and the per-session :class:`Translator`."""
 
 from __future__ import annotations
 
@@ -47,11 +41,7 @@ def placeholders(text: str) -> frozenset[str]:
 
 
 class Translator:
-    """Translate keys for one language.
-
-    A key missing in the chosen language falls back to English and is logged
-    (documented product behavior). A key missing in English is an error.
-    """
+    """Translate keys for one language; missing keys fall back to English, missing in English raises."""
 
     def __init__(
         self,

@@ -1,8 +1,4 @@
-"""Session state of the editor. One session per browser tab, so nothing here is global.
-
-Every key goes through the key prefix of the current render (``scope``), so a host page can embed
-the editor next to its own widgets, even twice. The standalone page uses the empty prefix.
-"""
+"""Session state of the editor; every key carries the prefix of the current render."""
 
 from __future__ import annotations
 
@@ -43,13 +39,11 @@ TEMPLATES = "ui.templates"
 GRID_DRAFT = "ui.grid_draft"
 GRID_VER = "ui.grid_ver"
 GRID_TEMPLATES = "ui.grid_templates"
-VIEW = "ui.view"  # the view switch's widget key: "overview" or "edit"
+VIEW = "ui.view"  # value: "overview" or "edit"
 SELECTION = "ui.ov.selection"  # {direction: set of row keys}
-FILTERS = "ui.ov.filters"  # {widget name: value} of the overview filters, kept while the edit view is shown
+FILTERS = "ui.ov.filters"  # {widget name: value} of the overview filters
 OVERVIEW, EDIT = "overview", "edit"
 
-# The prefix of the render that is running. Not session data: it is set for the duration of one
-# render call (``scope``) and reset afterwards, so sessions and embeds never see each other's prefix.
 _PREFIX: ContextVar[str] = ContextVar("tared_ui_prefix", default="")
 
 
@@ -64,7 +58,7 @@ def scope(prefix: str) -> Iterator[None]:
 
 
 def bound(callback: Callable[..., None]) -> Callable[..., None]:
-    """``callback`` for ``on_click``: Streamlit runs callbacks before the next render, outside ``scope``."""
+    """``callback`` wrapped to run under the current key prefix, for ``on_click``."""
     prefix = _PREFIX.get()
 
     def run(*args: object, **kwargs: object) -> None:
@@ -83,7 +77,7 @@ def init(config: UiConfig) -> None:
     """Create the session defaults once (language from the configuration, saved or host house settings)."""
     ss = st.session_state
     if config.host_house is not None:
-        ss[k(LANG)] = config.language  # the host decides the language on every run
+        ss[k(LANG)] = config.language
     if k(INIT) in ss:
         return
     ss[k(INIT)] = True
@@ -111,7 +105,7 @@ def init(config: UiConfig) -> None:
 
 
 def reload_grid_draft(config: UiConfig) -> None:
-    """The own grid values from ``user_grid_fees.json``; a broken file leaves ``None`` (the grid section says why)."""
+    """Reload the own grid values from ``user_grid_fees.json``; a broken file leaves ``None``."""
     try:
         draft = load_grid_draft(config.data_dir / USER_GRID_FILE)
     except (TaredError, OSError, ValueError):
@@ -156,17 +150,14 @@ def next_uid() -> int:
 
 
 def assign_uids(rules: Iterable[RuleDraft | PartDraft]) -> None:
-    """Give every rule a stable number that its form widgets use as key (never stored)."""
+    """Give every rule or grid part without one a widget-key number, in place."""
     for rule in rules:
         if not rule.uid:
             rule.uid = next_uid()
 
 
 def adopt(draft: TariffDraft | None, *, saved: bool = True) -> None:
-    """Make ``draft`` the tariff being edited. New widget keys (version) start the form fresh.
-
-    ``saved=False`` (a catalog copy): the draft counts as unsaved before the first change.
-    """
+    """Make ``draft`` the edited tariff and reset the form; ``saved=False`` counts it as unsaved."""
     ss = st.session_state
     ss[k(DRAFT)] = draft
     ss[k(VER)] += 1
@@ -294,7 +285,7 @@ def notify(message: str, kind: str = "success") -> None:
 
 
 def take_notice() -> tuple[str, str] | None:
-    """The pending notice (shown once, after the rerun that follows a save)."""
+    """Return the pending notice ``(kind, message)`` or ``None``, and clear it."""
     notice = st.session_state[k(NOTICE)]
     st.session_state[k(NOTICE)] = None
     return notice

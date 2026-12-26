@@ -1,11 +1,4 @@
-"""EUR/CHF for market prices: monthly mean rates of the Swiss customs office (BAZG), with a cache.
-
-Every market source delivers EUR, also for zone ``CH``; Swiss suppliers bill the market part with the monthly
-mean rate valid at delivery. BAZG fixes the rate of a month before the month starts: the mean of the daily rates
-from the 25th two months before to the 24th of the month before (checked 2026-12-23 for 2026-10 to 2027-01). So a
-published rate is final. A coming month without a rate yet takes the last known one, reported as
-``EXCHANGE_RATE_FALLBACK``. A past month never borrows a rate.
-"""
+"""EUR/CHF monthly mean rates of the Swiss customs office (BAZG) for market prices, with a cache."""
 
 from __future__ import annotations
 
@@ -30,10 +23,10 @@ log = logging.getLogger(__name__)
 SOURCE_BAZG = "bazg"
 BAZG_MONTH_URL = "https://www.backend-rates.bazg.admin.ch/api/xmlavgmonth"
 CACHE_NAME = "exchange_rates_CHF.json"
-RETRY_UNPUBLISHED = timedelta(hours=1)  # a month without a rate is asked again after this time
+RETRY_UNPUBLISHED = timedelta(hours=1)
 
 Month = tuple[int, int]
-Table = dict[Month, tuple[float | None, datetime]]  # rate (None: not published) and when it was asked
+Table = dict[Month, tuple[float | None, datetime]]  # (rate or None if not published, when it was asked)
 
 
 @dataclass(frozen=True)
@@ -55,7 +48,7 @@ def _previous(month: Month) -> Month:
 
 
 def parse_bazg_month(text: str, month: Month) -> float | None:
-    """CHF per EUR from the monthly feed; ``None`` when BAZG has no rate for the month yet (an empty root element)."""
+    """CHF per EUR of ``month`` from the BAZG answer, ``None`` if it has no rate; bad answer raises."""
     try:
         root = ET.fromstring(text)
         if len(root) == 0 and root.tag.endswith("}monatsmittelkurs"):
@@ -106,7 +99,7 @@ class _Loader:
     def __init__(self, path: Path, tz: ZoneInfo, now: datetime, get: HttpGet, timeout: float) -> None:
         self.path, self.tz, self.now, self.get, self.timeout = path, tz, now, get, timeout
         self.notes: list[TaredWarning] = []
-        self.asked: set[Month] = set()  # one request per month and call
+        self.asked: set[Month] = set()
         try:
             self.table = _read(path)
         except ValueError as exc:
@@ -123,11 +116,10 @@ class _Loader:
     def _save(self) -> None:
         try:
             _write(self.path, self.table)
-        except OSError as exc:  # the rates are known; only the next call has to ask again
+        except OSError as exc:
             log.warning("Exchange rate cache '%s' not written: %s", self.path, exc)
 
     def rate(self, month: Month) -> float | None:
-        """The month's rate, ``None`` if BAZG has none yet or fails (failure noted)."""
         if not self._fresh(month) and month not in self.asked:
             self.asked.add(month)
             try:
@@ -142,7 +134,6 @@ class _Loader:
         return self.table[month][0] if month in self.table else None
 
     def latest(self) -> tuple[Month, float] | None:
-        """The running month's rate, else the previous month's (BAZG failed for the running one)."""
         local = self.now.astimezone(self.tz)
         running = (local.year, local.month)
         for month in (running, _previous(running)):
@@ -155,7 +146,7 @@ class _Loader:
 def load_exchange_rates(
     start: datetime, end: datetime, data_dir: Path, tz: ZoneInfo, *, get: HttpGet = http_get, timeout: float = 30, now: datetime | None = None
 ) -> ExchangeRates:
-    """CHF per EUR for every local month of ``[start, end)``; see the module description."""
+    """CHF per EUR per local month of ``[start, end)``; current and later months may fall back, else raises."""
     if start.tzinfo is None or end.tzinfo is None or end <= start:
         raise invalid("end", end.isoformat())
     loader = _Loader(Path(data_dir) / CACHE_NAME, tz, now or datetime.now(UTC), get, timeout)
@@ -164,7 +155,7 @@ def load_exchange_rates(
     running, month = (local_now.year, local_now.month), (first.year, first.month)
     rates: dict[Month, float] = {}
     while month <= (last.year, last.month):
-        rate = loader.rate(month) if month <= _next(running) else None  # published before the month starts
+        rate = loader.rate(month) if month <= _next(running) else None
         if rate is None and month >= running and (known := loader.latest()) is not None:
             used, rate = known
             text = f"No exchange rate for {month_text(month)} yet; using {month_text(used)}."

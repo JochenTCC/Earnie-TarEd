@@ -45,7 +45,7 @@ def render(t: Translator, config: UiConfig, err: TaredError) -> None:
     house = state.house() if config.host_house is None else None
     areas, rule_sets, own_area = house.legacy_migration_input() if house is not None and house.legacy_grid else ([], {}, None)
     if house is not None and house.legacy_grid is None:
-        own_area = house.grid_area_id  # the area a monthly grid fee of the tariffs moves to (a user area only)
+        own_area = house.grid_area_id
     options = {"user_grid_areas": areas, "user_grid_rule_sets": rule_sets, "grid_fee_area": own_area}
     plan = plan_migration(docs, **options)
     if house is not None and house.legacy_grid is not None:

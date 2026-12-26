@@ -1,4 +1,4 @@
-"""Sidebar: language, house settings, my tariffs, new/copy/import."""
+"""Sidebar and tools area: language, house settings, view switch, new, tariff tables, import."""
 
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ from tared.ui import (
 )
 from tared.ui.config import UiConfig
 
-MIGRATE_CODES = (  # problems the migration gate solves
+MIGRATE_CODES = (
     ErrorCode.FORMAT_MISSING, ErrorCode.DB_REF_LEGACY, ErrorCode.GRID_MONTHLY_FEE_LEGACY, ErrorCode.HOUSE_GRID_LEGACY,
 )  # fmt: skip
 
@@ -62,7 +62,7 @@ def _house(t: Translator, config: UiConfig) -> None:
         zones = _keep_saved(COMMON_TIMEZONES, house.timezone)
         house.timezone = st.selectbox(t.t("ui.timezone"), zones, index=zones.index(house.timezone), accept_new_options=True, key=state.k("house.timezone"))
         try:
-            house.context()  # an unknown timezone (typed in or from house.json) is shown, not replaced
+            house.context()
         except TaredError as err:
             st.error(t.error(err))
         house.land = st.selectbox(t.t("ui.land"), list(LANDS), index=LANDS.index(house.land), key=state.k("house.land"))
@@ -88,7 +88,6 @@ def _house(t: Translator, config: UiConfig) -> None:
 
 
 def _keep_saved(options, value: str) -> list[str]:
-    """The options plus the saved value when it is not among them, so it stays selected and can be checked."""
     return [*options, value] if value not in options else list(options)
 
 
@@ -97,7 +96,6 @@ def _index(options, value) -> int:
 
 
 def _house_land(config: UiConfig) -> str | None:
-    """Land of the house (host profile or own settings): the visible start value of a new tariff."""
     if config.host_house is not None:
         return config.host_house.context.land
     return state.house().land or None
@@ -110,7 +108,6 @@ def _house_region(config: UiConfig) -> str | None:
 
 
 def _perform(action: tuple) -> None:
-    """Leave the open draft: open a user tariff, start a new one or open a catalog copy."""
     name, first, second = action
     if name == "open":
         state.adopt(TariffDraft.from_raw(first, second))
@@ -124,7 +121,6 @@ def _perform(action: tuple) -> None:
 
 
 def _leave(action: tuple) -> None:
-    """``_perform``, or hold it for the unsaved-changes prompt while the open draft is not saved."""
     if state.unsaved():
         state.set_pending_leave(action)
     else:
@@ -132,7 +128,6 @@ def _leave(action: tuple) -> None:
 
 
 def _leave_problem(t: Translator, config: UiConfig, draft: TariffDraft, validation: Validation) -> str | None:
-    """Why the open draft cannot be saved: an error of the parser or a refusal of the host."""
     if validation.error is not None:
         return t.error(validation.error)
     return config.save_refusal(draft.direction, validation.raw)
@@ -142,14 +137,13 @@ def _save_and_leave(t: Translator, config: UiConfig, action: tuple) -> None:
     draft = state.draft()
     assert draft is not None
     validation = validate(draft, user_tariff_ids(config.user_file)[draft.direction])
-    if _leave_problem(t, config, draft, validation) is not None:  # the prompt offers saving only without one
+    if _leave_problem(t, config, draft, validation) is not None:
         raise ValueError("Save-and-leave on a draft that does not validate.")
     preview.store(t, config, draft, validation)
     _perform(action)
 
 
 def _leave_prompt(t: Translator, config: UiConfig) -> None:
-    """Save / discard / cancel, while an action waits for the unsaved open draft."""
     action = state.pending_leave()
     draft = state.draft()
     if action is None or draft is None:
@@ -182,9 +176,8 @@ def _view_switched(widget_key: str) -> None:
 
 
 def _view_switch(t: Translator) -> None:
-    """Overview / edit. The view lives in the state (actions change it), the switch shows and changes it."""
     widget_key = state.k("view.switch")
-    st.session_state[widget_key] = state.view()  # before the switch is drawn: follows open / new / copy
+    st.session_state[widget_key] = state.view()
     unsaved = " :orange[●]" if state.unsaved() else ""
     st.segmented_control(
         t.t("ui.view"), [state.OVERVIEW, state.EDIT], required=True, key=widget_key, label_visibility="collapsed",
@@ -238,7 +231,6 @@ def _import_item(t: Translator, config: UiConfig, item, number: int) -> list:
 
 
 def _host_house(t: Translator, config: UiConfig) -> None:
-    """The host's house facts, read-only (the host edits them in its own pages)."""
     host = config.host_house
     assert host is not None
     ctx = host.context
@@ -262,19 +254,17 @@ def render_house(t: Translator, config: UiConfig) -> None:
 
 
 def render_grid(t: Translator, config: UiConfig) -> None:
-    """The grid-fee section in the main area (catalog area or own values); a host shows its grid area in the house
-    facts instead."""
+    """The grid-fee section for the editor's own house; draws nothing when a host supplies the house."""
     if config.host_house is None:
         grid.render(t, config)
 
 
 def render_tools(t: Translator, config: UiConfig) -> None:
-    """Above form and preview: the unsaved-changes prompt, notices, the overview / edit switch with "new", and in
-    the overview view the tariff tables with their actions, the templates and the JSON import."""
+    """Unsaved-changes prompt, notices, view switch, new buttons; in overview: tables, templates, import."""
     _leave_prompt(t, config)
     try:
         if config.host_house is None:
-            state.house().to_json()  # a pre-0.1.d2 house.json (own grid fee inside) is HOUSE_GRID_LEGACY
+            state.house().to_json()
         parse_tariff_documents(None, read_document(config.user_file), ("-", str(config.user_file)))
     except TaredError as err:
         if err.code in MIGRATE_CODES:
@@ -293,7 +283,7 @@ def render_tools(t: Translator, config: UiConfig) -> None:
         return
     try:
         overview.render(t, config, land, _house_region(config), _leave)
-    except TaredError as err:  # e.g. an invalid catalog entry: shown, and the tools below stay usable
+    except TaredError as err:
         st.error(t.error(err))
     templates_col, imports = st.columns([5, 3])
     with templates_col:
@@ -303,7 +293,7 @@ def render_tools(t: Translator, config: UiConfig) -> None:
 
 
 def render(t: Translator, config: UiConfig) -> None:
-    """The standalone page's sidebar: language, data folder and the house settings."""
+    """The stand-alone sidebar: language, data folder, house settings and catalog package import."""
     with st.sidebar:
         _language(t)
         st.caption(t.t("ui.data_dir", path=str(config.data_dir)))

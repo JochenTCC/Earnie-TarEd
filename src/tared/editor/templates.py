@@ -28,10 +28,7 @@ def _rule(t: Translator, key: str, taken: set[str], spot: bool, base: float, fac
 def rules_for_template(
     name: str, t: Translator, *, kind: str, base_cent: float, taken_ids: set[str] | None = None
 ) -> list[RuleDraft]:
-    """Rows for a template. For spot tariffs the rows are surcharges (value 0 to fill in), otherwise prices.
-
-    ``base_cent`` only seeds the suggested values (a guess the user is expected to correct).
-    """
+    """Rule rows of a quick template: prices seeded from ``base_cent`` [ct/kWh], zero surcharges for spot."""
     taken = set(taken_ids or ())
     spot = kind == "spot"
     if name == "night":

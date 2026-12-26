@@ -1,13 +1,7 @@
 """Grid fee (Netznutzungsentgelt): house-profile selection, grid areas, evaluation.
 
-The house profile's ``netznutzung`` field only selects a grid area and states the house-side metering
-facts. The areas live in tariff-track files: the catalog ``grid_fees.json`` (Earnie shape) and the user
-file ``user_grid_fees.json`` with the same shape and ``user_`` IDs (own work prices, for example the three
-levels of section 14a EnWG module 3). An area has the work price (``base_cent_kwh``, the only part rules
-change), further per-kWh ``components`` (grid loss charge), ``fixed_eur_year`` amounts (grid base fee) and an
-optional ``levy_set``: the national levies of the file's ``levy_sets``, defined once and shared by many areas.
-A catalog area may have several entries of the same ID, each a complete version with ``valid_from`` / ``valid_to``.
-Prices are net: cent/kWh per slot, EUR per year for the fixed amounts (spec section 5a).
+Areas come from the catalog ``grid_fees.json`` and the user file ``user_grid_fees.json`` (``user_`` IDs).
+Prices are net: [ct/kWh] per slot, [EUR per year] for fixed amounts.
 """
 
 from __future__ import annotations
@@ -57,8 +51,8 @@ SKIP_NO_QUARTER_HOUR_METER = "no_quarter_hour_meter"
 USER_PREFIX = "user_"
 CATALOG = "catalog"
 USER = "user"
-GRID_FILE_SHARE = "grid"  # direction name of a grid area in sharing, use reports and the database ID
-GRID_HOLIDAY_MODE = "sunday"  # a holiday counts as a Sunday for grid rules; areas have no own holiday setting
+GRID_FILE_SHARE = "grid"  # direction name of a grid area
+GRID_HOLIDAY_MODE = "sunday"
 
 CONFIG_FIELDS = ("area_id", "power_metering", "quarter_hour_meter", "include_status")
 DOCUMENT_FIELDS = (FORMAT_KEY, "description", "rule_sets", "levy_sets", "areas")
@@ -70,16 +64,12 @@ VALIDITY_FIELDS = ("valid_from", "valid_to")
 LEVY_SET_FIELDS = ("label", "components", "fixed_eur_year", "source", "note")
 COMPONENT_FIELDS = ("id", "label", "cent_kwh", "source", "note")
 FIXED_FIELDS = ("id", "label", "eur_year", "source", "note")
-WORK_PART = "work"  # breakdown key of the work price (base after rules); component IDs must not use it
+WORK_PART = "work"  # breakdown key of the work price
 
 
 @dataclass(frozen=True)
 class GridPart:
-    """A per-kWh component (cent/kWh) or a fixed amount (EUR per year) of an area or its levy set.
-
-    ``by_metering`` maps a metering type to the value; ``None`` means the value is not modeled for that type (for
-    example the grid base fee of metered power, which is a power price per kW): selecting it is an error.
-    """
+    """A component [ct/kWh] or fixed amount [EUR per year] per metering type; ``None`` = not modeled."""
 
     id: str
     label: str
@@ -155,16 +145,16 @@ class GridArea:
     rule_set: str | None
     source: str
     capacity_charges: tuple[CapacityCharge, ...] = ()
-    regions: tuple[str, ...] = ()  # federal states / cantons the area lies in; empty = not narrowed (whole land)
+    regions: tuple[str, ...] = ()  # federal states / cantons; empty = whole land
     operator: str | None = None  # network operator, display only
     components: tuple[GridPart, ...] = ()
     fixed: tuple[GridPart, ...] = ()
     levy_set: str | None = None
-    db_ref: DbRef | None = None  # user areas: the database entry the area was copied from
-    check: CatalogCheck | None = None  # catalog areas of a package: the check the database signed
+    db_ref: DbRef | None = None  # user areas: database entry the area was copied from
+    check: CatalogCheck | None = None  # catalog areas of a package
     valid_from: date | None = None  # first day of this version (house time, first of a month); None = no start
     valid_to: date | None = None  # last day (last of a month); None = no end
-    # All versions of the ID in date order, empty for a single entry; the object itself is the newest version.
+    # all versions in date order, empty for a single entry
     periods: tuple[GridArea, ...] = ()
 
     def at(self, day: date) -> GridArea:
@@ -202,15 +192,7 @@ class SkippedRule:
 
 @dataclass(frozen=True)
 class GridFee:
-    """A resolved grid fee: base work price plus the rules that are in effect.
-
-    ``capacity`` holds the capacity-charge entries in effect (section 5b), ``capacity_skipped`` the entries left
-    out by status (ID to status). ``quarter_hour_meter`` says whether the house can supply the month-to-date peak.
-
-    An area with validity versions carries all of them in ``periods``. ``slot`` and ``work_cent`` pick the version by
-    the slot's local date, and ``capacity`` covers the months of every version. ``base_cent_kwh``, ``rules``,
-    ``components`` and ``fixed`` are those of the newest version: read them from ``at(day)``.
-    """
+    """A resolved grid fee [net]; with validity versions in ``periods``, read values from ``at(day)``."""
 
     area_id: str
     base_cent_kwh: float
@@ -219,11 +201,11 @@ class GridFee:
     capacity: tuple[CapacityCharge, ...] = ()
     capacity_skipped: Mapping[str, str] = field(default_factory=dict)
     quarter_hour_meter: bool = True
-    components: tuple[ResolvedPart, ...] = ()  # cent/kWh next to the work price; rules never change them
-    fixed: tuple[ResolvedPart, ...] = ()  # EUR per year, net; never folded into a slot price
+    components: tuple[ResolvedPart, ...] = ()  # [ct/kWh], net
+    fixed: tuple[ResolvedPart, ...] = ()  # [EUR per year], net
     valid_from: date | None = None
     valid_to: date | None = None
-    periods: tuple[GridFee, ...] = ()  # all versions in date order; empty for an area with a single entry
+    periods: tuple[GridFee, ...] = ()  # all versions in date order; empty for a single entry
 
     @property
     def fixed_eur_year(self) -> float:
@@ -264,7 +246,7 @@ class GridFee:
 
 
 def parse_grid_fee_config(raw: object, label: str = "netznutzung") -> GridFeeConfig:
-    """Validate the house-profile field strictly; ``area_id`` is required (there is no implicit "no fee")."""
+    """Validate the house-profile field; ``area_id`` is required."""
     if raw is None:
         raise missing(f"{label}.area_id")
     data = as_dict(raw, label)
@@ -305,10 +287,6 @@ def _collision(grid_id: str) -> TaredError:
 
 
 def _by_metering(value: object, where: str, *, allow_none: bool) -> dict[str, float | None]:
-    """A value per metering type: one number for both, or ``{unmetered_power, metered_power}`` (both keys).
-
-    With ``allow_none`` a key may be ``null``: not modeled for that metering type (selecting it is an error).
-    """
     if isinstance(value, (int, float)) and not isinstance(value, bool):
         number = get_number({"v": value}, "v", where, minimum=0)
         return dict.fromkeys(METERING, number)
@@ -353,7 +331,6 @@ def _parse_parts(raw: object, where: str, value_key: str, fields: tuple[str, ...
 
 
 def _check_part_ids(parts: tuple[GridPart, ...], where: str) -> None:
-    """IDs of the components and fixed amounts of an area (with its levy set) name the lines of a breakdown."""
     seen: set[str] = set()
     for part in parts:
         if part.id == WORK_PART or part.id in seen:
@@ -374,7 +351,6 @@ def _parse_levy_set(set_id: str, raw: object, where: str) -> LevySet:
 
 
 def _parse_area_regions(data: Mapping[str, Any], land: str, where: str) -> tuple[str, ...]:
-    """``regions``: subdivision codes of the area's land (the house field ``region``); absent = whole land."""
     value = data.get("regions")
     if value is None:
         return ()
@@ -390,7 +366,6 @@ def _parse_area_regions(data: Mapping[str, Any], land: str, where: str) -> tuple
 
 
 def _parse_validity(data: Mapping[str, Any], where: str) -> tuple[date | None, date | None]:
-    """``valid_from`` / ``valid_to``: whole calendar months, because fixed amounts and capacity are billed per month."""
     valid_from, valid_to = get_date(data, "valid_from", where), get_date(data, "valid_to", where)
     if valid_from is not None and valid_from.day != 1:
         raise invalid(f"{where}.valid_from", valid_from.isoformat())
@@ -402,7 +377,6 @@ def _parse_validity(data: Mapping[str, Any], where: str) -> tuple[date | None, d
 
 
 def _within(charge: CapacityCharge, valid_from: date | None, valid_to: date | None) -> CapacityCharge | None:
-    """``charge`` limited to the validity of its area version; ``None`` when the two never meet."""
     starts = [day for day in (charge.valid_from, valid_from) if day is not None]
     ends = [day for day in (charge.valid_to, valid_to) if day is not None]
     start, end = max(starts, default=None), min(ends, default=None)
@@ -446,7 +420,7 @@ def _parse_area(
         data.get("capacity_charges", []), f"{where}.capacity_charges", require_status=require_status
     )
     for index, charge in enumerate(charges):
-        if _within(charge, valid_from, valid_to) is None:  # it could never apply: a wrong date, not a price
+        if _within(charge, valid_from, valid_to) is None:
             raise invalid(f"{where}.capacity_charges[{index}].valid_from", str(charge.valid_from))
     return GridArea(
         id=area_id,
@@ -469,14 +443,9 @@ def _parse_area(
 
 
 def _with_periods(versions: list[GridArea]) -> GridArea:
-    """One area from several validity versions of the same ID: the newest, carrying all of them.
-
-    Only the oldest may have no start; versions must not overlap (``GRID_VALIDITY_OVERLAP``). A gap is allowed and
-    fails only when a slot falls into it. What names the area is the same in every version.
-    """
     area_id = versions[0].id
     if sum(version.valid_from is None for version in versions) > 1:
-        raise _collision(area_id)  # a plain duplicate
+        raise _collision(area_id)
     ordered = sorted(versions, key=lambda item: item.valid_from or date.min)
     for before, after in itertools.pairwise(ordered):
         assert after.valid_from is not None
@@ -491,12 +460,7 @@ def _with_periods(versions: list[GridArea]) -> GridArea:
 
 
 def parse_grid_fee_catalog(doc: object, origin: str = CATALOG, where: str | None = None) -> GridFeeCatalog:
-    """Validate ``grid_fees.json`` (``origin="catalog"``) or ``user_grid_fees.json`` (``origin="user"``).
-
-    Both need a supported ``tariff_format``. Catalog rules and capacity charges need a ``status``; user
-    entries may omit it and then always apply. Area and rule-set IDs follow the ``user_`` prefix rule of their origin; an area may
-    only use a rule set of its own file. Validity dates, and so several versions of one area, are for the catalog only.
-    """
+    """Validated catalog of ``grid_fees.json`` (``origin="catalog"``) or ``user_grid_fees.json`` (``user``)."""
     if origin not in (CATALOG, USER):
         raise invalid("origin", origin)
     where = where or ("grid_fees" if origin == CATALOG else "user_grid_fees")
@@ -527,13 +491,13 @@ def parse_grid_fee_catalog(doc: object, origin: str = CATALOG, where: str | None
         path = f"{where}.areas[{index}]"
         area = _parse_area(item, path, rule_sets, levy_sets, require_status=origin == CATALOG)
         _check_grid_id(area.id, origin)
-        if origin == USER and area.check is not None:  # only the tariff database checks; a copy drops it
+        if origin == USER and area.check is not None:
             raise TaredError(
                 ErrorCode.CHECK_NOT_IN_USER_FILE,
                 f"User grid area '{area.id}' carries a database check; only catalog entries do.",
                 tariff_id=area.id,
             )
-        if origin == CATALOG and area.db_ref is not None:  # a catalog area is a database entry itself
+        if origin == CATALOG and area.db_ref is not None:
             raise invalid(f"{path}.db_ref", item.get("db_ref"))
         if origin == USER:
             for key in VALIDITY_FIELDS:
@@ -620,9 +584,7 @@ def put_user_grid_area(
     rule_sets: Mapping[str, Any] | None = None,
     levy_sets: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """A copy of a user grid document with ``area`` added or replaced (same ID); the result is validated.
-
-    ``rule_sets`` / ``levy_sets`` are added or replaced by ID next to it (the sets the area names)."""
+    """Validated copy of a user grid document with ``area`` (and its sets) added or replaced by ID."""
     result = copy.deepcopy(dict(as_dict(document, "user_grid_fees")))
     area_id = as_dict(area, "user_grid_fees.area").get("id")
     areas = result.get("areas", [])
@@ -646,20 +608,13 @@ def save_user_grid_area(
     rule_sets: Mapping[str, Any] | None = None,
     levy_sets: Mapping[str, Any] | None = None,
 ) -> None:
-    """Add or replace one area (and the sets it names) in ``user_grid_fees.json``; other entries stay untouched.
-
-    A missing file is created with the current ``tariff_format``. The whole file is validated before it is
-    written, so an invalid area or an unmigrated file leaves the file unchanged.
-    """
+    """Add or replace one area (and its sets) in ``user_grid_fees.json``; an invalid result raises, unwritten."""
     document = _read_json(path) if path.exists() else empty_user_grid_document()
     write_json_atomic(path, put_user_grid_area(document, area, rule_sets=rule_sets, levy_sets=levy_sets))
 
 
 def area_document(document: Mapping[str, Any], area_id: str, day: date | None = None) -> dict[str, Any]:
-    """The raw area ``area_id`` of a grid document with the rules of its rule set and its levy set inlined:
-    ``{"area": {...}, "rules": [...], "levies": {...} | None}`` (the input of version and sharing).
-
-    An area with several validity versions needs ``day`` (``GRID_AREA_DAY_MISSING``): the version valid then."""
+    """``{"area", "rules", "levies"}`` of one area, sets inlined; ``day`` picks among validity versions."""
     data = as_dict(document, "grid_fees")
     found = [item for item in data.get("areas") or [] if isinstance(item, dict) and item.get("id") == area_id]
     if not found:
@@ -694,12 +649,7 @@ def inline_area(document: Mapping[str, Any], raw_area: Mapping[str, Any]) -> dic
 
 
 def user_area_entry(entry: Mapping[str, Any], area_id: str) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
-    """An inlined area (``area_document``) as a user area ``area_id`` with its own rule and levy set.
-
-    Returns ``(area, rule_sets, levy_sets)`` for :func:`put_user_grid_area`; the sets are named after the area
-    (``<area_id>`` and ``<area_id>_levies``). ``check``, ``db_ref`` and the validity are dropped; the caller sets
-    ``db_ref``.
-    """
+    """``(area, rule_sets, levy_sets)``: an inlined area as user area ``area_id`` (``user_``) with own sets."""
     if not area_id.startswith(USER_PREFIX):
         raise TaredError(
             ErrorCode.GRID_ID_PREFIX_MISSING, f"User grid ID '{area_id}' must start with '{USER_PREFIX}'.", grid_id=area_id
@@ -738,14 +688,7 @@ def _filter_rules(rules: tuple[Rule, ...], config: GridFeeConfig) -> tuple[list[
 
 
 def resolve_grid_fee(config: GridFeeConfig, catalog: GridFeeCatalog) -> GridFee:
-    """Combine the profile field and the selected area (catalog or user) into an evaluable grid fee.
-
-    The base price comes from the area (by metering type) and the area's rule set applies. Capacity
-    charges are filtered by ``include_status`` like the rules; a missing ``quarter_hour_meter`` never skips one
-    (the operator bills the peak anyway), it only means the house cannot supply the state.
-    Every validity version is resolved; the result is the newest with all of them in ``periods``, and warnings about
-    left-out rules and charges cover all versions.
-    """
+    """The selected area as an evaluable :class:`GridFee` for the house's metering; unknown area raises."""
     if config.area_id not in catalog.areas:
         raise TaredError(
             ErrorCode.GRID_AREA_UNKNOWN, f"Unknown grid area '{config.area_id}'.", area_id=config.area_id
@@ -798,7 +741,6 @@ def _resolve_version(config: GridFeeConfig, catalog: GridFeeCatalog, area: GridA
 
 
 def _resolve_parts(area: GridArea, parts: tuple[GridPart, ...], metering: str) -> tuple[ResolvedPart, ...]:
-    """The values for the house's metering type; one that is not modeled (``null``) is an error, never 0."""
     resolved = []
     for part in parts:
         value = part.by_metering[metering]

@@ -26,13 +26,10 @@ from tared.i18n import Translator
 from tared.ui import state
 from tared.ui.config import UiConfig
 
-# Rejection codes of the server (internal doc catalog-exchange § 2) with a text of their own; any
-# other code is shown as it came.
 REJECT_CODES = ("CONTRIBUTION_FORMAT_UNSUPPORTED", "TARIFF_INVALID", "CONTRIBUTION_INDIVIDUAL", "VERSION_MISMATCH", "MODERATION_REJECTED")
 
 
 def _item(t: Translator, item: ContributionItem, share_default: ShareDefault) -> bool:
-    """Checkbox and, while selected, the exact JSON of one tariff; ``True`` when it is selected."""
     title = f"{t.t(f'ui.direction.{item.direction}')}: {item.label}"
     if item.error is not None:
         st.caption(t.t("ui.share_refused", label=title, message=t.error(item.error)))
@@ -63,10 +60,7 @@ def _reject_reason(t: Translator, code: str | None) -> str:
 
 
 def result_message(t: Translator, chosen: list[ContributionItem], results: list[SendResult]) -> tuple[str, str]:
-    """The notice after sending: the counts, then one line per rejected tariff with the server's reason.
-
-    The kind is ``"warning"`` as soon as one tariff was rejected, else ``"success"``.
-    """
+    """``(message, kind)`` after sending: counts and rejections; kind ``warning`` or ``success``."""
     counts = {status: sum(result.status is status for result in results) for status in SendStatus}
     lines = [
         t.t("ui.share_done", accepted=counts[SendStatus.ACCEPTED], duplicate=counts[SendStatus.DUPLICATE], rejected=counts[SendStatus.REJECTED])
@@ -79,7 +73,6 @@ def result_message(t: Translator, chosen: list[ContributionItem], results: list[
 
 
 def _take_db_refs(config: UiConfig, chosen: list[ContributionItem], results: list[SendResult]) -> None:
-    """An accepted or duplicate tariff now stands for a database entry: it takes the ``db_ref`` the server named."""
     document = read_document(config.user_file)
     for item, result in zip(chosen, results, strict=True):
         if result.db_ref is None:
@@ -95,7 +88,6 @@ def _take_db_refs(config: UiConfig, chosen: list[ContributionItem], results: lis
 
 
 def _grid_items(t: Translator, config: UiConfig) -> list[ContributionItem]:
-    """The house's own grid area, next to the tariffs (stand-alone editor only; a host shares its own way)."""
     if config.host_house is None and state.house().legacy_grid is None and state.house().grid_area_id == HOUSE_GRID_AREA:
         path = config.data_dir / USER_GRID_FILE
         document = json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
@@ -104,17 +96,13 @@ def _grid_items(t: Translator, config: UiConfig) -> list[ContributionItem]:
 
 
 def render(t: Translator, config: UiConfig, share_default: ShareDefault) -> None:
-    """Per saved tariff: include or leave out, the payload preview, and the send button.
-
-    ``share_default`` comes from the embedding program (stand-alone: ``SHARE``, Earnie: ``OPT_IN``). Without a
-    transport in ``config`` sharing is off: the section says so and the send button stays disabled.
-    """
+    """The share section; without a transport in ``config`` sending is disabled."""
     with st.expander(t.t("ui.share_title")):
         st.caption(t.t("ui.share_intro_share" if share_default is ShareDefault.SHARE else "ui.share_intro_opt_in"))
         off = config.contribution_transport is None
         if off:
             off_note = t.warning(TaredWarning(WarningCode.CONTRIBUTION_TRANSPORT_OFF, "No contribution transport configured."))
-            st.caption(f":orange[{off_note}]")  # a caption: the host page shows the section on every run
+            st.caption(f":orange[{off_note}]")
         try:
             items = contribution_items(read_document(config.user_file)) + _grid_items(t, config)
         except TaredError as err:

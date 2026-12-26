@@ -12,7 +12,7 @@ from tared.rules import MODE_ABSOLUTE, MODE_PERCENT_OFF, MODES
 from tared.ui import state
 
 DEFAULT_START, DEFAULT_END = "08:00", "20:00"
-CENT_FORMAT = "%.3f"  # ct/kWh inputs keep three decimals (price sheets list e.g. 0,393 ct/kWh)
+CENT_FORMAT = "%.3f"
 
 
 def _to_time(text: str) -> time:

@@ -1,10 +1,7 @@
-"""Public library API of Earnie-TarEd for Earnie and other callers (``from tared import api``).
+"""Public library API of Earnie-TarEd (``from tared import api``), an import facade of the package.
 
-Only the names in ``__all__`` are covered by ``API_VERSION``; everything else in the package may change
-without notice. A breaking change to a name here raises ``API_VERSION``; additions do not.
-
-The API knows neither the editor UI nor the MQTT publisher. All problems are coded
-:class:`TaredError` (``code`` plus ``params``) or :class:`TaredWarning`; nothing is skipped silently.
+Only the names in ``__all__`` are covered by ``API_VERSION``; a breaking change to one of them raises it.
+Problems are coded :class:`TaredError` (``code`` plus ``params``) or :class:`TaredWarning`.
 """
 
 from __future__ import annotations
@@ -117,7 +114,7 @@ from tared.tariff import (
 )
 from tared.trust import CHECK_STATES, TRUST_LEVELS, check_overdue, trust_level
 
-API_VERSION = 4  # raised on a breaking change to a name in __all__ (2: tariff_format, area_id required; 3: DbRef without database; 4: package tared, TaredError)
+API_VERSION = 4
 
 __all__ = [
     "API_VERSION",
@@ -223,28 +220,17 @@ __all__ = [
 
 
 def load_tariffs(catalog: Path | None, user: Path | None = None) -> TariffSet:
-    """The catalog (``tariffs.json``) and the optional user file (``user_tariffs.json``) as one set.
-
-    A missing user file is no error (no user tariffs yet); a missing catalog file is. Every tariff keeps
-    its origin (``TariffSet.origin[(direction, id)]`` is ``catalog`` or ``user``). The same ID in both
-    files, a wrong ID prefix or an unknown field is a coded error. Both files need ``tariff_format``
-    (``FORMAT_MISSING`` / ``FORMAT_UNSUPPORTED``); a gross tariff without ``vat_percent`` is ``VAT_PERCENT_MISSING``.
-    """
+    """Catalog and optional user file (may be missing) as one ``TariffSet``; coded error on invalid input."""
     return _store.load_tariffs(catalog, user)
 
 
 def load_grid_fee_catalog(path: Path) -> GridFeeCatalog:
-    """The grid-fee catalog (``grid_fees.json``) alone: areas by ID and rule sets."""
+    """The grid-fee catalog ``grid_fees.json`` alone: areas, rule sets and levy sets."""
     return _gridfee.load_grid_fee_catalog(path)
 
 
 def load_grid_fees(catalog: Path | None, user: Path | None = None) -> GridFeeCatalog:
-    """Catalog (``grid_fees.json``) and optional user file (``user_grid_fees.json``) as one view.
-
-    A missing user file means no user areas. ``GridFeeCatalog.origin[area_id]`` is ``catalog`` or ``user``.
-    User IDs (areas and rule sets) start with ``user_``, catalog IDs must not (``GRID_ID_PREFIX_*``); an ID
-    twice is ``GRID_ID_COLLISION``.
-    """
+    """Catalog and optional user grid file as one view; a duplicate ID is ``GRID_ID_COLLISION``."""
     return _gridfee.load_grid_fees(catalog, user)
 
 
@@ -255,20 +241,12 @@ def save_user_grid_area(
     rule_sets: Mapping[str, Any] | None = None,
     levy_sets: Mapping[str, Any] | None = None,
 ) -> None:
-    """Add or replace one area (same ID) in ``user_grid_fees.json``; the file is created if missing.
-
-    ``area`` has the shape of an entry in ``areas`` (see :func:`flat_user_grid_area` for an own flat work
-    price); ``rule_sets`` / ``levy_sets`` (IDs ``user_...``) are added or replaced next to it. The whole file is
-    validated first; on any error it stays unchanged.
-    """
+    """Add or replace one area (and ``user_`` rule/levy sets) in ``user_grid_fees.json``; creates the file."""
     _gridfee.save_user_grid_area(path, area, rule_sets=rule_sets, levy_sets=levy_sets)
 
 
 def market_zone(land: str) -> str:
-    """Bidding zone of a country for the market prices (``AT`` -> ``AT``, ``DE`` -> ``DE-LU``, ``CH`` -> ``CH``).
-
-    Any other country is ``MARKET_ZONE_UNKNOWN``.
-    """
+    """Market bidding zone of ``land`` (AT, DE -> DE-LU, CH); else ``MARKET_ZONE_UNKNOWN``."""
     return zone_for_land(land)
 
 
@@ -283,15 +261,7 @@ def market_live(
     timeout: float = 30,
     now: datetime | None = None,
 ) -> MarketData:
-    """Day-ahead prices of ``zone`` for today and, from the 12:00 publish on, tomorrow (live operation).
-
-    Chain: cache under ``data_dir`` -> ENTSO-E (only with ``entsoe_token``) -> Energy-Charts -> aWATTar
-    (AT and DE-LU only). ``history_days`` (0 to 7) adds that many local days before today to the expected
-    window, e.g. as mirror sources for a forecaster. ``get`` replaces the HTTP call for every source (a
-    caller's own transport, recording or replay); it raises :class:`MarketSourceError` when a source fails,
-    so the chain notes it and asks the next source (any other exception ends the call). A partial answer is ``MarketData.complete == False``
-    with ``MARKET_DATA_INCOMPLETE``; no price at all is ``MARKET_DATA_UNAVAILABLE``.
-    """
+    """Day-ahead prices of ``zone`` (today, tomorrow); ``history_days`` 0..7; ``get`` raises MarketSourceError."""
     if zone not in ZONE_BY_LAND.values():
         raise invalid("zone", zone)
     service = MarketService(
@@ -303,23 +273,12 @@ def market_live(
 def exchange_rates(
     start: datetime, end: datetime, data_dir: Path, tz: ZoneInfo, *, get: HttpGet | None = None, timeout: float = 30, now: datetime | None = None
 ) -> ExchangeRates:
-    """CHF per EUR for every local month of ``[start, end)`` (aware times): monthly means of the Swiss customs office.
-
-    For tariffs with ``price_currency`` CHF that use market prices; pass ``ExchangeRates.rates`` as
-    ``exchange_rates`` to :func:`evaluate` or :func:`tariff_price_series`. A month that has no rate yet takes the
-    last known one (``EXCHANGE_RATE_FALLBACK`` in ``notes``); no rate is ``EXCHANGE_RATE_UNAVAILABLE``.
-    """
+    """CHF per EUR per local month of ``[start, end)`` (aware times), cached under ``data_dir``."""
     return load_exchange_rates(start, end, Path(data_dir), tz, get=get or http_get, timeout=timeout, now=now)
 
 
 def pricing_context(timezone: str, land: str | None = None, region: str | None = None) -> PricingContext:
-    """Pricing context of one house profile, checked up front.
-
-    ``region`` (e.g. ``"9"`` for Vienna, ``"BY"`` for Bavaria) selects the holiday calendar and needs
-    ``land``. An unknown country/region is ``HOLIDAY_REGION_UNKNOWN`` here, not at the first holiday
-    rule. Without a region the context still works; holiday rules then fail with
-    ``HOLIDAY_REGION_MISSING``.
-    """
+    """Pricing context of a house; ``region`` (e.g. ``9``, ``BY``) needs ``land``; unknown region raises."""
     if region and not land:
         raise missing("land")
     ctx = PricingContext(timezone, land, region)

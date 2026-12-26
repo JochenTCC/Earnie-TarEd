@@ -48,7 +48,6 @@ def _covers(raw: Mapping[str, Any], day: date) -> bool:
 
 
 def _current(versions: list[Mapping[str, Any]], day: date) -> Mapping[str, Any]:
-    """Of several validity versions of one ID: the one valid on ``day``, else the newest."""
     for raw in versions:
         if _covers(raw, day):
             return raw
@@ -56,8 +55,7 @@ def _current(versions: list[Mapping[str, Any]], day: date) -> Mapping[str, Any]:
 
 
 def read_catalog(path: Path, today: date | None = None) -> list[CatalogEntry]:
-    """All import and export tariffs of a catalog file, in file order; of an ID with several validity
-    versions only the one valid ``today`` (default: the local date), else the newest."""
+    """Catalog entries, imports then exports, one per ID: the version valid ``today``, else the newest."""
     document = _read(path)
     day = today or date.today()
     entries: list[CatalogEntry] = []
@@ -70,9 +68,7 @@ def read_catalog(path: Path, today: date | None = None) -> list[CatalogEntry]:
 
 
 def catalog_package(path: Path) -> dict[str, Any] | None:
-    """Which catalog package a catalog file came from (root ``package``: ``package_id``, ``issued_at``,
-    ``valid_until``); ``None`` for a catalog that was not imported from a package (the seed). The v1 key
-    ``database`` is not accepted: import a current package (format 2) instead."""
+    """The catalog's root ``package`` info (``package_id``, ``issued_at``, ``valid_until``), or ``None``."""
     package = _read(path).get("package")
     if package is None:
         return None
@@ -104,10 +100,7 @@ def type_key(raw: Mapping[str, Any], direction: str) -> str:
 
 
 def applies_to_house(entry: CatalogEntry, land: str | None, region: str | None) -> bool:
-    """A tariff with ``regions`` applies only there; without, to its whole land.
-
-    ``region`` is the house's; without one (or for a tariff of another land) the regions are not checked.
-    """
+    """True if the entry has no ``regions``, lists the house region, or region/land cannot be compared."""
     return applies_to_region(entry.raw.get("regions"), entry.land, land, region)
 
 
@@ -127,10 +120,7 @@ def filter_entries(
     house_land: str | None,
     house_region: str | None,
 ) -> list[CatalogEntry]:
-    """Entries of ``land`` / ``direction`` / type key ``kind`` (``None`` = any) that apply to the house.
-
-    Sorted by label; without a direction filter all import tariffs come first, then all export tariffs.
-    """
+    """Entries matching the filters (``None`` = any) that apply to the house: imports first, then by label."""
     chosen = [
         entry
         for entry in entries

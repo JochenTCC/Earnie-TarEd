@@ -1,18 +1,4 @@
-"""Day-ahead market prices for arbitrary ranges (simulation, backtesting) with a long-range cache.
-
-Ported from Earnie (``data/live_price_cache.py``, the Energy-Charts part of ``data/data_loader.py``,
-``data/backtesting_prices.py``) without pandas. Differences on purpose:
-
-* Every key is a UTC slot start, from the request to the cache file. Earnie's loader groups naive local times,
-  so the repeated autumn hour loses one of its two hours; here both keep their own four slots.
-* One request and one cache file per UTC calendar month (``<cache_dir>/market_archive/<zone>/YYYY-MM.json``).
-  A month is fetched again only while it is incomplete and could still change; a month that was asked
-  after its prices were final keeps its gaps (reported, never filled).
-* HTTP 429 from Energy-Charts is waited out (``Retry-After`` or a growing pause) and retried.
-* Missing slots are reported (``MARKET_RANGE_INCOMPLETE``) and left out; nothing is carried over.
-
-Only Energy-Charts is asked: it is free and covers the past back to 2015 for AT, DE-LU and CH.
-"""
+"""Day-ahead market prices for arbitrary ranges from Energy-Charts, with a monthly cache."""
 
 from __future__ import annotations
 
@@ -48,19 +34,15 @@ from tared.market.sources import (
 log = logging.getLogger(__name__)
 
 ARCHIVE_DIR = "market_archive"
-MAX_ATTEMPTS = 6  # requests per month when the source keeps answering HTTP 429
-RATE_LIMIT_PAUSE_S = 60.0  # pause after the n-th 429 without Retry-After: n * this
-SETTLED_AFTER = timedelta(days=2)  # Day-Ahead prices of a slot are final at most this long after it
+MAX_ATTEMPTS = 6
+RATE_LIMIT_PAUSE_S = 60.0
+SETTLED_AFTER = timedelta(days=2)
 _DAY = timedelta(days=1)
 
 
 @dataclass(frozen=True)
 class MarketRange:
-    """Prices of one zone for ``[start, end)`` (UTC): cent/kWh per 15-minute slot start (UTC).
-
-    ``missing`` lists the slots without a price (left out of ``prices``); ``notes`` holds the coded warnings
-    (``MARKET_RANGE_INCOMPLETE``, ``MARKET_SOURCE_FAILED``, ``MARKET_CACHE_UNREADABLE``).
-    """
+    """Prices of one zone for ``[start, end)``: [ct/kWh] per 15-minute UTC slot, ``missing`` slots, notes."""
 
     zone: str
     start: datetime
@@ -91,7 +73,6 @@ def _months(start: datetime, end: datetime) -> list[datetime]:
 
 
 def _utc(moment: datetime, name: str) -> datetime:
-    """An aware time in UTC; a naive time has no defined instant here (no house time zone)."""
     if moment.tzinfo is None or moment.utcoffset() is None:
         raise invalid(name, moment.isoformat())
     value = moment.astimezone(UTC)
@@ -152,7 +133,7 @@ class MarketArchive:
             ))  # fmt: skip
         return MarketRange(self.zone, first, last, prices, missing, tuple(notes))
 
-    # -- one month ------------------------------------------------------------------------------
+    # -- one month
 
     def _path(self, month: datetime) -> Path:
         return self.dir / f"{month:%Y-%m}.json"
@@ -163,7 +144,7 @@ class MarketArchive:
         cached = self._read(month, notes)
         if cached and self._settled(cached, month, end, now):
             return cached.prices
-        if month > now + SETTLED_AFTER:  # no Day-Ahead price exists yet
+        if month > now + SETTLED_AFTER:
             return cached.prices if cached else {}
         try:
             fresh = self._fetch(month, end)
@@ -179,10 +160,9 @@ class MarketArchive:
         return merged
 
     def _settled(self, cached: CacheEntry, month: datetime, end: datetime, now: datetime) -> bool:
-        """No reason to ask again: complete, asked after the prices were final, or asked a moment ago."""
         if all(slot in cached.prices for slot in window_slots(month, end)):
             return True
-        asked_after_end = end + SETTLED_AFTER <= cached.checked_at <= now  # a time in the future (clock was set back) does not count
+        asked_after_end = end + SETTLED_AFTER <= cached.checked_at <= now
         return asked_after_end or checked_within(cached.checked_at, now, self.retry)
 
     def _read(self, month: datetime, notes: list[TaredWarning]) -> CacheEntry | None:
@@ -198,7 +178,6 @@ class MarketArchive:
             return None
 
     def _fetch(self, month: datetime, end: datetime) -> Prices:
-        """One Energy-Charts request for the month (one day of margin each side: its dates are local days)."""
         for attempt in range(1, self.max_attempts + 1):
             try:
                 return fetch_energy_charts(self.zone, month - _DAY, end + _DAY, self.get, self.timeout)
@@ -217,11 +196,7 @@ def market_range(zone: str, start: datetime, end: datetime, cache_dir: Path) -> 
 
 
 def known_at(prices: Mapping[datetime, float], moment: datetime, tz: ZoneInfo) -> Prices:
-    """The prices a caller could know at ``moment`` (backtesting, as Earnie's ``build_market_data_as_of``).
-
-    Day-Ahead prices of a day are published at 12:00 local time on the day before: up to that hour the
-    known prices end with today, from it on with tomorrow. Keys are UTC slot starts, as in ``prices``.
-    """
+    """The ``prices`` (UTC slot keys) already published at the aware time ``moment`` for days in ``tz``."""
     if moment.tzinfo is None:
         raise invalid("moment", moment.isoformat())
     last_day = last_day_ahead_date(moment.astimezone(tz))

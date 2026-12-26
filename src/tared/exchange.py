@@ -1,9 +1,6 @@
-"""Exchange with the tariff database server (backlog ``0.1.d``); contract v2: internal doc ``catalog-exchange``.
+"""Exchange with the tariff database server; contract: internal doc ``catalog-exchange``.
 
-Earnie-TarEd computes locally and offline; the server only delivers the catalog package and templates and counts use, so nothing here is on
-the path of a price. Every request goes through :class:`ExchangeClient`; ``TARED_EXCHANGE_OFF=1`` stops all of
-them (``EXCHANGE_OFF``), whatever a host configured. No request carries an installation ID: use is reported per
-tariff under a pseudonym computed here from a secret that never leaves the data folder.
+``TARED_EXCHANGE_OFF=1`` stops every request (``EXCHANGE_OFF``). Requests carry no installation ID.
 """
 
 from __future__ import annotations
@@ -54,7 +51,6 @@ SECRET_FILE = "exchange_secret"
 USER_AGENT = f"Earnie-TarEd/{__version__} (tariff exchange)"
 TIMEOUT_S = 20.0
 MAX_STATUS_ENTRIES = 100
-# Tariff IDs are lower case; grid-area IDs of the seed catalog are like ``AT-VBG`` (0.1.d2 widened the pattern).
 DB_ID = re.compile(r"^[A-Z]{2}/((import|export)/[a-z0-9_]+|grid/[A-Za-z0-9_-]+)$")
 GRID_SUBMIT_ROUTE = "/grid_areas"
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
@@ -67,7 +63,7 @@ class HttpAnswer:
     body: bytes
 
 
-# (method, url, body or None, headers, timeout) -> answer; raises OSError when the server cannot be reached.
+# (method, url, body or None, headers, timeout) -> answer; OSError: server not reachable
 HttpSend = Callable[[str, str, bytes | None, Mapping[str, str], float], HttpAnswer]
 
 
@@ -83,14 +79,14 @@ def urllib_send(method: str, url: str, body: bytes | None, headers: Mapping[str,
 
 @dataclass(frozen=True)
 class ExchangeConfig:
-    """Where the server is. The tariff database is free; no request carries a key."""
+    """Base URL and timeout [s] of the server."""
 
     base_url: str = DEFAULT_BASE_URL
     timeout_s: float = TIMEOUT_S
 
 
 def exchange_off(env: Mapping[str, str] | None = None) -> bool:
-    """The hard off switch: ``TARED_EXCHANGE_OFF=1``. An old ``EDIBERT_*`` variable stops (:mod:`tared.legacy`)."""
+    """True when ``TARED_EXCHANGE_OFF=1``; an ``EDIBERT_*`` variable raises ``LEGACY_ENVIRONMENT``."""
     environment = os.environ if env is None else env
     check_environment(environment)
     return environment.get(ENV_OFF, "") == "1"
@@ -108,7 +104,7 @@ def exchange_config_from_env(env: Mapping[str, str] | None = None) -> ExchangeCo
 class SubmitAnswer:
     status: SendStatus
     code: str | None
-    db_ref: DbRef | None  # for accepted and duplicate: the reference the local tariff takes over
+    db_ref: DbRef | None  # set for accepted and duplicate
 
 
 @dataclass(frozen=True)
@@ -137,8 +133,7 @@ class StatusEntry:
 
 @dataclass(frozen=True)
 class Template:
-    """One version of route 5: a tariff to copy (``tariff`` is the payload tariff, without ``id``), or for
-    ``direction=grid`` a grid area (``grid_area`` is the payload area with its rules and levies, ``tariff`` empty)."""
+    """A template version: ``tariff`` without ``id``, or ``grid_area`` for ``direction=grid``."""
 
     db_id: str
     version: str
@@ -180,7 +175,7 @@ def _check(value: object, pattern: re.Pattern[str], route: str, name: str) -> st
 
 
 class ExchangeClient:
-    """The routes 1 to 5 of the contract. ``send`` is injectable (tests, a host's own HTTP stack)."""
+    """Client of routes 1 to 5 of the contract; ``send`` is injectable."""
 
     def __init__(self, config: ExchangeConfig, send: HttpSend = urllib_send, env: Mapping[str, str] | None = None) -> None:
         self.config = config
@@ -198,7 +193,7 @@ class ExchangeClient:
         url = self.config.base_url.rstrip("/") + PREFIX + route
         try:
             answer = self._send(method, url, data, all_headers, self.config.timeout_s)
-        except (OSError, http.client.HTTPException) as exc:  # also an answer that was cut off
+        except (OSError, http.client.HTTPException) as exc:
             raise TaredError(ErrorCode.EXCHANGE_UNREACHABLE, f"{method} {route}: {exc}", route=route) from exc
         if answer.status < 400:
             return answer
@@ -228,10 +223,7 @@ class ExchangeClient:
             raise _answer_invalid(route, "no JSON body") from exc
 
     def fetch_package(self, known_package_id: str | None = None) -> dict[str, Any] | None:
-        """Route 1: the latest catalog package file; ``None`` when ``known_package_id`` is still the latest.
-
-        The file is returned unchecked; the caller runs ``verify_package`` and the import.
-        """
+        """Latest catalog package, unchecked; ``None`` if ``known_package_id`` is still the latest."""
         headers = {}
         if known_package_id:
             headers["If-None-Match"] = f'"{known_package_id}"'
@@ -245,8 +237,7 @@ class ExchangeClient:
         return document
 
     def submit(self, payload: Mapping[str, Any], db_ref: DbRef | None = None) -> SubmitAnswer:
-        """Route 2 (route 2b ``/grid_areas`` for a grid-area payload): one P6 payload with its version (and
-        ``based_on`` when the entry has a ``db_ref``)."""
+        """Send one tariff or grid-area payload with its version (and ``based_on`` from ``db_ref``)."""
         body = {**payload, "version": payload_version(payload)}
         if db_ref is not None:
             body["based_on"] = db_ref.to_dict()
@@ -264,11 +255,11 @@ class ExchangeClient:
         return SubmitAnswer(status, None, ref)
 
     def report_usage(self, db_id: str, version: str, pseudonym: str) -> None:
-        """Route 3: one entry, one request (never batched; see :func:`plan_usage_reports`)."""
+        """Report the use of one database entry."""
         self._request("POST", "/usage", {"db_id": db_id, "version": version, "pseudonym": pseudonym})
 
     def query_status(self, refs: Sequence[tuple[str, str]]) -> list[StatusEntry]:
-        """Route 4: status of ``(db_id, version)`` pairs, in the same order (asked in chunks of 100)."""
+        """Status of ``(db_id, version)`` pairs, in the same order."""
         result: list[StatusEntry] = []
         for start in range(0, len(refs), MAX_STATUS_ENTRIES):
             chunk = refs[start : start + MAX_STATUS_ENTRIES]
@@ -337,7 +328,6 @@ def _date(value: object) -> date | None:
 
 
 def _template(item: object, direction: str, route: str) -> Template:
-    """One template; its version is recomputed, so a copy never claims a version its prices are not."""
     body_key = "grid_area" if direction == GRID else "tariff"
     if not isinstance(item, dict) or item.get("direction") != direction or not isinstance(item.get(body_key), dict):
         raise _answer_invalid(route, f"template {item!r}")
@@ -364,15 +354,14 @@ def _template(item: object, direction: str, route: str) -> Template:
 
 
 def payload_version(payload: Mapping[str, Any]) -> str:
-    """``tariff_version`` of a P6 payload, or the grid-area version of a grid payload. The payload has no ID; the
-    ID never enters a version."""
+    """Version (SHA-256 hex) of a tariff or grid-area payload."""
     if payload["direction"] == GRID:
         return entry_version(grid_payload_entry(payload["grid_area"]))
     return tariff_version({**payload["tariff"], "id": "shared"}, payload["direction"])
 
 
 class ServerTransport:
-    """The P6 ``ContributionTransport`` that submits to the server (route 2)."""
+    """``ContributionTransport`` that submits to the server."""
 
     def __init__(self, client: ExchangeClient) -> None:
         self.client = client
@@ -382,7 +371,7 @@ class ServerTransport:
         return SendResult(answer.status, answer.code, answer.db_ref)
 
 
-# --- report use -----------------------------------------------------------------------------------------------
+# --- report use
 
 
 def install_secret(data_dir: Path) -> bytes:
@@ -395,7 +384,7 @@ def install_secret(data_dir: Path) -> bytes:
         return bytes.fromhex(text)
     data_dir.mkdir(parents=True, exist_ok=True)
     secret = secrets.token_bytes(32)
-    handle, temp_name = tempfile.mkstemp(dir=data_dir, suffix=".tmp")  # readable by the owner only
+    handle, temp_name = tempfile.mkstemp(dir=data_dir, suffix=".tmp")
     try:
         with os.fdopen(handle, "w", encoding="ascii") as stream:
             stream.write(secret.hex())
@@ -409,17 +398,12 @@ def install_secret(data_dir: Path) -> bytes:
 
 
 def usage_pseudonym(secret: bytes, db_id: str) -> str:
-    """``HMAC-SHA256(secret, db_id)``: stable per tariff, different for every tariff of the installation."""
+    """Pseudonym (hex) of this installation for one ``db_id``, derived from ``secret``."""
     return hmac.new(secret, db_id.encode("utf-8"), hashlib.sha256).hexdigest()
 
 
 def used_ref(raw: Mapping[str, Any], direction: str, from_package: bool) -> DbRef | None:
-    """The database version a tariff in use stands for, or ``None`` when it stands for none.
-
-    A user tariff counts with its ``db_ref`` while its prices are unchanged; a catalog tariff counts when its
-    catalog came from a package (``from_package``). A user tariff with changed prices is a version the
-    database does not know and is not reported.
-    """
+    """Database version a tariff in use stands for (``raw`` entry), or ``None``."""
     tariff = parse_tariff(raw, direction)
     if tariff.db_ref is not None:
         return None if differs_from_db(raw, direction) else tariff.db_ref
@@ -431,12 +415,7 @@ def used_ref(raw: Mapping[str, Any], direction: str, from_package: bool) -> DbRe
 def used_grid_ref(
     document: Mapping[str, Any] | None, area_id: str | None, from_package: bool, day: date | None = None
 ) -> DbRef | None:
-    """The database version the house's grid area stands for (like :func:`used_ref` for a tariff).
-
-    A user area counts with its ``db_ref`` while its prices are unchanged; a catalog area counts when the catalog came
-    from a package. ``document`` is the grid file that holds ``area_id``; ``day`` picks the validity version, and a catalog
-    area that is not valid then stands for none.
-    """
+    """Database version the house's grid area ``area_id`` (on ``day``) stands for, or ``None``."""
     if document is None or area_id is None:
         return None
     if area_id.startswith(USER_PREFIX):

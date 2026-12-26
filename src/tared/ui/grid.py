@@ -1,10 +1,4 @@
-"""Grid-fee section of the stand-alone editor (0.1.d2): choose a catalog area or enter own values.
-
-The section offers the catalog areas of the house's land and region; ``house.json`` stores the chosen ID. Own values
-are the user area ``user_house`` in ``user_grid_fees.json``: work price, time windows (they change the work price
-only), further per-kWh components and fixed yearly amounts. "Copy as own values" takes a catalog area or a shared
-template with its ``db_ref``; the section then says whether the own values still match that database version.
-"""
+"""Grid-fee section of the stand-alone editor: choose a catalog area or enter own values."""
 
 from __future__ import annotations
 
@@ -33,7 +27,7 @@ from tared.trust import trust_level
 from tared.ui import state, widgets
 from tared.ui.config import UiConfig
 
-NONE = ""  # no grid fee
+NONE = ""
 OWN = HOUSE_GRID_AREA
 
 
@@ -55,7 +49,6 @@ def remove_part(parts: list[PartDraft], uid: int) -> None:
 
 
 def _parts(t: Translator, parts: list[PartDraft], name: str, metering: str, unit_key: str) -> None:
-    """Rows of components or fixed amounts: label and the value for the house's metering type."""
     for part in parts:
         left, middle, right = st.columns([4, 3, 1])
         part.label = left.text_input(t.t("ui.grid_part_label"), value=part.label, key=state.grid_key(f"{name}.r{part.uid}.label"))
@@ -65,7 +58,7 @@ def _parts(t: Translator, parts: list[PartDraft], name: str, metering: str, unit
         else:
             new = middle.number_input(t.t(unit_key), min_value=0.0, value=float(value), step=0.01, format="%.4f",
                                       key=state.grid_key(f"{name}.r{part.uid}.value.{metering}"))  # fmt: skip
-            if not part.id:  # a new row: the same value for both metering types until the other one is entered
+            if not part.id:
                 part.values = dict.fromkeys(METERING, new)
             else:
                 part.values[metering] = new
@@ -74,7 +67,6 @@ def _parts(t: Translator, parts: list[PartDraft], name: str, metering: str, unit
 
 
 def _summary(t: Translator, resolved: GridFee, today: date) -> None:
-    """The prices valid today (net), and those of the next change the catalog knows."""
     st.code("\n".join(_price_lines(t, resolved.at(today))), language=None)
     coming = resolved.next_version(today)
     if coming is not None and coming.valid_from is not None:
@@ -83,7 +75,6 @@ def _summary(t: Translator, resolved: GridFee, today: date) -> None:
 
 
 def _price_lines(t: Translator, fee: GridFee) -> list[str]:
-    """Work price, components and fixed amounts of one version of the grid fee (net)."""
     lines = [t.t("ui.grid_sum_work", cent=t.number(fee.base_cent_kwh))]
     lines += [t.t("ui.grid_sum_component", label=part.label, cent=t.number(part.value)) for part in fee.components]
     lines += [t.t("ui.grid_sum_fixed", label=part.label, eur=t.number(part.value, 2)) for part in fee.fixed]
@@ -106,7 +97,7 @@ def _origin(t: Translator, draft: GridDraft) -> None:
     try:
         same = entry_version(draft.entry()) == ref.get("version")
     except TaredError:
-        return  # the values do not validate yet; the save button shows the error
+        return
     key = "ui.grid_db_same" if same else "ui.grid_db_differs"
     st.caption(t.t(key, db_id=ref.get("id", ""), version=str(ref.get("version", ""))[:12]))
 
@@ -135,7 +126,6 @@ def _own(t: Translator, config: UiConfig, metering: str) -> None:
 
 
 def _templates(t: Translator, config: UiConfig, land: str) -> None:
-    """Shared grid areas nobody checked yet (route 5, ``direction=grid``): opt-in, copy as own values only."""
     if config.exchange is None:
         return
     if not st.checkbox(t.t("ui.grid_templates_opt_in"), value=False, key=state.k("grid.templates.opt_in")):
@@ -169,7 +159,7 @@ def _templates(t: Translator, config: UiConfig, land: str) -> None:
 def _options(grids: GridFeeCatalog, land: str, region: str | None, current: str | None) -> list[str]:
     matching = [area.id for area in grids.areas_for(land, region) if grids.origin.get(area.id) == CATALOG]
     if current and current not in (NONE, OWN) and current not in matching and current in grids.areas:
-        matching.append(current)  # keep the saved choice visible after the house moved
+        matching.append(current)
     return [NONE, *matching, OWN]
 
 

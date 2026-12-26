@@ -1,16 +1,4 @@
-"""Price forecast beyond the known Day-Ahead prices: the forecaster interface and the free methods.
-
-A forecaster only supplies market prices; the tariff rules are applied to them as for real prices and
-the result is marked ``forecast``. The library takes a forecaster *object*: a caller such as Earnie
-hands in its own model directly, no key involved. Built in (free):
-
-* ``mirror``: the price of the same time of day on an earlier day, up to 7 days back, as in Earnie
-  (``missing_price_strategy: mirror``).
-* ``hold``: the last known price stays constant.
-
-Plug-ins from installed packages and their key belong to the product layer
-(:mod:`tared.publish.forecasters`), never to the library.
-"""
+"""Price forecast beyond the known day-ahead prices: forecaster interface and ``mirror`` and ``hold``."""
 
 from __future__ import annotations
 
@@ -53,7 +41,7 @@ class HoldLastForecaster:
 
 
 class MirrorForecaster:
-    """The price of the same local time of day on the nearest earlier day that has one (up to 7 days back)."""
+    """The price of the same local time of day on a recent earlier day; slots without one are left out."""
 
     def __init__(self, tz: ZoneInfo) -> None:
         self.tz = tz
@@ -67,7 +55,7 @@ class MirrorForecaster:
                 if earlier in known:
                     result[slot] = known[earlier]
                     break
-        return result  # slots without a mirror source are left out, never guessed
+        return result
 
 
 def builtin_forecaster(method: str, tz: ZoneInfo) -> Forecaster:
