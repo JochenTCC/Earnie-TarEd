@@ -7,11 +7,12 @@ import os
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from datetime import time as day_time
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from tared.capacity import charge_for_month
 from tared.editor.house import HouseSettings, load_house, load_house_grids
 from tared.errors import ErrorCode, TaredError, TaredWarning, WarningCode
 from tared.exchange import ExchangeClient, exchange_config_from_env
@@ -45,7 +46,7 @@ from tared.series import (
     tariff_price_series,
 )
 from tared.store import TariffSet, load_tariffs
-from tared.tariff import CHF, IMPORT, Tariff
+from tared.tariff import CHF, IMPORT, Tariff, version_at
 
 log = logging.getLogger(__name__)
 
@@ -133,7 +134,7 @@ class Publisher:
         """The catalog exchange jobs that are due; after a package import the tariffs are loaded again."""
         if self.exchange is None:
             return
-        tick = self.exchange.tick(now)
+        tick = self.exchange.tick(now, now.astimezone(self.tz).date())
         report.notes.extend(tick.notes)
         if tick.imported and self.reload is not None:
             self._take(self.reload())
@@ -182,6 +183,19 @@ class Publisher:
     def _slots_known(self, data: MarketData, start: datetime, end: datetime) -> bool:
         return all(slot in data.prices for slot in window_slots(start, end))
 
+    def _valid_on(self, tariff: Tariff, day: date) -> bool:
+        """Whether tariff, grid area and capacity charge have a version for ``day``. On the last valid day today is
+        still published, with ``tomorrow_valid`` false; the next day the tariff goes offline."""
+        try:
+            version_at(tariff, day)
+            if self.grid_fee is not None and tariff.direction == IMPORT:
+                self.grid_fee.at(day)
+                charge_for_month(self.grid_fee.capacity, day, self.grid_fee.area_id)
+        except TaredError as err:
+            log.warning("Tariff %s has no prices for %s: %s", tariff.id, day, err)
+            return False
+        return True
+
     def _points(self, tariff: Tariff, local: datetime, data: MarketData | None) -> tuple[tuple[PricePoint, ...], bool]:
         day0 = _midnight(local.date(), self.tz)
         day1 = _midnight(local.date() + timedelta(days=1), self.tz)
@@ -192,6 +206,8 @@ class Publisher:
         if tariff.uses_market_price_on(day1.date()):
             tomorrow_valid = data is not None and self._slots_known(data, day1, day2)
             end = day2 if tomorrow_valid else day1
+        if not self._valid_on(tariff, day1.date()):
+            end, tomorrow_valid = day1, False
         series = tariff_price_series(
             tariff, self.ctx, day0, end,
             resolution_min=self.config.resolution_min,

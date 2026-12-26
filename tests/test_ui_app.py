@@ -278,7 +278,8 @@ def test_grid_area_shows_the_version_of_today_and_the_next_change(data_dir, tmp_
     today = date.today()
     first = date(today.year + 1, 1, 1)
     old = {**copy.deepcopy(DOC["areas"][0]), "valid_to": date(today.year, 12, 31).isoformat()}
-    new = {**copy.deepcopy(DOC["areas"][0]), "valid_from": first.isoformat(), "base_cent_kwh": {"unmetered_power": 9.0, "metered_power": 9.0}}
+    new = {**copy.deepcopy(DOC["areas"][0]), "valid_from": first.isoformat(), "base_cent_kwh": {"unmetered_power": 9.0, "metered_power": 9.0},
+           "components": [{"id": "grid_loss", "label": "Grid loss", "cent_kwh": 0.7}]}  # fmt: skip
     catalog = tmp_path / "catalog" / "tariffs.json"
     catalog.parent.mkdir()
     catalog.write_text(json.dumps({"tariff_format": 1, "import_tariffs": [], "export_tariffs": []}), encoding="utf-8")
@@ -288,7 +289,9 @@ def test_grid_area_shows_the_version_of_today_and_the_next_change(data_dir, tmp_
     (data_dir / "house.json").write_text(json.dumps({"land": "AT", "region": "8", "grid_area_id": "AT-Q"}), encoding="utf-8")
     app = start("en")
     assert any("Work price: 5" in block.value for block in app.code)
-    assert any(f"Next change on {first.isoformat()}: work price 9" in item.value for item in app.caption)
+    assert any(f"Next change on {first.isoformat()}" in item.value for item in app.caption)
+    (coming,) = [block.value for block in app.code if "Work price: 9" in block.value]
+    assert "Grid loss: 0.7" in coming  # a component that changes is shown too
     app.button(key="grid.copy.AT-Q").click().run()
     app.button(key="grid.save").click().run()
     assert not app.exception

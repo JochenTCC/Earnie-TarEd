@@ -35,7 +35,7 @@ from tared.publish.exchange_command import house_grid_ref
 from tared.publish.exchange_jobs import CatalogExchange
 from tared.report import grid_fixed_lines
 from tared.series import grid_fixed_block, tariff_price_series
-from tared.tariff import IMPORT, evaluate, parse_tariff
+from tared.tariff import EXPORT, IMPORT, evaluate, parse_tariff
 
 VIENNA = PricingContext("Europe/Vienna", "AT", "8")
 JUNE, JULY = date(2027, 6, 30), date(2027, 7, 1)
@@ -345,3 +345,92 @@ def test_package_import_sees_a_change_in_any_version():
 
 def test_catalog_origin_is_kept():
     assert parse_grid_fee_catalog(dated()).origin == {"AT-Q": CATALOG}
+
+
+# --- found by the code review of 2026-12-26 --------------------------------------------------------------------------
+
+
+def test_invoice_bands_of_an_export_tariff_ignore_the_validity_of_the_grid_area():
+    export = parse_tariff({"id": "user_out", "type": "fixed", "supplier_id": "user_x", "land": "AT", "k_push_cent": 5.0,
+                           "vat_percent": 0}, EXPORT)  # fmt: skip
+    fee = resolved(dated(change=("2027-01-01", "2027-06-30", "2027-07-01", None)))
+    assert [band.cent for band in invoice_bands(export, VIENNA, date(2026, 12, 1), grid_fee=fee)] == [5.0]
+
+
+def test_capacity_command_refuses_a_month_without_a_version(tmp_path, capsys):
+    grid, house = tmp_path / "grid.json", tmp_path / "house_grid.json"
+    grid.write_text(json.dumps(dated(change=("2027-01-01", "2027-05-31", "2027-07-01", None))), encoding="utf-8")
+    house.write_text(json.dumps({"area_id": "AT-Q"}), encoding="utf-8")
+    command = ["capacity", "--tz", "Europe/Vienna", "--grid-fee", str(house), "--grid-catalog", str(grid), "--month"]
+    assert main([*command, "2027-05"]) == 0
+    for month in ("2026-12", "2027-06"):
+        assert main([*command, month]) == 2
+        assert "no price version valid" in capsys.readouterr().err
+
+
+def published_house(tmp_path, doc, **tariff_fields):
+    save_house(tmp_path / "house.json", HouseSettings(timezone="Europe/Vienna", land="AT", region="8", grid_area_id="AT-Q"))
+    own = {**NET, "id": "user_fix", "label": "Fix", **tariff_fields}
+    (tmp_path / "user_tariffs.json").write_text(
+        json.dumps({"tariff_format": 1, "import_tariffs": [own], "export_tariffs": []}), encoding="utf-8")  # fmt: skip
+    config = {"mqtt": {"host": "broker.local", "base_topic": "tared"}, "tariffs": [{"id": "user_fix"}]}
+    (tmp_path / "publish.json").write_text(json.dumps(config), encoding="utf-8")
+    link = FakeLink()
+    return build_publisher(tmp_path, catalog=catalog_files(tmp_path, doc), link_factory=lambda _: link, get=FakeWeb(), env={}), link
+
+
+@pytest.mark.parametrize(("doc", "tariff_fields"), [
+    (dated(change=(None, "2027-05-31", "2027-06-01", "2027-06-30")), {}),  # the area ends
+    (dated({"capacity_charges": [charge("old", 100)]}), {}),  # no capacity charge known from tomorrow on
+    (DOC, {"valid_to": "2027-06-30"}),  # the tariff ends
+])  # fmt: skip
+def test_the_last_valid_day_is_published_without_tomorrow(tmp_path, doc, tariff_fields):
+    publisher, link = published_house(tmp_path, doc, **tariff_fields)
+    assert publisher.run_cycle(datetime(2027, 6, 30, 10, tzinfo=UTC)).offline == []
+    attributes = link.attributes("user_fix")
+    assert (len(attributes["raw_today"]), attributes["raw_tomorrow"], attributes["tomorrow_valid"]) == (96, [], False)
+    offline = publisher.run_cycle(datetime(2027, 7, 1, 10, tzinfo=UTC)).offline
+    assert [name for name, _ in offline] == ["user_fix"]  # never priced with the old version
+
+
+def month_jobs(tmp_path, refs):
+    return CatalogExchange(
+        ExchangeClient(ExchangeConfig("http://x"), send=None, env={}),
+        ExchangeSettings(report_use=False, status=False, packages=False), tmp_path, None, (), refs,
+    )  # fmt: skip
+
+
+def test_the_reference_follows_the_month_of_the_house_not_utc(tmp_path):
+    versions = iter(["old", "new"])
+    jobs = month_jobs(tmp_path, lambda: {TariffRef("AT-Q", "grid"): next(versions)})
+    jobs.tick(datetime(2027, 6, 30, 21, 45, tzinfo=UTC), JUNE)
+    assert list(jobs.refs.values()) == ["old"]
+    jobs.tick(datetime(2027, 6, 30, 22, 15, tzinfo=UTC), JULY)  # 00:15 in Vienna
+    assert list(jobs.refs.values()) == ["new"]
+
+
+def test_a_broken_grid_file_at_the_month_change_does_not_stop_the_publisher(tmp_path):
+    save_house(tmp_path / "house.json", HouseSettings(timezone="Europe/Vienna", land="AT", region="8", grid_area_id="AT-Q"))
+    catalog = catalog_files(tmp_path)
+
+    def refs():
+        ref, db_ref = house_grid_ref(tmp_path, catalog, True)
+        return {ref: db_ref}
+
+    jobs = month_jobs(tmp_path, refs)
+    before = dict(jobs.refs)
+    jobs.tick(datetime(2027, 6, 30, 12, tzinfo=UTC))
+    (catalog.parent / "grid_fees.json").write_text("{ broken", encoding="utf-8")
+    result = jobs.tick(datetime(2027, 7, 1, 12, tzinfo=UTC))
+    assert jobs.refs == before and [note.params["code"] for note in result.notes] == [ErrorCode.FILE_INVALID]
+
+
+def test_malformed_regions_and_a_spaced_id_are_coded_or_accepted(tmp_path):
+    doc = copy.deepcopy(DOC)
+    doc["areas"][0]["regions"] = [{}]
+    assert error_of(parse_grid_fee_catalog, doc).code == ErrorCode.VALUE_INVALID
+    doc = copy.deepcopy(DOC)
+    doc["areas"][0]["id"] = "AT-Q "
+    path = tmp_path / "grid.json"
+    path.write_text(json.dumps(doc), encoding="utf-8")
+    assert main(["grid", "check", str(path)]) == 0

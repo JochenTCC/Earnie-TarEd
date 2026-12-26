@@ -450,7 +450,7 @@
   "ui.grid_sum_fixed": "Fixed: {label}: {eur} EUR/year",
   "ui.grid_sum_fixed_total": "Fixed amounts in total: {eur} EUR/year (net)",
   "ui.grid_sum_rules": "Time windows on the work price: {rules}",
-  "ui.grid_next_change": "Next change on {date}: work price {cent} ct/kWh, fixed amounts {eur} EUR/year (net).",
+  "ui.grid_next_change": "Next change on {date}, prices from then on:",
   "ui.grid_db_same": "Same values as database entry {db_id} (version {version}).",
   "ui.grid_db_differs": "Differs from database entry {db_id} (version {version}).",
   "ui.grid_user_file_invalid": "{path} cannot be read; fix or remove the file.",

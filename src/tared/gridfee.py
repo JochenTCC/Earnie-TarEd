@@ -378,7 +378,9 @@ def _parse_area_regions(data: Mapping[str, Any], land: str, where: str) -> tuple
     value = data.get("regions")
     if value is None:
         return ()
-    if not isinstance(value, list) or not value or len(set(value)) != len(value):
+    if not isinstance(value, list) or not value or not all(isinstance(code, str) for code in value):
+        raise invalid(f"{where}.regions", value)
+    if len(set(value)) != len(value):
         raise invalid(f"{where}.regions", value)
     known = region_codes(land)
     for code in value:

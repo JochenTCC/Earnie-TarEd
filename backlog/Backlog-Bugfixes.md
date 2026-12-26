@@ -31,6 +31,7 @@ Fix is implemented and committed, acceptance (real tariff check, Home Assistant 
 ## New Bugs (do not remove - even if empty)
 
 - [ ] **A tariff ID with a space at its end gets past the import's collision check** *(found 2026-12-26 in the review of Earnie's pin raise, reproduced at library level; not fixed; older than `v0.1.21`)* — with `user_x` saved, importing `"id": "user_x "` reports no collision and writes a second entry; the parser strips the ID, so the whole file then fails with `ID_COLLISION`. `editor/userstore.py` (`_item`, `save_user_tariff`) compares the raw IDs. **Fix:** strip the ID on import and save, with a regression test.
+- [ ] **A package import whose grid area does not fit the house ends the publisher** *(found 2026-12-26 in the review of DatedGrid P1, by reading, not reproduced; older than `v0.1.21`; not fixed)* — after an import `Publisher._exchange` loads tariffs and grid area again without catching errors. An imported area without a value for the house's metering (`GRID_METERING_NOT_MODELED`), or without the chosen area, ends `run_forever` instead of taking the tariffs offline.
 - [ ] **Overview shows CHF tariffs under a EUR heading** *(found 2026-12-23 in a code review; not fixed)* — with an Austrian and a Swiss tariff selected, the column "Grundgebühr EUR/Monat" (`ui.ov.col.monthly_fee`) lists francs, and the comparison chart draws Rappen and EUR cents on one ct/kWh axis (`editor/comparison.py`, `day_curves`).
 
 

@@ -74,8 +74,16 @@ def _parts(t: Translator, parts: list[PartDraft], name: str, metering: str, unit
 
 
 def _summary(t: Translator, resolved: GridFee, today: date) -> None:
-    """Work price, components and fixed amounts valid today (net), and the next change the catalog knows."""
-    fee = resolved.at(today)
+    """The prices valid today (net), and those of the next change the catalog knows."""
+    st.code("\n".join(_price_lines(t, resolved.at(today))), language=None)
+    coming = resolved.next_version(today)
+    if coming is not None and coming.valid_from is not None:
+        st.caption(t.t("ui.grid_next_change", date=coming.valid_from.isoformat()))
+        st.code("\n".join(_price_lines(t, coming)), language=None)
+
+
+def _price_lines(t: Translator, fee: GridFee) -> list[str]:
+    """Work price, components and fixed amounts of one version of the grid fee (net)."""
     lines = [t.t("ui.grid_sum_work", cent=t.number(fee.base_cent_kwh))]
     lines += [t.t("ui.grid_sum_component", label=part.label, cent=t.number(part.value)) for part in fee.components]
     lines += [t.t("ui.grid_sum_fixed", label=part.label, eur=t.number(part.value, 2)) for part in fee.fixed]
@@ -83,11 +91,7 @@ def _summary(t: Translator, resolved: GridFee, today: date) -> None:
         lines.append(t.t("ui.grid_sum_fixed_total", eur=t.number(fee.fixed_eur_year, 2)))
     if fee.rules:
         lines.append(t.t("ui.grid_sum_rules", rules=", ".join(rule.label or rule.id for rule in fee.rules)))
-    st.code("\n".join(lines), language=None)
-    coming = resolved.next_version(today)
-    if coming is not None and coming.valid_from is not None:
-        st.caption(t.t("ui.grid_next_change", date=coming.valid_from.isoformat(), cent=t.number(coming.base_cent_kwh),
-                       eur=t.number(coming.fixed_eur_year, 2)))  # fmt: skip
+    return lines
 
 
 def _copy(draft: GridDraft) -> None:

@@ -266,6 +266,7 @@ def run_capacity(args: argparse.Namespace, t: Translator) -> tuple[list[str], li
     grid_fee = resolve_grid_fee(load_grid_fee_config(args.grid_fee), load_grid_fees(args.grid_catalog, args.user_grid_fees))
     notes = [t.warning(item) for item in check_grid_fee(grid_fee)]
     month = _parse_month(args.month)
+    grid_fee.at(month)  # a month without a version is an error, not "no capacity charge"
     charge = charge_for_month(grid_fee.capacity, month, grid_fee.area_id)
     if charge is None:
         return [t.t("cli.capacity_none", area_id=grid_fee.area_id, month=args.month)], notes
@@ -334,7 +335,7 @@ def run_grid_check(args: argparse.Namespace, t: Translator) -> list[str]:
     catalog = parse_grid_fee_catalog(document, CATALOG, str(args.file))
     lines = []
     for raw, version in grid_document_versions(document):
-        area_id = raw["id"]
+        area_id = raw["id"].strip()  # as the parser reads it
         area = next(
             item for item in catalog.areas[area_id].periods or (catalog.areas[area_id],)
             if item.valid_from == get_date(raw, "valid_from", area_id)

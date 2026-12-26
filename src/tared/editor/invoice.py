@@ -80,8 +80,9 @@ def invoice_bands(
     ``market_cent`` is the month's average market price and is needed for spot tariffs, in the
     tariff's currency.
     """
-    grid_fee = None if grid_fee is None else grid_fee.at(month)  # versions change at the start of a month only
-    grid_labels = {} if grid_fee is None or tariff.direction == EXPORT else {rule.id: rule.label for rule in grid_fee.rules}
+    if grid_fee is not None:  # versions change at the start of a month only; an export tariff has no grid fee
+        grid_fee = None if tariff.direction == EXPORT else grid_fee.at(month)
+    grid_labels = {} if grid_fee is None else {rule.id: rule.label for rule in grid_fee.rules}
     most = (len(tariff.rules) + 1) * (len(grid_labels) + 1)
     found: dict[tuple[str | None, str | None], Band] = {}
     starts = _window_starts((*tariff.rules, *(grid_fee.rules if grid_fee is not None and grid_labels else ())))
