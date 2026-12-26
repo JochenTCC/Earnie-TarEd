@@ -1,5 +1,6 @@
 """The Streamlit editor, tested headless with Streamlit's AppTest."""
 
+import copy
 import json
 from datetime import date
 from pathlib import Path
@@ -269,6 +270,30 @@ def test_catalog_grid_area_is_offered_by_region_and_copied_as_own_values(data_di
     grids = json.loads((data_dir / "user_grid_fees.json").read_text(encoding="utf-8"))
     assert grids["areas"][0]["db_ref"]["id"] == "AT/grid/AT-Q"
     assert grids["levy_sets"]["user_house_levies"]["fixed_eur_year"][0]["eur_year"] == 20.0
+
+
+def test_grid_area_shows_the_version_of_today_and_the_next_change(data_dir, tmp_path, monkeypatch):
+    from test_grid_areas import DOC
+
+    today = date.today()
+    first = date(today.year + 1, 1, 1)
+    old = {**copy.deepcopy(DOC["areas"][0]), "valid_to": date(today.year, 12, 31).isoformat()}
+    new = {**copy.deepcopy(DOC["areas"][0]), "valid_from": first.isoformat(), "base_cent_kwh": {"unmetered_power": 9.0, "metered_power": 9.0}}
+    catalog = tmp_path / "catalog" / "tariffs.json"
+    catalog.parent.mkdir()
+    catalog.write_text(json.dumps({"tariff_format": 1, "import_tariffs": [], "export_tariffs": []}), encoding="utf-8")
+    (catalog.parent / "grid_fees.json").write_text(json.dumps({**DOC, "areas": [old, new]}), encoding="utf-8")
+    monkeypatch.setenv(ENV_CATALOG, str(catalog))
+    data_dir.mkdir(parents=True, exist_ok=True)
+    (data_dir / "house.json").write_text(json.dumps({"land": "AT", "region": "8", "grid_area_id": "AT-Q"}), encoding="utf-8")
+    app = start("en")
+    assert any("Work price: 5" in block.value for block in app.code)
+    assert any(f"Next change on {first.isoformat()}: work price 9" in item.value for item in app.caption)
+    app.button(key="grid.copy.AT-Q").click().run()
+    app.button(key="grid.save").click().run()
+    assert not app.exception
+    (area,) = json.loads((data_dir / "user_grid_fees.json").read_text(encoding="utf-8"))["areas"]
+    assert area["base_cent_kwh"]["unmetered_power"] == 5.0 and "valid_to" not in area
 
 
 def test_old_house_grid_fee_goes_through_the_migration_gate(data_dir):

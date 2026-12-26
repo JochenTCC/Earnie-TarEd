@@ -88,7 +88,7 @@ def house_grid_ref(data_dir: Path, catalog: Path | None, from_package: bool) -> 
     if not path.exists():
         return None
     document = json.loads(path.read_text(encoding="utf-8"))
-    ref = used_grid_ref(document, area_id, from_package)
+    ref = used_grid_ref(document, area_id, from_package, datetime.now(house.context().tz).date())
     return None if ref is None else (TariffRef(area_id, GRID), ref)
 
 

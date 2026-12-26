@@ -122,9 +122,7 @@ def plan_package_import(
             package_rows = package.tariffs.get(key)
             package_table = {_month_key(row): row["tariff_cent_kwh"] for row in package_rows or []}
             conflicts += _conflicts(f"{ROOT}/{key}", {_month_key(row): row["tariff_cent_kwh"] for row in value}, package_table)
-    old_areas = {str(area.get("id")): area for area in (local_grid_fees or {}).get("areas") or []}
-    new_areas = {str(area.get("id")): area for area in package.grid_fees.get("areas") or []}
-    changes += _changes(GRID, old_areas, new_areas)
+    changes += _changes(GRID, _grouped(local_grid_fees, "areas"), _grouped(package.grid_fees, "areas"))
     changes += _changes(RULE_SET, (local_grid_fees or {}).get("rule_sets") or {}, package.grid_fees.get("rule_sets") or {})
     changes += _changes(LEVY_SET, (local_grid_fees or {}).get("levy_sets") or {}, package.grid_fees.get("levy_sets") or {})
     return ImportPlan(package, tuple(changes), tuple(sorted(conflicts, key=lambda item: item.key)))

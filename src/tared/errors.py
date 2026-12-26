@@ -23,6 +23,9 @@ class ErrorCode(StrEnum):
     UNSUPPORTED_FEATURE = "UNSUPPORTED_FEATURE"  # params: feature, tariff_id
     RULE_VALUE_MISSING = "RULE_VALUE_MISSING"  # params: rule_id
     GRID_AREA_UNKNOWN = "GRID_AREA_UNKNOWN"  # params: area_id
+    GRID_AREA_DAY_MISSING = "GRID_AREA_DAY_MISSING"  # params: area_id
+    GRID_AREA_NOT_VALID = "GRID_AREA_NOT_VALID"  # params: area_id, date
+    GRID_VALIDITY_OVERLAP = "GRID_VALIDITY_OVERLAP"  # params: area_id
     GRID_METERING_NOT_MODELED = "GRID_METERING_NOT_MODELED"  # params: area_id, item_id, power_metering
     GRID_MONTHLY_FEE_LEGACY = "GRID_MONTHLY_FEE_LEGACY"  # params: tariff_id
     GRID_MONTHLY_FEE_AMBIGUOUS = "GRID_MONTHLY_FEE_AMBIGUOUS"  # params: tariff_ids, values

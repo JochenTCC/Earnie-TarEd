@@ -80,6 +80,7 @@ def invoice_bands(
     ``market_cent`` is the month's average market price and is needed for spot tariffs, in the
     tariff's currency.
     """
+    grid_fee = None if grid_fee is None else grid_fee.at(month)  # versions change at the start of a month only
     grid_labels = {} if grid_fee is None or tariff.direction == EXPORT else {rule.id: rule.label for rule in grid_fee.rules}
     most = (len(tariff.rules) + 1) * (len(grid_labels) + 1)
     found: dict[tuple[str | None, str | None], Band] = {}
@@ -106,11 +107,11 @@ def monthly_fees_eur(tariff: Tariff) -> float:
     return total if tariff.prices_include_vat else total * (1.0 + tariff.vat_percent / 100.0)
 
 
-def grid_fixed_month_eur(tariff: Tariff, grid_fee: GridFee | None) -> float:
-    """One twelfth of the grid area's fixed yearly amounts (net) with the tariff's VAT, as on the invoice."""
+def grid_fixed_month_eur(tariff: Tariff, grid_fee: GridFee | None, month: date) -> float:
+    """One twelfth of the grid area's fixed yearly amounts (net) in ``month`` with the tariff's VAT, as on the invoice."""
     if grid_fee is None or tariff.direction == EXPORT:
         return 0.0
-    return grid_fee.fixed_eur_year / 12.0 * (1.0 + tariff.vat_percent / 100.0)
+    return grid_fee.at(month).fixed_eur_year / 12.0 * (1.0 + tariff.vat_percent / 100.0)
 
 
 def invoice_check(
@@ -133,7 +134,7 @@ def invoice_check(
             raise invalid(f"kwh_by_band.{band_id}", band_id)
     energy = sum(kwh * bands[band_id].cent / 100.0 for band_id, kwh in kwh_by_band.items())
     fees = monthly_fees_eur(tariff)
-    grid_fixed = grid_fixed_month_eur(tariff, grid_fee)
+    grid_fixed = grid_fixed_month_eur(tariff, grid_fee, month)
     expected = energy + fees + grid_fixed
     deviation = (expected - invoice_eur) / invoice_eur * 100.0
     return InvoiceCheck(

@@ -56,6 +56,8 @@ The grid operator's fee is the same for every tariff, whatever the supplier. Set
 - **further charges per kWh**, for example the grid loss charge,
 - **fixed yearly amounts** in EUR per year, for example the grid base fee; they are never added to the price per kWh.
 
+A catalog area can already hold prices for a later date. Earnie-TarEd shows the prices valid today and the next change, and switches on that date by itself; own values have no dates and stay as you entered them.
+
 **Copy as own values** takes a catalog area (or a shared grid area, after you switched them on) as the start of your own values; Earnie-TarEd then says whether your values still match that database entry. The **metering of the grid connection** (house settings) selects the values: households usually have unmetered power. If an area has no value for your metering, Earnie-TarEd says so instead of using 0.
 
 All grid prices are net: with a net tariff they are added before VAT, with a gross tariff they get the tariff's VAT rate. Click **Save grid fee** to keep the choice: `house.json` stores the chosen area, your own values are in `user_grid_fees.json`.

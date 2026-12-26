@@ -25,6 +25,7 @@ from tared.fileformat import GRID_CATALOG_FILE, USER_GRID_FILE, write_json_atomi
 from tared.gridfee import (
     METERING,
     USER,
+    VALIDITY_FIELDS,
     GridFee,
     GridFeeCatalog,
     area_document,
@@ -210,9 +211,9 @@ class GridDraft:
 
     @classmethod
     def from_entry(cls, entry: Mapping[str, Any]) -> GridDraft:
-        """From an inlined area (``gridfee.area_document``)."""
+        """From an inlined area (``gridfee.area_document``); own values have no validity dates."""
         area = dict(entry["area"])
-        known = {"id", "base_cent_kwh", "rule_set", "levy_set", "components", "fixed_eur_year", "check"}
+        known = {"id", "base_cent_kwh", "rule_set", "levy_set", "components", "fixed_eur_year", "check", *VALIDITY_FIELDS}
         return cls(
             base={key: float(value) for key, value in dict(area.get("base_cent_kwh") or {}).items()},
             rules=[RuleDraft.from_raw(item) for item in entry.get("rules") or []],

@@ -18,7 +18,13 @@ from typing import Any
 from tared._fields import as_dict, get_str, missing
 from tared.errors import ErrorCode, TaredError
 from tared.fileformat import FORMAT_KEY, TARIFF_FORMAT
-from tared.gridfee import USER, area_document, parse_grid_fee_catalog
+from tared.gridfee import (
+    USER,
+    VALIDITY_FIELDS,
+    area_document,
+    inline_area,
+    parse_grid_fee_catalog,
+)
 from tared.rules import Rule
 from tared.store import USER_PREFIX
 from tared.tariff import EXPORT, IMPORT, Tariff, parse_tariff
@@ -144,12 +150,13 @@ def entry_version(entry: Mapping[str, Any]) -> str:
     """Version of an inlined grid area (``gridfee.area_document``): SHA-256 (hex) over the **parsed** prices: land,
     work price, rules of its rule set (as for tariffs, without ``id``, ``label``, ``source``, ``note``), components,
     fixed amounts and capacity charges (without their names), and the levies of its levy set. So a copy under another
-    ID or set name, or saved unchanged by the editor, keeps the version, and every price change makes a new one."""
+    ID or set name, or saved unchanged by the editor, keeps the version, and every price change makes a new one.
+    ``valid_from`` / ``valid_to`` of the area do not count: a copy has none, and ending a version is no price change."""
     area = dict(as_dict(entry.get("area"), "area"))
     rules, levies = list(entry.get("rules") or []), entry.get("levies")
     probe_id = "user_probe"  # IDs never enter a version; validated as a user area (rule statuses optional)
     document: dict[str, Any] = {FORMAT_KEY: TARIFF_FORMAT, "rule_sets": {}, "levy_sets": {}, "areas": []}
-    probe = {key: value for key, value in area.items() if key not in ("rule_set", "levy_set", "db_ref", "check", "id")}
+    probe = {key: value for key, value in area.items() if key not in ("rule_set", "levy_set", "db_ref", "check", "id", *VALIDITY_FIELDS)}
     probe["id"] = probe_id
     if rules:
         document["rule_sets"][probe_id] = rules
@@ -184,15 +191,16 @@ def grid_area_version(area: Mapping[str, Any], rule_sets: Mapping[str, Any], lev
     return entry_version(area_document(document, str(area.get("id"))))
 
 
-def grid_document_versions(document: Mapping[str, Any]) -> dict[str, str]:
-    """``{area id: version}`` of every area of a grid document."""
+def grid_document_versions(document: Mapping[str, Any]) -> list[tuple[dict[str, Any], str]]:
+    """``(raw area, version)`` of every area entry of a grid document, each validity version on its own."""
     data = as_dict(document, "grid_fees")
-    return {str(area.get("id")): entry_version(area_document(data, str(area.get("id")))) for area in data.get("areas") or []}
+    return [(area, entry_version(inline_area(data, area))) for area in data.get("areas") or []]
 
 
-def grid_db_ref_for(document: Mapping[str, Any], area_id: str) -> dict[str, str]:
-    """The ``db_ref`` a copy of the catalog grid area ``area_id`` carries: database ID and version."""
-    entry = area_document(document, area_id)
+def grid_db_ref_for(document: Mapping[str, Any], area_id: str, day: date | None = None) -> dict[str, str]:
+    """The ``db_ref`` a copy of the catalog grid area ``area_id`` carries: database ID and version (of the entry valid
+    on ``day``, needed when the area has several)."""
+    entry = area_document(document, area_id, day)
     return {"id": grid_area_identity(entry["area"]), "version": entry_version(entry)}
 
 

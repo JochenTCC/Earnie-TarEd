@@ -161,12 +161,26 @@ class CatalogExchange:
         self.state = load_state(self.state_path)
         self._refs = refs
         self.refs: dict[TariffRef, DbRef] = dict(refs())  # database version of each published tariff
+        self._refs_month: tuple[int, int] | None = None  # month (UTC) of the last tick, see _refresh_refs
         self.checks: dict[tuple[str, str], CatalogCheck] = self._catalog_checks()
 
     # -- one tick ---------------------------------------------------------------------------------
 
+    def _refresh_refs(self, now: datetime, result: TickResult) -> None:
+        """A new month may start another validity version of the grid area: its database version is read again."""
+        month = (now.astimezone(UTC).year, now.astimezone(UTC).month)
+        if self._refs_month not in (None, month):
+            try:
+                self.refs = dict(self._refs())
+            except TaredError as err:
+                log.warning("The database versions in use cannot be read again: %s", err)
+                result.notes.append(_job_failed(JOB_REPORT, err))
+                return  # tried again at the next tick
+        self._refs_month = month
+
     def tick(self, now: datetime) -> TickResult:
         result = TickResult()
+        self._refresh_refs(now, result)
         jobs = (
             (self.settings.packages, JOB_PACKAGE, self._packages),
             (self.settings.status, JOB_STATUS, self._status),

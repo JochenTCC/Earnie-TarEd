@@ -57,6 +57,8 @@ Das Netzentgelt des Netzbetreibers ist für alle Tarife gleich, egal welcher Str
 - **weitere Bestandteile je kWh**, z. B. das Netzverlustentgelt,
 - **Fixbeträge je Jahr** in EUR pro Jahr, z. B. die Netz-Grundpauschale; sie werden nie auf den Preis je kWh aufgeschlagen.
 
+Ein Katalog-Netzgebiet kann schon Preise für ein späteres Datum enthalten. Earnie-TarEd zeigt die heute gültigen Preise und die nächste Änderung und stellt an diesem Tag von selbst um; eigene Werte haben kein Datum und bleiben, wie du sie eingetragen hast.
+
 **Als eigene Werte übernehmen** nimmt ein Katalog-Netzgebiet (oder ein geteiltes Netzgebiet, nachdem du sie eingeschaltet hast) als Ausgangspunkt deiner eigenen Werte; Earnie-TarEd zeigt dann, ob deine Werte noch dem Datenbankeintrag entsprechen. Die **Messart des Netzanschlusses** (Haus-Einstellungen) wählt die Werte aus: Haushalte haben meist nicht gemessene Leistung. Hat ein Netzgebiet für deine Messart keinen Wert, sagt Earnie-TarEd das, statt 0 zu verwenden.
 
 Alle Netzpreise sind netto: Bei einem Nettotarif werden sie vor der USt addiert, bei einem Bruttotarif bekommen sie den USt-Satz des Tarifs. Mit **Netzentgelt speichern** bleibt die Wahl erhalten: `house.json` speichert das gewählte Netzgebiet, deine eigenen Werte stehen in `user_grid_fees.json`.

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from tared._fields import invalid
@@ -236,17 +236,24 @@ def tariff_price_series(
         capacity = tuple(capacity_block(grid_fee.capacity, grid_fee.area_id, capacity_state, ctx, start, end))
     return PriceSeries(
         tariff.id, tariff.direction, resolution_min, points, tuple(notes), capacity,
-        grid_fixed_block(grid_fee) if grid_fee is not None and tariff.direction == IMPORT else None,
+        grid_fixed_block(grid_fee, local_start.date()) if grid_fee is not None and tariff.direction == IMPORT else None,
     )  # fmt: skip
 
 
-def grid_fixed_block(grid_fee: GridFee) -> dict[str, Any] | None:
-    """The fixed yearly amounts of the grid area as a separate block (net, EUR per year); ``None`` without any."""
-    if not grid_fee.fixed:
+def grid_fixed_block(grid_fee: GridFee, day: date) -> dict[str, Any] | None:
+    """The fixed yearly amounts of the grid area as a separate block (net, EUR per year); ``None`` without any.
+
+    They are those of the version valid on ``day``. A version with an end names it in ``valid_to``, so a reader sees
+    that a longer range needs the next one."""
+    version = grid_fee.at(day)
+    if not version.fixed:
         return None
-    return {
-        "area_id": grid_fee.area_id,
+    block = {
+        "area_id": version.area_id,
         "unit": "EUR per year, net",
-        "total_eur_year": round(grid_fee.fixed_eur_year, 2),
-        "items": [{"id": part.id, "label": part.label, "eur_year": part.value} for part in grid_fee.fixed],
+        "total_eur_year": round(version.fixed_eur_year, 2),
+        "items": [{"id": part.id, "label": part.label, "eur_year": part.value} for part in version.fixed],
     }
+    if version.valid_to is not None:
+        block["valid_to"] = version.valid_to.isoformat()
+    return block

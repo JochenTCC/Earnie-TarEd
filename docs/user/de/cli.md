@@ -26,7 +26,7 @@ python -m tared series --tariff examples/spot_evening_surcharge_cap.json \
 
 Ein Netzgebiet kann neben dem Arbeitspreis weitere Bestandteile je kWh und Fixbeträge je Jahr haben; `price` zeigt die Bestandteile des Netzentgelts und die Fixbeträge (netto, EUR pro Jahr) unter dem Preis des Zeitpunkts, nie darin.
 
-Für Betreiber einer Tarifdatenbank: `python -m tared grid check DATEI [--require-check]` prüft eine Katalog-Netzentgeltdatei wie beim Laden und listet jedes Netzgebiet mit Datenbank-ID, Version, Prüfung und den Fixbeträgen je Messart (`–`, wo ein Wert nicht abgebildet ist); `--require-check` schlägt bei einem Netzgebiet ohne Prüfung fehl.
+Für Betreiber einer Tarifdatenbank: `python -m tared grid check DATEI [--require-check]` prüft eine Katalog-Netzentgeltdatei wie beim Laden und listet jedes Netzgebiet mit Datenbank-ID, Version, Prüfung und den Fixbeträgen je Messart (`–`, wo ein Wert nicht abgebildet ist); ein Netzgebiet mit mehreren Preisversionen steht je Version einmal in der Liste, mit ihren Daten; `--require-check` schlägt bei einem Netzgebiet ohne Prüfung fehl.
 
 Mit `--grid-fee house_grid.json` wird ein Netzentgelt eingerechnet. Die Datei enthält das Objekt `netznutzung` des Hausprofils, das per `area_id` einen Netzbereich auswählt (siehe `examples/netznutzung_modul3_example.json`). Der Bereich kommt aus `--grid-catalog grid_fees.json` (Katalog-Netzbereiche) oder `--user-grid-fees user_grid_fees.json` (eigene Netzbereiche, IDs beginnen mit `user_`, siehe `examples/grid_fee_modul3_example.json`); beide Angaben sind kombinierbar. Ein unbekannter Netzbereich bricht den Befehl mit einem Fehler ab.
 

@@ -2,6 +2,17 @@
 
 Archive of completed work. Open todos → [Backlog.md](Backlog.md) · Bugfixes → [Backlog-Bugfixes.md](Backlog-Bugfixes.md).
 
+### DatedGrid P1 — validity versions of a grid area (2026-12-26)
+
+- [x] **DatedGrid P1 — Validity versions of a grid area** `[feat]` *(epic **DatedGrid**; decided 2026-12-26, maintainer; needed by Earnie 2.9, before 2027-07-01)*: a catalog area may appear several times with the same ID, each entry a complete version with `valid_from` / `valid_to` and its own levy set (like tariffs, spec section 4a), so decided prices can be stored ahead of their date. Reason: Kärnten and Klagenfurt change on 2027-07-01, Salzburg on 2027-10-01 (SNE-T-V 2027 § 5 (2)).
+  - Rules: no overlap; a day in a gap is an error, never the neighbour's value; versions start and end on month boundaries (fixed amounts and capacity charges are billed per month); the first may have no start, the last no end; label, land, regions and operator are equal in all versions. Files without dates stay valid, `tariff_format` stays 1.
+  - Work: parser and overlap check; the resolved `GridFee` picks the version per slot by local date; a lookup by day for fixed amounts, editor summary, invoice check (invoice month) and publisher (today); `area_document` can name a version (today it takes the first entry of an ID); the editor shows the version valid today and the next change; copying as own values takes today's version without dates; spec.
+  - **Note:** older readers reject `valid_from` on an area as an unknown field and then load no grid catalog at all. A catalog package may carry versions only when every receiver can read them; how the server knows that is open.
+  - **Done:** existing files price as before; tests for the change at midnight (06-30/07-01, 12-31/01-01), gap and overlap.
+  - **Not in scope:** versions in the user files (separate item in the backlog, "Tariffs that change over time").
+  - **Result (2026-12-26):** built as described; spec section 5a *Validity versions of a grid area*, tests `tests/test_grid_validity.py` and one editor test. New errors `GRID_AREA_NOT_VALID`, `GRID_AREA_DAY_MISSING`, `GRID_VALIDITY_OVERLAP`. The dates are not part of the version of an area, so a copy without dates still matches its database entry. A running publisher reads the database version of the area again when a month begins. Not released; needs a version and the pin in Earnie (P3).
+  - **Note:** a version that drops the capacity charge of the one before it is `CAPACITY_CHARGE_MISSING` for its months, not zero.
+
 ### Editor: "Public holidays count" only for deviating tariffs (2026-12-25)
 
 - [x] **"Feiertage zählen" in step 4 only for a tariff that differs from the default** *(minor improvement; decided 2026-12-25 by the maintainer: hide, not remove)*: new tariffs and tariffs with the default (a holiday counts like a Sunday) no longer show the field; a tariff with `treat_as` `weekday` or `own`, for example after an import, still shows it and can be changed. File format and prices are unchanged. Code: `_holiday_mode_field` in `src/tared/ui/steps.py`; user manual `editor.md` (en, de). Tests: `tests/test_ui_editing.py::test_holiday_field_is_hidden_for_a_tariff_with_the_default`, `::test_holiday_field_is_shown_and_editable_for_a_deviating_tariff`.

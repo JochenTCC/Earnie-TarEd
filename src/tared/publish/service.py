@@ -159,7 +159,7 @@ class Publisher:
             currency=tariff.price_currency,
             forecast_method=self._forecast_label() if forecast else None,
             catalog=self.exchange.status_block(ref, local.date()) if self.exchange else None,
-            grid_fixed=grid_fixed_block(self.grid_fee) if self.grid_fee is not None and tariff.direction == IMPORT else None,
+            grid_fixed=grid_fixed_block(self.grid_fee, local.date()) if self.grid_fee is not None and tariff.direction == IMPORT else None,
         )  # fmt: skip
         self._put(ref, "state", payloads.state_payload(payloads.current_point(points, local)))
         self._put(ref, "attributes", payloads.encode(body))
