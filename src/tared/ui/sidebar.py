@@ -6,7 +6,7 @@ import streamlit as st
 
 from tared.context import region_codes
 from tared.editor.house import COMMON_TIMEZONES, LANDS, save_house
-from tared.editor.model import TariffDraft, validate
+from tared.editor.model import TariffDraft, Validation, validate
 from tared.editor.userstore import (
     parse_import_text,
     read_document,
@@ -131,11 +131,18 @@ def _leave(action: tuple) -> None:
         _perform(action)
 
 
+def _leave_problem(t: Translator, config: UiConfig, draft: TariffDraft, validation: Validation) -> str | None:
+    """Why the open draft cannot be saved: an error of the parser or a refusal of the host."""
+    if validation.error is not None:
+        return t.error(validation.error)
+    return config.save_refusal(draft.direction, validation.raw)
+
+
 def _save_and_leave(t: Translator, config: UiConfig, action: tuple) -> None:
     draft = state.draft()
     assert draft is not None
     validation = validate(draft, user_tariff_ids(config.user_file)[draft.direction])
-    if not validation.ok:  # the prompt offers saving only for a valid draft
+    if _leave_problem(t, config, draft, validation) is not None:  # the prompt offers saving only without one
         raise ValueError("Save-and-leave on a draft that does not validate.")
     preview.store(t, config, draft, validation)
     _perform(action)
@@ -148,17 +155,18 @@ def _leave_prompt(t: Translator, config: UiConfig) -> None:
     if action is None or draft is None:
         return
     validation = validate(draft, user_tariff_ids(config.user_file)[draft.direction])
+    problem = _leave_problem(t, config, draft, validation)
     with st.container(border=True):
         st.warning(t.t("ui.leave_unsaved", label=draft.label or "–"))
         save, discard, cancel = st.columns(3)
         save.button(
-            t.t("ui.leave_save"), key=state.k("leave.save"), type="primary", disabled=not validation.ok,
+            t.t("ui.leave_save"), key=state.k("leave.save"), type="primary", disabled=problem is not None,
             on_click=state.bound(_save_and_leave), args=(t, config, action), width="stretch",
         )  # fmt: skip
         discard.button(t.t("ui.leave_discard"), key=state.k("leave.discard"), on_click=state.bound(_perform), args=(action,), width="stretch")
         cancel.button(t.t("ui.leave_cancel"), key=state.k("leave.cancel"), on_click=state.bound(state.set_pending_leave), args=(None,), width="stretch")
-        if not validation.ok:
-            st.caption(t.t("ui.leave_invalid", message=t.error(validation.error)))  # type: ignore[arg-type]
+        if problem is not None:
+            st.caption(t.t("ui.leave_invalid", message=problem))
 
 
 def show_notice() -> None:
@@ -201,7 +209,7 @@ def _import(t: Translator, config: UiConfig) -> None:
             return
         chosen = []
         for number, item in enumerate(items):
-            chosen.extend(_import_item(t, item, number))
+            chosen.extend(_import_item(t, config, item, number))
         if st.button(t.t("ui.import_add"), key=state.k("import.add"), disabled=not chosen):
             for item in chosen:
                 save_user_tariff(config.user_file, item.raw, item.direction)
@@ -211,10 +219,14 @@ def _import(t: Translator, config: UiConfig) -> None:
             st.rerun()
 
 
-def _import_item(t: Translator, item, number: int) -> list:
+def _import_item(t: Translator, config: UiConfig, item, number: int) -> list:
     name = item.raw.get("id", "?")
     if item.error is not None:
         st.error(t.t("ui.import_error", tariff_id=name, message=t.error(item.error)))
+        return []
+    refusal = config.save_refusal(item.direction, item.raw)
+    if refusal is not None:
+        st.error(t.t("ui.import_error", tariff_id=name, message=refusal))
         return []
     if item.renamed_from:
         st.info(t.t("ui.import_renamed", old=item.renamed_from, new=name))

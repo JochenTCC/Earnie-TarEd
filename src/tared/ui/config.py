@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from tared.context import PricingContext
 from tared.gridfee import GridFee
@@ -38,6 +38,8 @@ class UiConfig:
 
     ``delete_guard(direction, tariff_id)``: a warning text when deleting that user tariff needs a
     confirmation (e.g. the host's scenarios that use it), or ``None`` to delete right away.
+    ``save_guard(direction, raw)``: a text when the host cannot use that tariff entry; it is shown as an error and the
+    tariff is not written. ``None`` allows saving.
     ``on_change(action, direction, tariff_id)``: called after the editor wrote ``user_tariffs.json``
     (``action`` is ``"save"`` or ``"delete"``), before the page reruns.
     ``contribution_transport``: sends shared tariffs to the tariff database; ``None`` = no endpoint configured,
@@ -55,10 +57,15 @@ class UiConfig:
     on_change: Callable[[str, str, str], None] | None = None
     contribution_transport: ContributionTransport | None = None
     exchange: ExchangeClient | None = None
+    save_guard: Callable[[str, Mapping[str, Any]], str | None] | None = None
 
     @property
     def user_file(self) -> Path:
         return self.data_dir / "user_tariffs.json"
+
+    def save_refusal(self, direction: str, raw: Mapping[str, Any]) -> str | None:
+        """Why the host refuses to have this tariff saved, or ``None``."""
+        return None if self.save_guard is None else self.save_guard(direction, raw)
 
     @property
     def house_file(self) -> Path:

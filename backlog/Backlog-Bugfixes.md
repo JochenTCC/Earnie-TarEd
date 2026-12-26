@@ -25,6 +25,8 @@ Fix is implemented and committed, acceptance (real tariff check, Home Assistant 
 
 - [ ] **Invoice check ignores the time windows of the grid fee** *(found 2026-12-25 in the Earnie code review; fixed 2026-12-26, not released)* — in areas with the reduced summer midday rate a correct invoice from April to September showed a deviation, because the bands followed the tariff rules only. `editor/invoice.py::invoice_bands` now splits them by tariff rule and grid fee rule (`Band.rule_id`, `Band.grid_label`), one more field in months with a window. Tests: `tests/test_invoice_grid_window_regression.py`.
   - **Acceptance:** a real summer invoice from an area with the midday rate shows no deviation.
+- [ ] **The embedded editor saves tariffs its host cannot load** *(found 2026-12-25 in the Earnie code review; fixed 2026-12-26, not released)* — Earnie rejects monthly rates of 0 and below, the editor saved them. New optional hook `UiConfig.save_guard`: the host's text is shown and nothing is written (save, prompt for unsaved changes, JSON import, copy of several tariffs). Stand-alone nothing changes. Tests: `tests/test_save_guard_regression.py`.
+  - **Acceptance:** on Earnie's *Tarife* page a new monthly feed-in tariff with 0.0 has no save button and names the month. Needs a release and Earnie's pin raise.
 
 ## New Bugs (do not remove - even if empty)
 

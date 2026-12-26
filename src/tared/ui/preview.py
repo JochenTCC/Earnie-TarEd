@@ -155,6 +155,10 @@ def store(t: Translator, config: UiConfig, draft: TariffDraft, validation: Valid
 
 
 def _save(t: Translator, draft: TariffDraft, validation: Validation, config: UiConfig) -> None:
+    refusal = config.save_refusal(draft.direction, validation.raw)
+    if refusal is not None:
+        st.error(refusal)
+        return
     if st.button(t.t("ui.save"), type="primary", key=state.k("ui.save")):
         store(t, config, draft, validation)
         st.rerun()

@@ -194,6 +194,10 @@ def _copy(t: Translator, config: UiConfig, direction: str, chosen: list[Overview
     if len(made) == 1:
         leave(("copy", made[0], direction))
         return
+    refusals = [text for raw in made if (text := config.save_refusal(direction, raw)) is not None]
+    if refusals:  # none is saved: half a selection would be hard to see through
+        state.notify("\n\n".join(refusals), "error")
+        return
     for raw in made:
         save_user_tariff(config.user_file, raw, direction)
         if config.on_change is not None:
