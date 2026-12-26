@@ -22,7 +22,7 @@ import sys
 from datetime import date, datetime
 from pathlib import Path
 
-from tared._fields import invalid, missing
+from tared._fields import get_date, invalid, missing
 from tared.capacity import (
     CapacityState,
     capacity_charge_eur,
@@ -209,7 +209,7 @@ def run_price(args: argparse.Namespace, t: Translator) -> list[str]:
     slot = _parse_time(args.at, "--at")
     assert slot is not None
     result = evaluate(tariff, slot, ctx, args.epex, grid_fee, exchange_rates=_exchange_rates(args.eur_chf, slot, slot))
-    return price_lines(t, tariff, result, ctx.to_local(slot), args.tz) + grid_fixed_lines(t, grid_fee if tariff.direction == "import" else None)
+    return price_lines(t, tariff, result, ctx.to_local(slot), args.tz) + grid_fixed_lines(t, grid_fee if tariff.direction == "import" else None, ctx.to_local(slot).date())
 
 
 def _series_lines(t: Translator, series: PriceSeries) -> list[str]:
@@ -266,6 +266,7 @@ def run_capacity(args: argparse.Namespace, t: Translator) -> tuple[list[str], li
     grid_fee = resolve_grid_fee(load_grid_fee_config(args.grid_fee), load_grid_fees(args.grid_catalog, args.user_grid_fees))
     notes = [t.warning(item) for item in check_grid_fee(grid_fee)]
     month = _parse_month(args.month)
+    grid_fee.at(month)  # a month without a version is an error, not "no capacity charge"
     charge = charge_for_month(grid_fee.capacity, month, grid_fee.area_id)
     if charge is None:
         return [t.t("cli.capacity_none", area_id=grid_fee.area_id, month=args.month)], notes
@@ -332,16 +333,22 @@ def run_grid_check(args: argparse.Namespace, t: Translator) -> list[str]:
     except (OSError, ValueError) as exc:
         raise TaredError(ErrorCode.FILE_INVALID, f"Cannot read file '{args.file}': {exc}", path=str(args.file)) from exc
     catalog = parse_grid_fee_catalog(document, CATALOG, str(args.file))
-    versions = grid_document_versions(document)
     lines = []
-    for area_id, area in catalog.areas.items():
-        raw = next(item for item in document["areas"] if item.get("id") == area_id)
+    for raw, version in grid_document_versions(document):
+        area_id = raw["id"].strip()  # as the parser reads it
+        area = next(
+            item for item in catalog.areas[area_id].periods or (catalog.areas[area_id],)
+            if item.valid_from == get_date(raw, "valid_from", area_id)
+        )  # fmt: skip
         if args.require_check and area.check is None:
             raise TaredError(
                 ErrorCode.PACKAGE_ENTRY_UNCHECKED, f"Grid area '{area_id}' has no check.", tariff_id=area_id
             )
         check = t.t("cli.grid_check_unchecked") if area.check is None else f"{area.check.state} {area.check.checked_at.isoformat()}"
-        lines.append(t.t("cli.grid_check_area", db_id=grid_area_identity(raw), version=versions[area_id][:12], label=area.label, check=check))
+        label = area.label
+        if area.valid_from or area.valid_to:
+            label += f" ({raw.get('valid_from') or ''} – {raw.get('valid_to') or ''})"
+        lines.append(t.t("cli.grid_check_area", db_id=grid_area_identity(raw), version=version[:12], label=label, check=check))
         levies = catalog.levy_sets.get(area.levy_set) if area.levy_set else None
         parts = area.fixed + (levies.fixed if levies else ())
         for metering in METERING:

@@ -108,7 +108,7 @@ def _probe(t: Translator, tariff: Tariff, ctx: PricingContext, grid_fee: GridFee
     slot = datetime.combine(day, moment)
     result = evaluate(tariff, slot, ctx, epex, grid_fee, market_currency=tariff.price_currency)
     lines = price_lines(t, tariff, result, ctx.to_local(slot), ctx.timezone)
-    lines += grid_fixed_lines(t, grid_fee if tariff.direction == IMPORT else None)
+    lines += grid_fixed_lines(t, grid_fee if tariff.direction == IMPORT else None, ctx.to_local(slot).date())
     st.code("\n".join(lines), language=None)
     for note in result.warnings:
         st.warning(t.warning(note))

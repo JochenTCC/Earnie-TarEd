@@ -60,4 +60,4 @@ Spec: [`docs/spec/tariff-format.md`](../docs/spec/tariff-format.md)
 - [ ] Output formats for evcc, EMHASS, Predbat; price source from a Home Assistant entity (I3b)
 - [ ] Import adapters: open-energy-tariffs, SmartGridready dynamic tariff (CH)
 - [ ] DE grid-fee catalog (depends on data source and license)
-- [ ] Tariffs that change over time (new prices from a date): several validity versions of one user tariff
+- [ ] Tariffs that change over time (new prices from a date): several validity versions of one user tariff and of one user grid area

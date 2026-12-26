@@ -25,7 +25,7 @@ python -m tared series --tariff examples/spot_evening_surcharge_cap.json \
 
 A grid area can carry further charges per kWh and fixed yearly amounts next to the work price; `price` prints the parts of the grid fee and the fixed amounts (net, EUR per year) below the slot price, never inside it.
 
-For the operator of a tariff database: `python -m tared grid check FILE [--require-check]` checks a catalog grid file like a load and lists each area with database ID, version, check and the fixed amounts per metering type (`–` where a value is not modeled); `--require-check` fails for an area without a check.
+For the operator of a tariff database: `python -m tared grid check FILE [--require-check]` checks a catalog grid file like a load and lists each area with database ID, version, check and the fixed amounts per metering type (`–` where a value is not modeled); an area with several price versions is listed once per version, with its dates; `--require-check` fails for an area without a check.
 
 Add `--grid-fee house_grid.json` to include a grid fee. The file holds the `netznutzung` object of the house profile, which selects a grid area by `area_id` (see `examples/netznutzung_modul3_example.json`). The area comes from `--grid-catalog grid_fees.json` (catalog areas) or `--user-grid-fees user_grid_fees.json` (own areas with IDs starting with `user_`, see `examples/grid_fee_modul3_example.json`); both may be given. An unknown area stops the command with an error.
 

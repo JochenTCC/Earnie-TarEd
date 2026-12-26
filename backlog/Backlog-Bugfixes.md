@@ -20,13 +20,15 @@ Fix is implemented and committed, acceptance (real tariff check, Home Assistant 
   - **Acceptance:** stop the MQTT broker for half an hour while the publisher runs: it goes on, and the sensors have the current price after the restart of the broker.
 - [ ] **Swiss tariffs mix CHF and EUR** *(found 2026-12-19 while entering Swiss tariffs; fixed 2026-12-23, not released)* — market prices (EUR) were added to a CHF tariff one to one. They are now converted with the monthly mean rate of the Swiss customs office BAZG; a missing rate is an error, a month without a rate yet takes the last known one with a warning. A tariff with `land: CH` and no `currency` counts as CHF.
   - **Acceptance:** a real LKWfree invoice month matches. Earnie needs a change with the new version.
-- [ ] **Invoice check ignores the time windows of the grid fee** *(found 2026-12-25 in the Earnie code review; fixed 2026-12-26, not released)* — in areas with the reduced summer midday rate a correct invoice from April to September showed a deviation; months with a window have one more field now.
+- [ ] **Invoice check ignores the time windows of the grid fee** *(found 2026-12-25 in the Earnie code review; fixed 2026-12-26, released in `v0.1.21`)* — in areas with the reduced summer midday rate a correct invoice from April to September showed a deviation; months with a window have one more field now.
   - **Acceptance:** a real summer invoice from an area with the midday rate shows no deviation.
-- [ ] **The embedded editor saves tariffs its host cannot load** *(found 2026-12-25 in the Earnie code review; fixed 2026-12-26, not released)* — Earnie rejects monthly rates of 0 and below, the editor saved them. It now shows the reason and writes nothing.
-  - **Acceptance:** on Earnie's *Tarife* page a new monthly feed-in tariff with 0.0 has no save button and names the month. Needs a release and Earnie's pin raise.
+- [ ] **The embedded editor saves tariffs its host cannot load** *(found 2026-12-25 in the Earnie code review; fixed 2026-12-26, released in `v0.1.21`)* — Earnie rejects monthly rates of 0 and below, the editor saved them. It now shows the reason and writes nothing.
+  - **Acceptance:** on Earnie's *Tarife* page a new monthly feed-in tariff with 0.0 has no save button and names the month. Needs Earnie's pin raise to `v0.1.21`.
 
 ## New Bugs (do not remove - even if empty)
 
+- [ ] **A tariff ID with a space at its end gets past the import's collision check** *(found 2026-12-26 in a review; not fixed; older than `v0.1.21`)* — importing such an ID next to the same one without the space writes a second entry, and the whole file then fails to load with `ID_COLLISION`.
+- [ ] **A package import whose grid area does not fit the house ends the publisher** *(found 2026-12-26 in a review, by reading, not reproduced; older than `v0.1.21`; not fixed)* — the publisher stops instead of taking the tariffs offline.
 - [ ] **Overview shows CHF tariffs under a EUR heading** *(found 2026-12-23 in a code review; not fixed)* — with an Austrian and a Swiss tariff selected, the column "Grundgebühr EUR/Monat" lists francs, and the comparison chart draws Rappen and EUR cents on one axis.
 
 ## Minor improvements (do not remove - even if empty)

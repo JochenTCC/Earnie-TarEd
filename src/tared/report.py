@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 
 from tared.gridfee import GridFee
 from tared.i18n import Translator
@@ -34,9 +34,12 @@ def price_lines(t: Translator, tariff: Tariff, result: PriceResult, local: datet
     return lines
 
 
-def grid_fixed_lines(t: Translator, grid_fee: GridFee | None) -> list[str]:
-    """The grid area's fixed yearly amounts (net), one line each and the total; empty without any."""
-    if grid_fee is None or not grid_fee.fixed:
+def grid_fixed_lines(t: Translator, grid_fee: GridFee | None, day: date) -> list[str]:
+    """The grid area's fixed yearly amounts (net) valid on ``day``, one line each and the total; empty without any."""
+    if grid_fee is None:
+        return []
+    grid_fee = grid_fee.at(day)
+    if not grid_fee.fixed:
         return []
     lines = [t.t("cli.grid_fixed", label=part.label, eur=t.number(part.value, 2)) for part in grid_fee.fixed]
     lines.append(t.t("cli.grid_fixed_total", eur=t.number(grid_fee.fixed_eur_year, 2), area_id=grid_fee.area_id))

@@ -428,11 +428,14 @@ def used_ref(raw: Mapping[str, Any], direction: str, from_package: bool) -> DbRe
     return None
 
 
-def used_grid_ref(document: Mapping[str, Any] | None, area_id: str | None, from_package: bool) -> DbRef | None:
+def used_grid_ref(
+    document: Mapping[str, Any] | None, area_id: str | None, from_package: bool, day: date | None = None
+) -> DbRef | None:
     """The database version the house's grid area stands for (like :func:`used_ref` for a tariff).
 
     A user area counts with its ``db_ref`` while its prices are unchanged; a catalog area counts when the catalog came
-    from a package. ``document`` is the grid file that holds ``area_id``.
+    from a package. ``document`` is the grid file that holds ``area_id``; ``day`` picks the validity version, and a catalog
+    area that is not valid then stands for none.
     """
     if document is None or area_id is None:
         return None
@@ -441,7 +444,14 @@ def used_grid_ref(document: Mapping[str, Any] | None, area_id: str | None, from_
             return None
         ref = next(item["db_ref"] for item in document.get("areas") or [] if item.get("id") == area_id)
         return DbRef(ref["id"], ref["version"])
-    return DbRef(**grid_db_ref_for(document, area_id)) if from_package else None
+    if not from_package:
+        return None
+    try:
+        return DbRef(**grid_db_ref_for(document, area_id, day))
+    except TaredError as err:
+        if err.code != ErrorCode.GRID_AREA_NOT_VALID:
+            raise
+        return None
 
 
 @dataclass(frozen=True)
