@@ -5,7 +5,7 @@ Archive of completed work in short form. Open todos → [Backlog.md](Backlog.md)
 ### DatedGrid P1 — validity versions of a grid area (2026-12-26)
 
 - [x] **DatedGrid P1 — Validity versions of a grid area** `[feat]` *(epic **DatedGrid**; decided 2026-12-26, maintainer; needed by Earnie 2.9, before 2027-07-01)*: a catalog area may have several versions with `valid_from` / `valid_to`, so decided prices can be stored ahead of their date (format spec section 5a). Files without dates price as before.
-  - **Left:** not released; needs a version and the pin in Earnie (P3). A catalog package may carry versions only when every receiver can read them.
+  - **Left:** released in `v0.1.22`; Earnie follows with P3 and P4. A catalog package may carry versions only when every receiver can read them.
 
 ### Editor: "Public holidays count" only for deviating tariffs (2026-12-25)
 
