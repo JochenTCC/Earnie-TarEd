@@ -136,15 +136,15 @@ class MarketService:
         cached = self._read(notes)
         if cached and not _missing(cached.prices, slots):
             if cached.hourly.isdisjoint(slots) or checked_within(cached.checked_at, moment, HOURLY_RETRY):
-                return MarketData(self.zone, cached.prices, cached.source, cached.fetched_at, True, tuple(notes))
-            return self._refine(cached, first, end, slots, moment, start, notes)
+                return self._result(cached, slots, tz, notes)
+            return self._refine(cached, first, end, slots, moment, tz, notes)
         if cached and checked_within(cached.checked_at, moment, self.retry):
-            return self._partial(cached.prices, cached.source, cached.fetched_at, slots, tz, notes)
+            return self._result(cached, slots, tz, notes)
         candidates = self._fetch_all(first, end, slots, notes)
         for source, prices in candidates:
             if not _missing(prices, slots):
-                merged = self._save(source, prices, _with_finer(cached, candidates, moment, self.zone), moment, moment, start)
-                return MarketData(self.zone, merged, source, moment, True, tuple(notes))
+                entry = self._save(source, prices, _with_finer(cached, candidates, moment, self.zone), moment, moment, start)
+                return self._result(entry, slots, tz, notes)
         pool = [(source, prices, moment) for source, prices in candidates]
         if cached:
             pool.append((cached.source, cached.prices, cached.fetched_at))
@@ -152,20 +152,19 @@ class MarketService:
             raise TaredError(ErrorCode.MARKET_DATA_UNAVAILABLE, f"No market prices for zone '{self.zone}'.", zone=self.zone)
         best_source, best, fetched = max(pool, key=lambda item: len(slots) - len(_missing(item[1], slots)))
         fresh = {} if cached and best is cached.prices else best
-        merged = self._save(best_source, fresh, _with_finer(cached, candidates, moment, self.zone), fetched, moment, start)
-        if not _missing(merged, slots):  # the parts complete each other
-            return MarketData(self.zone, merged, best_source, fetched, True, tuple(notes))
-        return self._partial(merged, best_source, fetched, slots, tz, notes)
+        entry = self._save(best_source, fresh, _with_finer(cached, candidates, moment, self.zone), fetched, moment, start)
+        return self._result(entry, slots, tz, notes)  # complete if the parts complete each other
 
     def _refine(
-        self, cached: CacheEntry, first: datetime, end: datetime, slots: list[datetime], moment: datetime, start: datetime, notes: list[TaredWarning]
+        self, cached: CacheEntry, first: datetime, end: datetime, slots: list[datetime], moment: datetime, tz: ZoneInfo, notes: list[TaredWarning]
     ) -> MarketData:
         """Replace hourly means by quarter-hour prices as far as a finer source has them by now."""
         candidates = self._fetch_all(first, end, slots, notes, finer_only=True)
         source, prices = max(candidates, key=lambda item: len(slots) - len(_missing(item[1], slots)), default=(cached.source, {}))
         fetched = moment if prices else cached.fetched_at
-        merged = self._save(source, prices, _with_finer(cached, candidates, moment, self.zone), fetched, moment, start)
-        return MarketData(self.zone, merged, source, fetched, True, tuple(notes))
+        today, _ = expected_window(moment, tz)
+        entry = self._save(source, prices, _with_finer(cached, candidates, moment, self.zone), fetched, moment, today)
+        return self._result(entry, slots, tz, notes)
 
     def _read(self, notes: list[TaredWarning]) -> CacheEntry | None:
         try:
@@ -175,7 +174,7 @@ class MarketService:
             notes.append(TaredWarning(WarningCode.MARKET_CACHE_UNREADABLE, str(exc), {"path": str(self.path)}))
             return None
 
-    def _save(self, source: str, prices: Prices, old: CacheEntry | None, fetched: datetime, checked: datetime, today: datetime) -> Prices:
+    def _save(self, source: str, prices: Prices, old: CacheEntry | None, fetched: datetime, checked: datetime, today: datetime) -> CacheEntry:
         """Write the prices plus the cached history of the last days; returns what was written."""
         floor = (today.replace(tzinfo=None) - timedelta(days=HISTORY_DAYS)).replace(tzinfo=today.tzinfo).astimezone(UTC)
         known, hourly = (old.prices, old.hourly) if old else ({}, frozenset())
@@ -186,17 +185,29 @@ class MarketService:
             fresh = prices
             hourly = hourly - fresh.keys()
         merged = {slot: cent for slot, cent in {**known, **fresh}.items() if slot >= floor}
-        write_cache(self.path, CacheEntry(self.zone, source, fetched, checked, merged, hourly & merged.keys()))
-        return merged
+        entry = CacheEntry(self.zone, source, fetched, checked, merged, hourly & merged.keys())
+        write_cache(self.path, entry)
+        return entry
 
-    def _partial(self, prices: Prices, source: str, fetched: datetime, slots: list[datetime], tz: ZoneInfo, notes: list[TaredWarning]) -> MarketData:
-        first_missing = _missing(prices, slots)[0].astimezone(tz).isoformat()
-        notes.append(TaredWarning(
-            WarningCode.MARKET_DATA_INCOMPLETE,
-            f"Market data for '{self.zone}' ends before {first_missing}.",
-            {"zone": self.zone, "missing_from": first_missing},
-        ))  # fmt: skip
-        return MarketData(self.zone, prices, source, fetched, False, tuple(notes))
+    def _result(self, entry: CacheEntry, slots: list[datetime], tz: ZoneInfo, notes: list[TaredWarning]) -> MarketData:
+        """The answer from ``entry``; slots without a price or with only an hourly mean are named in ``notes``."""
+        missing = _missing(entry.prices, slots)
+        if missing:
+            first_missing = missing[0].astimezone(tz).isoformat()
+            notes.append(TaredWarning(
+                WarningCode.MARKET_DATA_INCOMPLETE,
+                f"Market data for '{self.zone}' ends before {first_missing}.",
+                {"zone": self.zone, "missing_from": first_missing},
+            ))  # fmt: skip
+        hourly = sorted(entry.hourly.intersection(slots))
+        if hourly:
+            span = {"first": hourly[0].astimezone(tz).isoformat(), "last": hourly[-1].astimezone(tz).isoformat()}
+            notes.append(TaredWarning(
+                WarningCode.MARKET_DATA_HOURLY,
+                f"Market data for '{self.zone}' has only hourly prices for {len(hourly)} slots from {span['first']} to {span['last']}.",
+                {"zone": self.zone, **span, "slots": len(hourly)},
+            ))  # fmt: skip
+        return MarketData(self.zone, entry.prices, entry.source, entry.fetched_at, not missing, tuple(notes))
 
     def _fetch_all(
         self, start: datetime, end: datetime, slots: list[datetime], notes: list[TaredWarning], *, finer_only: bool = False

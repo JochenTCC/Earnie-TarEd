@@ -80,6 +80,7 @@
   "warning.PRICE_UNUSUAL": "The price {value} ct/kWh is unusual. Please check the unit (cent, not euro) and whether it is net or gross.",
   "warning.SPOT_PRICES_GROSS": "Spot tariffs normally use net prices plus VAT; \"{tariff_id}\" is set to gross prices. Please check.",
   "warning.MARKET_SOURCE_FAILED": "Price source {source} failed: {reason}",
+  "warning.MARKET_DATA_HOURLY": "Only hourly prices are available for {slots} quarter hours in {zone} ({first} to {last}). The quarter-hour prices are requested again.",
   "warning.MARKET_DATA_INCOMPLETE": "Market prices for {zone} end before {missing_from}. Later prices are not published.",
   "warning.MARKET_CACHE_UNREADABLE": "The price cache \"{path}\" is damaged and is rebuilt.",
   "warning.EXCHANGE_RATE_FALLBACK": "There is no EUR/CHF exchange rate for {month} yet; the rate of {used_month} is used.",

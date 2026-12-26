@@ -13,7 +13,7 @@ Group open bugs by topic chapters (`## Bug <Topic>`). Each code bugfix gets a re
 Fix is implemented and committed, acceptance (real tariff check, Home Assistant test, reporter confirmation) is outstanding. Do not archive before acceptance.
 
 - [ ] **Code review of December 2026: price sources, publisher loop, exchange jobs** *(found and fixed 2026-12-25, not released)* — tests: `tests/test_review_2026_12_regression.py`.
-  - Hourly means of aWATTar replaced known quarter-hour prices of today and tomorrow until the next noon. They now fill gaps only and are replaced by a finer source, asked once an hour.
+  - Hourly means of aWATTar replaced known quarter-hour prices of today and tomorrow until the next noon. They now fill gaps only and are replaced by a finer source, asked once an hour. While they are in use, `notes` has `MARKET_DATA_HOURLY` for a host's warning (2026-12-26, test `tests/test_hourly_note_regression.py`).
   - A cut price or exchange answer, or a broker that is away, ended the stand-alone publisher; prices then stayed on their last retained value.
   - One rejected use report held up the reports behind it and was sent again every quarter hour.
   - A tariff whose versions differ in kind or settlement (15/60 min, spot/fixed) was priced with the market rule of its newest version.

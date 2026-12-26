@@ -114,6 +114,7 @@ class WarningCode(StrEnum):
     SPOT_PRICES_GROSS = "SPOT_PRICES_GROSS"  # params: tariff_id
     MARKET_SOURCE_FAILED = "MARKET_SOURCE_FAILED"  # params: source, reason
     MARKET_DATA_INCOMPLETE = "MARKET_DATA_INCOMPLETE"  # params: zone, missing_from
+    MARKET_DATA_HOURLY = "MARKET_DATA_HOURLY"  # params: zone, first, last (slot starts), slots
     MARKET_CACHE_UNREADABLE = "MARKET_CACHE_UNREADABLE"  # params: path
     EXCHANGE_RATE_FALLBACK = "EXCHANGE_RATE_FALLBACK"  # params: month, used_month
     FORECAST_FAILED = "FORECAST_FAILED"  # params: name, reason

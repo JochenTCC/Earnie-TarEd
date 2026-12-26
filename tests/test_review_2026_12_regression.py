@@ -2,6 +2,7 @@
 
 import http.client
 import json
+import os
 import socket
 import threading
 from datetime import datetime, timedelta
@@ -266,7 +267,8 @@ def test_a_failed_write_leaves_no_broken_secret(tmp_path, monkeypatch):
     assert list(tmp_path.iterdir()) == []
     secret = install_secret(tmp_path)
     assert install_secret(tmp_path) == secret
-    assert (tmp_path / exchange_module.SECRET_FILE).stat().st_mode & 0o077 == 0
+    if os.name == "posix":  # Windows has no group / other permission bits
+        assert (tmp_path / exchange_module.SECRET_FILE).stat().st_mode & 0o077 == 0
 
 
 # --- a tariff that changes its kind with a new version ----------------------------------------------------------

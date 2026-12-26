@@ -80,6 +80,7 @@
   "warning.PRICE_UNUSUAL": "Der Preis {value} ct/kWh ist ungewöhnlich. Bitte Einheit (Cent, nicht Euro) und netto/brutto prüfen.",
   "warning.SPOT_PRICES_GROSS": "Börsentarife haben normalerweise Nettopreise plus USt; „{tariff_id}“ ist auf Bruttopreise gestellt. Bitte prüfen.",
   "warning.MARKET_SOURCE_FAILED": "Preisquelle {source} ist ausgefallen: {reason}",
+  "warning.MARKET_DATA_HOURLY": "Für {slots} Viertelstunden in {zone} ({first} bis {last}) liegen nur Stundenpreise vor. Die Viertelstundenpreise werden erneut abgefragt.",
   "warning.MARKET_DATA_INCOMPLETE": "Die Börsenpreise für {zone} enden vor {missing_from}. Spätere Preise werden nicht veröffentlicht.",
   "warning.MARKET_CACHE_UNREADABLE": "Der Preis-Zwischenspeicher „{path}“ ist beschädigt und wird neu aufgebaut.",
   "warning.EXCHANGE_RATE_FALLBACK": "Für {month} gibt es noch keinen Wechselkurs EUR/CHF; der Kurs von {used_month} wird verwendet.",

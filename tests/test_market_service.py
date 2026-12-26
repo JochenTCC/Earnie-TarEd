@@ -78,7 +78,7 @@ def test_after_the_publish_hour_tomorrow_is_required_and_awattar_can_complete_it
     data = service(tmp_path, web).load(VIENNA, AFTERNOON)
     assert (data.source, data.complete) == ("awattar", True)
     assert web.hosts() == ["api.energy-charts.info", "api.awattar.at"]
-    assert codes(data) == []
+    assert codes(data) == [WarningCode.MARKET_DATA_HOURLY]
 
 
 def test_tomorrow_from_a_later_auction_sequence_does_not_complete_the_cache(tmp_path):
