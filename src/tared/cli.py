@@ -5,7 +5,7 @@
 * ``python -m tared capacity --grid-fee FILE --month 2027-01 --tz Europe/Vienna --peak-so-far 4.2 --as-of 2027-01-14T18:00``
 * ``python -m tared package verify FILE``
 * ``python -m tared package import FILE --catalog tariffs.json --grid-catalog grid_fees.json [--keep-local KEY]``
-* ``python -m tared exchange fetch|status|report ...`` (server exchange, ``docs/spec/catalog-exchange.md``)
+* ``python -m tared exchange fetch|status|report ...`` (server exchange, internal doc ``catalog-exchange``)
 * ``python -m tared schema``
 * ``python -m tared publish --data-dir DIR [--once] [--dry-run]``
 """

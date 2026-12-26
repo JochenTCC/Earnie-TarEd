@@ -1,6 +1,6 @@
 # Tariff format (draft)
 
-**Status:** draft, nothing implemented. Derived from the internal development document `Earnie-Benutzertarife-Entwicklungsdokument.md` (2026-10-11). Prices in all examples are placeholders.
+**Status:** draft. Class A tariffs, grid fees and the capacity charge work; what is not supported is rejected when a file is loaded (section 7). Prices in all examples are placeholders.
 
 ## 1. Principles
 
@@ -17,7 +17,7 @@
 | `tariffs.json` | catalog (`import_tariffs`, `export_tariffs`) | catalog package / seed |
 | `user_tariffs.json` | tariffs created by the user, same structure | editor |
 | `grid_fees.json` | grid-area catalog (`rule_sets`, `levy_sets`, `areas`, Earnie shape), section 5a | catalog package / seed |
-| `user_grid_fees.json` | grid areas created by the user, same structure | editor, `tared.api.save_user_grid_area` |
+| `user_grid_fees.json` | grid areas created by the user, same structure | editor |
 
 IDs in the user files start with `user_` (tariffs, grid areas and grid rule sets); catalog IDs must not. An ID may exist in only one file; a collision is a load error. Inside the catalog one tariff ID may appear several times as validity versions (section 4a); anywhere else a repeated ID is `ID_COLLISION`. The origin (`catalog` or `user`) is derived at load time and is not stored. A missing user file means "no user entries"; the editor creates it with the current `tariff_format`.
 
@@ -31,11 +31,11 @@ All four files form one **version track**: the root key `tariff_format` (integer
 | unknown value (not an integer, or a version this release does not read) | load error `FORMAT_UNSUPPORTED` with `value` and the `supported` versions |
 | `earnie_data_model` in a tariff file | unknown root field (`TARIFF_UNKNOWN_FIELD`); only the migration reads and removes it, there is no dual read |
 
-**Compatibility rule:** a change that existing files may not satisfy (a new required field, a removed or renamed field, changed meaning) raises `tariff_format` by one and ships a migration step in `tared.api.migrate` in the same release. Additive optional fields do not raise it. So `valid_from` / `valid_to` / `db_ref` on tariffs and the root key `package` (`0.1.d`) keep version `1`: every existing file stays valid, and an older release rejects the new fields loudly (`TARIFF_UNKNOWN_FIELD`) instead of misreading them. The version is independent of Earnie's `earnie_data_model`; a bump of one never bumps the other. Content dates (`catalog_as_of`, `user_tariffs_as_of`) mean "data as of" and are never used for format decisions. **Documented exception** (`0.1.d` D1, decided 2026-10-31): contract v2 has one tariff database, so `db_ref` lost its key `database` while `tariff_format` stays `1`. No published file carries `db_ref` (the database was never opened to users); a file that still has the key is not misread or tolerated but fails with `DB_REF_LEGACY`, and `api.plan_migration` / `api.migrate` list the user file as changed and remove the key (the editor's migration gate offers it). The optional catalog-entry field `check` is additive.
+**Compatibility rule:** a change that existing files may not satisfy (a new required field, a removed or renamed field, changed meaning) raises `tariff_format` by one and ships a migration step in the same release. Additive optional fields do not raise it. So `valid_from` / `valid_to` / `db_ref` on tariffs and the root key `package` (`0.1.d`) keep version `1`: every existing file stays valid, and an older release rejects the new fields loudly (`TARIFF_UNKNOWN_FIELD`) instead of misreading them. The version is independent of Earnie's `earnie_data_model`; a bump of one never bumps the other. Content dates (`catalog_as_of`, `user_tariffs_as_of`) mean "data as of" and are never used for format decisions. **Documented exception** (`0.1.d` D1, decided 2026-10-31): contract v2 has one tariff database, so `db_ref` lost its key `database` while `tariff_format` stays `1`. No published file carries `db_ref` (the database was never opened to users); a file that still has the key is not misread or tolerated but fails with `DB_REF_LEGACY`, and `api.plan_migration` / `api.migrate` list the user file as changed and remove the key (the editor's migration gate offers it). The optional catalog-entry field `check` is additive.
 
 **Second documented exception** (`0.1.d2`, decided 2026-10-31): the grid base fee belongs to the grid area (`fixed_eur_year`, section 5a), so the tariff field `grid_monthly_fee_eur` is removed while `tariff_format` stays `1`. Reasons: no catalog file carries the field (neither the frozen seed nor any package), so only user files are affected, and they get a load error that names the field (`GRID_MONTHLY_FEE_LEGACY`), which tells the user more than `FORMAT_UNSUPPORTED`; a bump would re-tag the seed, every package and every Earnie file for a field the catalog never had; and neither direction misreads a file: this release rejects the old field loudly, and an older release rejects the new grid-area fields (`components`, `fixed_eur_year`, `levy_sets`, ...) as unknown fields. The new grid-area fields themselves are additive. A downgrade of the stand-alone editor is not protected: an older release reads `house.json` leniently and would ignore `grid_area_id`; do not run an older editor on migrated data.
 
-**Migration** (`tared.api.plan_migration` / `migrate`, pure functions: documents in, documents out; the caller reads and writes the files and keeps the backup). From untagged files to version 1:
+**Migration** (the editor shows the changes and asks before it writes; it changes the files in place, so copy the data folder first if you want a backup). From untagged files to version 1:
 
 1. tag every untagged file with `tariff_format: 1` and remove `earnie_data_model` from every tariff file;
 2. create user grid areas in `user_grid_fees.json` from areas handed in by the caller (Earnie: one area `user_<profile_id>` per house profile with an own base price, the same price for both metering types, no rule set); an identical area already present is no change, one with other values is a blocker (`GRID_ID_COLLISION`);
@@ -62,9 +62,9 @@ The grid fee is always net, so with gross prices only the grid fee gets the VAT.
 
 Export tariffs use the same steps 1 to 3 and 5 (no grid fee). Spot export base: `EPEX - feed_in_fee_factor * abs(EPEX) - settlement_fee_cent_kwh + feed_in_fix_cent`.
 
-**Currency.** All prices of a tariff are in its `price_currency`: `currency` (`EUR` or `CHF`) if given, otherwise CHF for `land: CH` and EUR for every other tariff. Every market source delivers EUR, also for zone `CH`. For a CHF tariff that uses market prices (spot type or a rule with `when_market_cent_kwh`), the market price is converted to Rappen before step 1: EUR cent x CHF per EUR of the slot's local calendar month. The formula, rule thresholds and floor/cap then work in Rappen. The rate is the monthly mean of the Swiss customs office BAZG (`api.exchange_rates`, [api.md](api.md)); without a rate for the month the evaluation fails with `EXCHANGE_RATE_MISSING`, it never counts one to one. Tariffs without market price need no rate.
+**Currency.** All prices of a tariff are in its `price_currency`: `currency` (`EUR` or `CHF`) if given, otherwise CHF for `land: CH` and EUR for every other tariff. Every market source delivers EUR, also for zone `CH`. For a CHF tariff that uses market prices (spot type or a rule with `when_market_cent_kwh`), the market price is converted to Rappen before step 1: EUR cent x CHF per EUR of the slot's local calendar month. The formula, rule thresholds and floor/cap then work in Rappen. The rate is the monthly mean of the Swiss customs office BAZG; without a rate for the month the evaluation fails with `EXCHANGE_RATE_MISSING`, it never counts one to one. Tariffs without market price need no rate.
 
-All steps are implemented in `tared.tariff.evaluate`; the final price is rounded to 4 decimals. The grid fee (step 4) applies to import tariffs only and is passed in as `grid_fee`; export tariffs ignore it.
+The final price is rounded to 4 decimals. The grid fee (step 4) applies to import tariffs only and is passed in as `grid_fee`; export tariffs ignore it.
 
 **Missing month in a `monthly_table`** (import and export, Earnie's order since `0.1.g`): the rate of the slot's local calendar month; if the table has none, the same month of the previous year (`prior_year`); if that is missing too, the previous calendar month (`prior_month`; January takes December of the year before). No further step: a month that needs a second step back, or a month before the table starts with no entry one year or one month earlier, is `PRICE_MISSING`. Every fallback is reported as the coded warning `MONTH_RATE_FALLBACK` (`tariff_id`, `direction`, `month`, `used_month`, `rule`): on `PriceResult.warnings` per slot and once per requested month on `PriceSeries.warnings`, also when a 72-hour window only reaches into the missing month. The fallback rate goes through steps 2 to 5 like any rate.
 
@@ -150,7 +150,7 @@ The stand-alone editor stores the chosen area as `grid_area_id` in `house.json` 
 
 ## 5b. Capacity charge (`capacity_charges`)
 
-**Status:** engine implemented (`0.1.q`, class B in section 7); editor, Home Assistant publishing and the tariff comparison follow (backlog `1.+1`). Models the Austrian grid-fee reform (SNE-G-V, BGBl. II Nr. 299/2026, in force 2027-01-01, introduction per grid area until 2028-06-30): part of the grid fee is billed per month on the **highest quarter-hour average import power** of the calendar month. The SNE-G-V fixes the structure (Netzebene 7: monthly capacity prices in cent per kW, one up to 10 kW and one above, minimum 2 kW); the prices per grid area come with the SNE-T-V and are not final as of 2026-10. All numbers below are placeholders.
+**Status:** engine implemented (`0.1.q`, class B in section 7); editor, Home Assistant publishing and the tariff comparison follow in a later version. Models the Austrian grid-fee reform (SNE-G-V, BGBl. II Nr. 299/2026, in force 2027-01-01, introduction per grid area until 2028-06-30): part of the grid fee is billed per month on the **highest quarter-hour average import power** of the calendar month. The SNE-G-V fixes the structure (Netzebene 7: monthly capacity prices in cent per kW, one up to 10 kW and one above, minimum 2 kW); the prices per grid area come with the SNE-T-V and are not final as of 2026-10. All numbers below are placeholders.
 
 ### Principles
 
@@ -202,14 +202,11 @@ Example (a user grid area, placeholders):
 
 A complete user grid file with this area: `examples/grid_fee_capacity_example.json`.
 
-### Functions
+### Cost of the month
 
-- `charge_for_month(charges, month, area_id)`: the entry that covers the month, `None` before the first entry starts, else `CAPACITY_CHARGE_MISSING`. `charges` is `GridFee.capacity` (the entries in effect after `include_status`).
-- `capacity_charge_eur(charge, peak_kw)`: the net amount of one month for a given peak, with minimum and bands, in EUR rounded to cents. Used by the invoice check.
-- `capacity_ladder(charge, state, month, ctx, *, step_kw=None, max_kw=None, require_state=False)`: the remaining cost of the month as a function of the peak, relative to `state`. `state` is `{peak_15min_kw, as_of}` (`CapacityState`, from JSON via `parse_capacity_state`); the local month of `as_of` must be `month`, otherwise `CAPACITY_STATE_MONTH_MISMATCH`. The ladder lists rungs at 0, the minimum, the peak so far and the band limits, and with `step_kw` and `max_kw` (both or neither) every `step_kw` up to `max_kw`. Each rung has `up_to_kw`, `extra_eur` (cost of a month peak there, minus the sunk cost), `marginal_eur_per_kw` (slope above the rung) and `reached`; a rung at or below the larger of `min_kw` and the peak so far (`free_up_to_kw`) is `reached` with `extra_eur: 0` (sunk cost). Without `state` the ladder is absolute (`extra_eur` is the whole month amount, the minimum included) and marked `state: null`; `require_state=True` makes a missing state `CAPACITY_STATE_MISSING`.
-- CLI: `python -m tared capacity --grid-fee … --tz … --month YYYY-MM [--peak-so-far KW --as-of TIME] [--power KW] [--step KW --max KW] [--format json]` prints the month amount for `--power` and the ladder.
-
-The state is **measured**, not planned: the meter's clock-aligned quarter-hour averages decide, a short burst above a band limit does not. A caller may pass a planned peak as state to see the ladder after a deliberate exceedance (what-if); Earnie-TarEd does not distinguish the two.
+- The month amount follows from the highest quarter hour, with minimum and bands, in EUR rounded to cents.
+- `python -m tared capacity --grid-fee … --tz … --month YYYY-MM [--peak-so-far KW --as-of TIME] [--power KW] [--step KW --max KW] [--format json]` prints the month amount for `--power` and a ladder: what a higher peak would still cost this month. With `--peak-so-far` everything up to the peak already reached costs nothing more; the time of `--as-of` must be in the month.
+- The peak so far is **measured**, not planned: the meter's clock-aligned quarter-hour averages decide, a short burst above a band limit does not.
 
 ### Capability `quarter_hour_meter`
 
@@ -235,22 +232,16 @@ Holidays come from the `holidays` package (MIT, offline), category `PUBLIC`, by 
 | B | state dependent | tiers, free allowance, capacity charge (monthly peak, section 5b) | capacity charge supported as a separate block next to the slot prices, never as a slot price; tiers and free allowance later |
 | C | behaviour dependent | bonus only if the provider controls charging | note only (`behavior_notes`) |
 
-## 8. Price series (interface)
+## 8. Price series (output)
 
-`tariff_price_series(tariff, ctx, start, end, *, resolution_min=15, market=None, forecast_from=None, grid_fee=None, capabilities=None, forecast_method=None, capacity_state=None, exchange_rates=None, market_currency="EUR")` returns a `PriceSeries` from `start` (inclusive) to `end` (exclusive).
+`python -m tared series …` prints the prices of a period as a table or JSON; the MQTT output uses the same values.
 
-- **Slots:** every 15-minute slot is evaluated in UTC steps, so daylight-saving days have 92 and 100 slots. `start` must be aligned to the resolution and the range must be a multiple of it.
-- **Resolution:** 15, 30 or 60 minutes; points are the mean of their 15-minute slots.
-- **Market prices:** `market` maps slot starts (cent/kWh, day-ahead, per 15 minutes) to prices; naive keys are local time. A missing price is an error (`PRICE_MISSING`), nothing is carried over. Spot tariffs with `settlement_mtu: 60min` use the mean of the four slots of the clock hour for every slot of that hour. `market` is in `market_currency`; a CHF tariff that uses it needs `exchange_rates` (`{(year, month): CHF per EUR}`, section 3).
-- **Point:** `start`, `end` (local time with offset), `cent` = `supplier_cent` + `grid_cent` + `vat_cent` (rounded; `grid_cent` is net, and for a gross tariff `supplier_cent` already includes VAT, so `vat_cent` is the VAT on the grid fee), `quality`: `exact`, or `forecast` for slots at or after `forecast_from` when the tariff depends on market prices; `market_cent`: the market price the tariff used (after hourly settlement, in the tariff's currency, mean over the point), `null` for a tariff without market price; `method`: `exact`, or for a forecast point the `forecast_method` the caller named (`mirror`, `hold`, a plug-in name; `null` if none was named).
-- **Warnings** (`PriceSeries.warnings`, never errors): `WINDOW_NOT_HOUR_ALIGNED` (a rule window not on a full hour in an hourly settled spot tariff), `REQUIREMENT_UNMET` (only checked when `capabilities` is given), `GRID_RULE_SKIPPED_STATUS`, `GRID_RULE_SKIPPED_NO_QUARTER_HOUR_METER`, `MONTH_RATE_FALLBACK` (section 3, once per requested month), and for capacity charges (section 5b) `GRID_CAPACITY_SKIPPED_STATUS`, `CAPACITY_BANDS_NOT_CONVEX`, `CAPACITY_STATE_UNAVAILABLE`.
-- **Market prices for past ranges:** `tared.api.MarketArchive` / `market_range` deliver the `market` mapping for any range from a per-month cache ([api.md](api.md)).
-- **Output:** `PriceSeries.to_dict()` is JSON ready. `python -m tared series ...` prints it as a table or JSON.
-
-- **Grid fee parts (section 5a):** for an import tariff with a grid fee every point carries `grid_breakdown` (net cent/kWh per part, mean over the point: `work` and the component IDs), and `PriceSeries.to_dict()` gets `grid_fixed` when the area has fixed amounts: `{area_id, unit: "EUR per year, net", total_eur_year, items: [{id, label, eur_year}]}`. Without a grid fee neither key is present. The MQTT attributes carry the same as `grid_breakdown` (EUR/kWh) and `grid_fixed`.
-- **Capacity block (section 5b):** for an import tariff whose grid fee carries a capacity charge in effect, `PriceSeries.to_dict()` gets a `capacity` list with one entry per calendar month the range touches and a charge covers: `charge_id`, `month`, `state`, `free_up_to_kw`, `days_remaining` (local days from the later of month start and range start to month end, both inclusive), `ladder[]` with `up_to_kw`, `extra_eur`, `marginal_eur_per_kw`, `reached`, and `unit` ("EUR once per month, net"). `capacity_state` is the measured month-to-date peak. Its month gets the relative ladder with `state` as passed in; a later month starts from a peak of `0` (`state: {peak_15min_kw: 0, as_of: null}`); an earlier month, and every month when no state is given, gets the absolute ladder (`state: null`). The per-slot prices do not change. Export tariffs get no block.
-
-Planned outputs on top of this interface: Home Assistant sensor attributes `raw_today`/`raw_tomorrow` and `forecast`, MQTT (retained, HA discovery), an action `get_rates(start, end, resolution)`, and the capacity block as sensor attributes (`capacity_free_up_to_kw`, `capacity_ladder`, `capacity_days_remaining`) with the month-to-date peak read from a configured entity.
+- **Slots:** 15 minutes; days with a clock change have 92 or 100 slots. Output in 15, 30 or 60 minutes; a longer step is the mean of its quarter hours.
+- **Market prices:** a missing price is an error (`PRICE_MISSING`), nothing is carried over. Spot tariffs with `settlement_mtu: 60min` use the mean of the clock hour.
+- **Point:** `start`, `end` (local time with offset), `cent` = `supplier_cent` + `grid_cent` + `vat_cent` (`grid_cent` is net; for a gross tariff `supplier_cent` already includes VAT, so `vat_cent` is the VAT on the grid fee), `quality`: `exact` or `forecast`; `market_cent`: the market price the tariff used, `null` without one; `method`: `exact`, or the name of the forecast.
+- **Warnings:** `WINDOW_NOT_HOUR_ALIGNED` (a rule window not on a full hour in an hourly settled spot tariff), `REQUIREMENT_UNMET`, `GRID_RULE_SKIPPED_STATUS`, `GRID_RULE_SKIPPED_NO_QUARTER_HOUR_METER`, `MONTH_RATE_FALLBACK` (section 3), and for capacity charges (section 5b) `GRID_CAPACITY_SKIPPED_STATUS`, `CAPACITY_BANDS_NOT_CONVEX`, `CAPACITY_STATE_UNAVAILABLE`.
+- **Grid fee parts (section 5a):** for an import tariff with a grid fee every point carries `grid_breakdown` (net cent/kWh per part), and the output has `grid_fixed` when the area has fixed amounts: `{area_id, unit: "EUR per year, net", total_eur_year, items: [{id, label, eur_year}]}`. The MQTT attributes carry the same.
+- **Capacity block (section 5b):** `capacity` has one entry per calendar month a charge covers: `charge_id`, `month`, `state`, `free_up_to_kw`, `days_remaining`, `ladder[]` with `up_to_kw`, `extra_eur`, `marginal_eur_per_kw`, `reached`, and `unit`. The prices per slot do not change. Export tariffs get no block.
 
 ## 9. Errors and language
 
@@ -265,38 +256,11 @@ See `examples/`.
 
 ## 11. Tariff database and catalog packages
 
-**Status:** client part implemented in `0.1.d` (Catalog P1-P5; validity versions in section 4a; one tariff database with check states since D1-D4). The tariff database itself, its review workflow, the signing key and the server are not part of Earnie-TarEd; the exchange with the server is specified in [catalog-exchange.md](catalog-exchange.md) (contract v2). There is **one** tariff database: every version carries a check state (`unchecked`, `checked`, `released_by_supplier`, `rejected`) and the use status `reliable`; the trust level shown to users is derived (`api.trust_level`, `api.check_overdue`). The signed catalog package carries the checked and supplier-released versions; all other admitted versions are templates (route 5), copied only.
+The tariff database, its review and the server are not part of Earnie-TarEd. Every version in it carries a check state (`unchecked`, `checked`, `released_by_supplier`, `rejected`); from it and from its use follows the trust level the editor shows.
 
-### Identity and version (Catalog P1)
-
-- **Identity** (`api.tariff_identity(raw, direction)`): `<LAND>/<direction>/<catalog id>`, e.g. `AT/import/at_vkw_strom_duo`; the catalog ID stands for supplier and product. Grid areas: `<LAND>/grid/<area id>` (`api.grid_area_identity`). A user entry (`user_` ID) has none (`DB_ID_UNAVAILABLE`): the database assigns an ID when a tariff is shared. Without `land` there is no identity (`FIELD_MISSING`).
-- **Version** (`api.tariff_version(raw, direction)`): SHA-256 (64 hex digits) over the price-relevant values of the **parsed** tariff in canonical JSON: direction, type, land, currency, the base-price fields the type reads (fixed price, monthly rates, or markup, settlement fee and feed-in factors of a spot tariff; a value the type never uses does not count), monthly fees, VAT fields, `settlement_mtu`, monthly rates, rules (without their `id`, `label`, `source`, `note`; all twelve months = no month filter), floor and cap, holiday mode and extra holidays, `valid_from` / `valid_to`. Numbers count as floats, sets and month rows are ordered. Not part of it: ID, label, supplier, notes, `behavior_notes`, `source`, `last_verified`, `regions`, `requires`, `individual`, `db_ref`. So a tariff the editor saves unchanged keeps its version, and every price change makes a new one. Grid areas (`api.grid_area_version(area, rule_sets, levy_sets)`, `0.1.d2`): over the **parsed** prices of the area: land, work price, the rules of its rule set (as for tariffs, without `id`, `label`, `source`, `note`), components, fixed amounts and capacity charges (without their names), and the components and fixed amounts of its levy set. Not part of it: ID, label, operator, regions, source, notes, the names of the rule and levy sets, `db_ref`, `check`. So a copy under another ID or set name, or saved unchanged by the editor, keeps the version (`identity.entry_version` of an inlined area, `grid_db_ref_for`, `grid_differs_from_db`).
-- `api.differs_from_db(raw, direction)`: `None` without `db_ref`, else whether the version no longer equals `db_ref.version`.
-- `db_ref` is `{id, version}` (contract v2). The v1 form with `database` (`free` / `verified`) is `DB_REF_LEGACY` on load and removed by the migration (section 1, documented exception).
-
-### Package format (Catalog P4)
-
-One JSON file:
-
-| Key | Content |
-|---|---|
-| `tared_package` | package format, `2` (anything else, also the never published format `1` with `manifest.database`: `PACKAGE_FORMAT_UNSUPPORTED`) |
-| `manifest` | `package_id`, `issued_at` (ISO 8601 with offset), `valid_until` (date), `tariff_format`, `key_id`, `files` (`tariffs.json` and `grid_fees.json` to the SHA-256 of their canonical JSON) |
-| `content` | the two catalog documents `tariffs.json` and `grid_fees.json`, monthly reference curves included; every tariff and every grid area carries its `check` (section 4; `checked` or `released_by_supplier`; grid areas since `0.1.d2`) |
-| `signature` | Ed25519 signature (base64) over the canonical JSON of `manifest` |
-
-Canonical JSON here is `json.dumps(..., sort_keys=True, separators=(",", ":"), ensure_ascii=False)` in UTF-8. `api.verify_package(document, *, trusted_keys=None, today=None)` checks offline, in this order: format and manifest fields (strict), the key (`PACKAGE_KEY_UNKNOWN`), the signature (`PACKAGE_SIGNATURE_INVALID`), the content hashes (`PACKAGE_CONTENT_MISMATCH`), then the content itself: both documents in the manifest's `tariff_format`, loading like catalog files, and every tariff and area with an identity; a tariff or grid area without `check` is `PACKAGE_ENTRY_UNCHECKED` (the signature stands for checked versions only). A package past `valid_until` stays usable and only warns (`PACKAGE_EXPIRED`): a client keeps the last package received. The trusted public keys are built into Earnie-TarEd by `key_id` (several at once for a key change); none is built in yet. `trusted_keys` replaces them (tests, a self-hosted database). Signing (`tared.package.build_package`) needs the private key, which is never in this repository and never on a server.
-
-### Import (Catalog P5)
-
-The package replaces `tariffs.json` and `grid_fees.json`; user files are never touched. `api.plan_package_import(package, local_tariffs, local_grid_fees)` lists the entries the import adds, changes or removes (`import/<id>`, `export/<id>`, `grid/<id>`, `rule_set/<id>`, `levy_set/<id>`) and the **conflicts**: monthly rates present locally (a tariff's `monthly_rates` row, or a row of a monthly reference curve at the root) that the package lacks or has with another value, keyed `<direction>/<tariff id>/<YYYY-MM>` or `root/<curve>/<YYYY-MM>`. `api.apply_package_import(plan, resolutions)` needs one decision per conflict, `keep_local` or `take_package` (`PACKAGE_IMPORT_CONFLICT` otherwise; an unknown key or choice is `VALUE_INVALID`); a kept row goes into the validity version covering its month, else the newest. The result gets the root key `package` (`package_id`, `issued_at`, `valid_until`; a catalog file whose `package` still names a `database` is rejected, import a current package) and is loaded once more before it is returned. `api.write_catalog_pair` writes both files completely to temporary files before either is replaced. The CLI (`python -m tared package verify|import`) and the standalone editor (sidebar *Import catalog package*) use these functions; an embedding host imports through the API.
-
-
-### Grid areas in the tariff database (`0.1.d2`)
-
-Grid areas use the same mechanism as tariffs: identity `<LAND>/grid/<area id>`, the version above, the check states and trust levels of contract v2, and an overdue check also after 1 January when the check date is from the previous year (`trust.check_overdue(..., grid_fee=True)`).
-
-- **Sharing** (`contribution.grid_contribution_payload(document, area_id)`): a whitelist of the area (label, land, regions, operator, work price, components and fixed amounts by ID, capacity charges, source) with the rules of its rule set and the levies of its levy set inlined; component, fixed-amount and rule labels are free text and are dropped. No meter or consumption data. The stand-alone editor lists the house's own area `user_house` in the share section next to the tariffs; an accepted share takes the `db_ref` the server names.
-- **Exchange**: route 2b `POST /grid_areas`, route 5 with `direction=grid` and use reports and status queries for the chosen grid area ([catalog-exchange.md](catalog-exchange.md)).
-- **Packages**: checked or supplier-released areas go into `grid_fees.json` of the catalog package; unchecked ones are templates, copied as own values only. The import replaces `grid_fees.json` and never touches `user_grid_fees.json`.
-- **Operator path**: the database operator keeps completed or corrected areas in a catalog grid file of its own, checked with `python -m tared grid check FILE [--require-check]` (the checks of a load, plus database ID, version and fixed amounts per metering type); the offline package build puts them in place of the seed areas of the same ID, so the frozen seed is never edited.
+- **Identity:** `<LAND>/<import|export|grid>/<catalog id>`, e.g. `AT/import/at_vkw_strom_duo`. An own entry (`user_`) gets one only when it is shared.
+- **Version:** every change of a price or rule makes a new version. Names, notes and sources do not count, so a tariff saved unchanged keeps its version.
+- **`db_ref`** (`{id, version}`) names the database entry an own tariff was copied from or shared as. The editor shows when the two differ.
+- **Catalog package:** a signed JSON file with the checked and supplier-released versions and a validity date. Earnie-TarEd checks the signature without internet before the import; a package past its date stays usable with the warning `PACKAGE_EXPIRED`. The import replaces `tariffs.json` and `grid_fees.json` and never touches own files. For monthly rates that differ from the local ones it asks which value to keep. Commands: `python -m tared package verify|import`, in the editor *Import catalog package*.
+- **Templates:** all other admitted versions, only ever copied into the user's own tariffs.
+- **Sharing a grid area:** label, land, regions, operator, prices, rules, levies and source of the own area; other names are left out. No meter or consumption data.

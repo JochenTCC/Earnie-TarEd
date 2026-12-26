@@ -10,6 +10,7 @@ Project rules live in `.claude/rules/*.md` and `.claude/skills/*/SKILL.md` (same
 |---|---|
 | `.claude/rules/tared-project.md` | Guardrails: license, legal drafts, no real data, tariff semantics |
 | `.claude/rules/no-implicit-fallbacks.md` | Fail loud instead of silent fallbacks |
+| `.claude/rules/docs-separation.md` | User docs public, method docs outside this repository; no explanations in code |
 | `.claude/rules/docs-language.md` | Technical docs English only; user manuals EN+DE (English authoritative); UI via translation catalogs; legal texts per country in the national language |
 | `.claude/rules/versioning.md` | Version bumps only with explicit approval |
 | `.claude/rules/backlog.md` | Backlog files, bugfix lifecycle, archive format |

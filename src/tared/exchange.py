@@ -1,4 +1,4 @@
-"""Exchange with the tariff database server (backlog ``0.1.d``); contract v2: ``docs/spec/catalog-exchange.md``.
+"""Exchange with the tariff database server (backlog ``0.1.d``); contract v2: internal doc ``catalog-exchange``.
 
 Earnie-TarEd computes locally and offline; the server only delivers the catalog package and templates and counts use, so nothing here is on
 the path of a price. Every request goes through :class:`ExchangeClient`; ``TARED_EXCHANGE_OFF=1`` stops all of

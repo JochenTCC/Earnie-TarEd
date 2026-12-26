@@ -108,4 +108,4 @@ The code is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE): 
 | T4 | Tariff database: sharing, check states, catalog and templates, signed catalog packages |
 | later | Price-sheet assistant, output for evcc/EMHASS/Predbat, prices per meter |
 
-The format is described in [docs/spec/tariff-format.md](docs/spec/tariff-format.md) and [docs/spec/publishing.md](docs/spec/publishing.md); examples are in [examples/](examples/). User manuals: [docs/user/en/](docs/user/en/).
+The format is described in [docs/spec/tariff-format.md](docs/spec/tariff-format.md); examples are in [examples/](examples/). User manuals: [docs/user/en/](docs/user/en/).

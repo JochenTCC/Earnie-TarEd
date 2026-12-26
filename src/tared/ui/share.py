@@ -26,7 +26,7 @@ from tared.i18n import Translator
 from tared.ui import state
 from tared.ui.config import UiConfig
 
-# Rejection codes of the server (contract docs/spec/catalog-exchange.md § 2) with a text of their own; any
+# Rejection codes of the server (internal doc catalog-exchange § 2) with a text of their own; any
 # other code is shown as it came.
 REJECT_CODES = ("CONTRIBUTION_FORMAT_UNSUPPORTED", "TARIFF_INVALID", "CONTRIBUTION_INDIVIDUAL", "VERSION_MISMATCH", "MODERATION_REJECTED")
 

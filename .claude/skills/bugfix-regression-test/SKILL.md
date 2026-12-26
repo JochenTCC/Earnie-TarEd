@@ -31,7 +31,7 @@ Bugfix regression:
 - [ ] 2. Decide: new regression file vs extend an existing test module
 - [ ] 3. Write the test; show it red on the unfixed code (or an xfail(strict=True) that turns into XPASS with the fix)
 - [ ] 4. Fix; run the focused pytest green, then the suite
-- [ ] 5. Commit fix + test together; Verifications Pending names the test path
+- [ ] 5. Commit fix + test together; the internal backlog entry names the test path (`backlog.md` §8)
 ```
 
 ### Step details

@@ -12,7 +12,7 @@ Ported from the Earnie repo and reduced to what Earnie-TarEd needs. Backlog file
 
 * **`backlog/Backlog.md`:** Open features (sorted by version). Repeated `### Version …` headings are intentional — move blocks, do not merge them.
 * **`backlog/Backlog-Bugfixes.md`:** Open bugs, deviations, regressions. Contains the dedicated chapters `## Bugfix Verifications Pending` and `## Document Review Findings`.
-* **`backlog/Backlog-Erledigt.md`:** Central archive for all completed features, bugfixes, and document-review findings.
+* **`backlog/Backlog-Erledigt.md`:** Archive of completed features, bugfixes, and document-review findings, in short form (§8).
 
 ## 2. Archiving and maintenance rules
 
@@ -31,7 +31,7 @@ Bugfixes go through three strict phases in `backlog/Backlog-Bugfixes.md`:
 2. **Verifications Pending:** The fix is implemented and committed → move the entry to `## Bugfix Verifications Pending` (**do not archive yet**). If verification fails, return it to its topic or create a follow-up item.
 3. **Done:** Only after successful acceptance (real tariff check, Home Assistant test, or the reporter confirms), remove from *Pending* and move to `backlog/Backlog-Erledigt.md`.
 
-For each code bugfix follow skill `bugfix-regression-test` (hard rule: a new regression test in the same commit as the fix; note the test path when moving to Pending, or the exception and its reason).
+For each code bugfix follow skill `bugfix-regression-test` (hard rule: a new regression test in the same commit as the fix; note the test path, or the exception and its reason, in the internal entry, §8).
 
 ## 3b. Document Review Findings (2-step)
 
@@ -60,3 +60,17 @@ Before committing `backlog/Backlog-Bugfixes.md` or `backlog/Backlog-Erledigt.md`
 ## 7. Relation to Earnie
 
 Earnie-TarEd is developed separately, but Earnie consumes it. Earnie-side integration work (using Earnie-TarEd for tariffs) is tracked in the Earnie backlog; engine, editor, catalog and publishers are tracked here.
+
+## 8. Short public entry, full text internal
+
+Decided 2026-12-26 (maintainer, `docs-separation.md`). Every item exists twice under **the same title and marker**:
+
+| | Public `backlog/*.md` | Internal doc `backlog` (same file names; place: skill `docs-separation`) |
+|---|---|---|
+| **Open item** | title, marker, one or two sentences on the effect for users, observable **Done when**, **Tracker** line, sub-item titles | design, decisions with reasons, measurements, findings, module names |
+| **Bug** | symptom, status, **Live check** / **Acceptance** that a user could do | cause, fix, tests, how it was found |
+| **Archive** | title, date, marker, one sentence on the effect | everything else |
+
+* **Never public:** algorithms, model or tuning values, module / function / test names, measurements of a plant, and the topics the skill `docs-separation` lists as internal.
+* Write the internal entry first, then the short public one, both in the same change. Moving an item (pending, done) moves it in both.
+* The test path of a bugfix goes into the internal entry and the commit, not into the public entry.

@@ -71,7 +71,7 @@ Same function limits as Earnie *(decided 2026-12-25, maintainer; was 40 / 60 LOC
 $env:PYTHONIOENCODING='utf-8'; $env:PYTHONUTF8='1'; ..\Earnie\.venv\Scripts\complexipy.exe src --max-complexity-allowed 15 --failed
 ```
 
-Files, functions and complexity over the hard limit are in-gate work; the functions known to be over 15 are listed under `1.0.r` in `backlog/Backlog.md`. Split in bounded steps (≤ 3 files per step), keep import facades where callers rely on them, re-run pytest after each step. Ask only about order or API surface, not whether to skip.
+Files, functions and complexity over the hard limit are in-gate work; the functions known to be over 15 are listed under `1.0.r` in the internal doc `backlog`. Split in bounded steps (≤ 3 files per step), keep import facades where callers rely on them, re-run pytest after each step. Ask only about order or API surface, not whether to skip.
 
 ## 5. Docs
 

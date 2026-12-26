@@ -27,7 +27,7 @@ Session conclusion:
 
 Details:
 
-1. **Backlog:** move finished items to `backlog/Backlog-Erledigt.md` (`### <topic> (YYYY-MM-DD)`, newest on top, `- [x]`). Fix-implemented bugs go to `## Bugfix Verifications Pending`, not to the archive.
+1. **Backlog:** move finished items to `backlog/Backlog-Erledigt.md` (`### <topic> (YYYY-MM-DD)`, newest on top, `- [x]`). Fix-implemented bugs go to `## Bugfix Verifications Pending`, not to the archive. Full text in the internal doc `backlog`, short entry here (`backlog.md` §8).
 2. **Do not stage:** `user_tariffs.json`, `.env`, `secrets/`, `coverage.xml`, `.claude/user-aliases.local.md`, anything outside the repo.
 3. **Legal drafts:** if the session touched legal texts, check that they remain in the Earnie project folder and were not added to this repo.
 4. **Spec consistency:** if the tariff format changed, spec (`docs/spec/tariff-format.md`), README feature table, examples, and the Earnie development document must agree; mention any that were left out of sync.

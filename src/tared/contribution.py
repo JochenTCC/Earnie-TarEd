@@ -159,7 +159,7 @@ class SendStatus(StrEnum):
 @dataclass(frozen=True)
 class SendResult:
     """Answer of a transport for one payload. ``code`` names the reason of a rejection; ``db_ref`` is the database
-    entry an accepted or duplicate tariff now stands for (contract: ``docs/spec/catalog-exchange.md``)."""
+    entry an accepted or duplicate tariff now stands for (contract: internal doc ``catalog-exchange``)."""
 
     status: SendStatus
     code: str | None = None
