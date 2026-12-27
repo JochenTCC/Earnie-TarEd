@@ -24,4 +24,5 @@ Decided 2026-12-26 (maintainer), same rule as in the Earnie repo.
 - **No explanations in code:** no comment or docstring on how or why a method works, no derivation, no history. Allowed: a one-line docstring on what a public function returns, units and signs, licence and source notices (never remove them), tool directives, an issue number.
 - The reason behind a choice goes into the internal doc of the topic in the same change; the code may name it as `internal doc <name>`.
 - Existing explanations are removed only after their content is in the internal doc, never as a side effect of another change.
+- `tests/test_code_explanations.py` fails on function and class docstrings over one line, module docstrings over 13 lines, docstrings of private functions, free strings and comment blocks over two lines; a single explaining line is for the review.
 - Public backlog entries, commit messages, PR texts and issues name the effect, not the method.
