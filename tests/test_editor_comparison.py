@@ -1,4 +1,4 @@
-"""Comparison data and template rows of the tariff overview (Editor P4c)."""
+"""Comparison data and template rows of the tariff overview."""
 
 from datetime import date
 
@@ -41,7 +41,7 @@ def line(lines, column_id):
 
 def test_parameters_line_up_and_mark_differences(rows):
     lines = parameter_lines(rows, Basis.GROSS, TODAY)
-    assert "label" not in [item.column.id for item in lines]  # the label heads the columns
+    assert "label" not in [item.column.id for item in lines]
     assert line(lines, "supplier").values == ("s_demo",) * 3 and not line(lines, "supplier").differs
     assert line(lines, "kind").values == ("fixed", "fixed", "spot:15min") and line(lines, "kind").differs
     base = line(lines, "base_price")
@@ -50,7 +50,6 @@ def test_parameters_line_up_and_mark_differences(rows):
 
 def test_equal_prices_on_another_basis_do_not_differ(rows):
     a, b, _spot = rows
-    # A: 24.0 gross; B: 20.0 net = 24.0 gross. Fees: 3.0 gross vs 2.5 net = 3.0 gross
     gross = parameter_lines([a, b], Basis.GROSS, TODAY)
     assert not line(gross, "base_price").differs and not line(gross, "monthly_fee").differs
     net = parameter_lines([a, b], Basis.NET, TODAY)
@@ -71,8 +70,8 @@ def test_more_than_five_or_none_is_refused():
         parameter_lines(six, Basis.GROSS, TODAY)
     with pytest.raises(TooManyToCompare):
         day_curves(six, HOUSE, None, 2026, 11, "weekday", Basis.GROSS)
-    assert len(parameter_lines(six[:5], Basis.GROSS, TODAY)) > 0  # five is fine
-    assert day_curves(six[:1], HOUSE, None, 2026, 11, "weekday", Basis.GROSS).points  # one alone is fine
+    assert len(parameter_lines(six[:5], Basis.GROSS, TODAY)) > 0
+    assert day_curves(six[:1], HOUSE, None, 2026, 11, "weekday", Basis.GROSS).points
     with pytest.raises(ValueError, match="Nothing"):
         parameter_lines([], Basis.GROSS, TODAY)
 
@@ -90,11 +89,11 @@ def test_day_curves_per_tariff_and_basis(rows):
     a_points = [point for point in gross.points if point.row_key == "own:user_a"]
     assert len(a_points) == 96 and {point.cent for point in a_points} == {24.0}
     b_gross = {point.cent for point in gross.points if point.row_key == "own:user_b"}
-    assert b_gross == {24.0}  # 20 net plus 20 % VAT
+    assert b_gross == {24.0}
     net = day_curves(rows, HOUSE, None, 2026, 11, "weekday", Basis.NET)
     assert {point.cent for point in net.points if point.row_key == "own:user_a"} == {20.0}
     spot = sorted(point.cent for point in net.points if point.row_key == "own:user_c")
-    assert spot[0] < spot[-1]  # the example market curve moves over the day
+    assert spot[0] < spot[-1]
     with pytest.raises(ValueError, match="day type"):
         day_curves(rows, HOUSE, None, 2026, 11, "monday", Basis.GROSS)
 
@@ -103,9 +102,9 @@ def test_a_missing_day_type_is_a_gap_with_its_reason(rows):
     no_calendar = day_curves(rows[:1], NO_REGION, None, 2026, 11, "holiday", Basis.GROSS)
     assert [(gap.row_key, gap.reason) for gap in no_calendar.gaps] == [("own:user_a", "no_calendar")]
     assert not no_calendar.points
-    march = day_curves(rows[:1], HOUSE, None, 2026, 3, "holiday", Basis.GROSS)  # no public holiday in Vienna in March 2026
+    march = day_curves(rows[:1], HOUSE, None, 2026, 3, "holiday", Basis.GROSS)
     assert [gap.reason for gap in march.gaps] == ["no_holiday"]
-    november = day_curves(rows[:1], HOUSE, None, 2026, 11, "holiday", Basis.GROSS)  # 1 November
+    november = day_curves(rows[:1], HOUSE, None, 2026, 11, "holiday", Basis.GROSS)
     assert not november.gaps and november.points
 
 
@@ -117,7 +116,7 @@ def test_a_pricing_error_is_a_gap_and_a_fallback_month_is_noted():
     assert [(row_key, note.code) for row_key, note in curves.notes] == [("own:user_m", WarningCode.MONTH_RATE_FALLBACK)]
     (gap,) = curves.gaps
     assert (gap.row_key, gap.reason, gap.error.code) == ("own:user_v", "error", ErrorCode.TARIFF_NOT_VALID)
-    missing = day_curves(rows[:1], HOUSE, None, 2026, 6, "weekday", Basis.GROSS)  # no June rate, no fallback either
+    missing = day_curves(rows[:1], HOUSE, None, 2026, 6, "weekday", Basis.GROSS)
     assert missing.gaps[0].error.code == ErrorCode.PRICE_MISSING
 
 

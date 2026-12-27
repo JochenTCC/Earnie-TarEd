@@ -17,7 +17,7 @@ from tared.market.sources import SourceError
 SRC = Path(__file__).resolve().parents[1] / "src"
 PACKAGE = SRC / "tared"
 PRODUCT = ("tared.ui", "tared.publish")
-PRODUCT_ENTRY = ("tared.cli", "tared.__main__")  # command line: starts the editor and the publisher
+PRODUCT_ENTRY = ("tared.cli", "tared.__main__")
 
 
 def _module_name(path: Path) -> str:
@@ -59,7 +59,7 @@ def test_importing_the_api_loads_no_product_module():
 
 
 def test_api_exports_exactly_the_documented_names():
-    assert api.API_VERSION == 4  # 4: package tared, TaredError (rename from Edibert)
+    assert api.API_VERSION == 4
     for name in api.__all__:
         assert hasattr(api, name), name
 

@@ -37,7 +37,6 @@ from tared.tariff import EXPORT, IMPORT, DbRef
 
 USER = {"id": "user_fix", "label": "Mine", "type": "fixed_cent", "supplier_id": "user_demo", "land": "AT", "fix_cent_kwh": 21, "vat_percent": 20}
 CATALOG = {"id": "at_x_fix", "label": "X Fix", "type": "fixed_cent", "supplier_id": "x", "land": "AT", "fix_cent_kwh": 20, "vat_percent": 20}
-# a user copy of CATALOG with unchanged prices
 COPY = {**CATALOG, "id": "user_copy", "supplier_id": "user_demo", "db_ref": db_ref_for(CATALOG, IMPORT)}
 V1 = "a" * 64
 V2 = "b" * 64
@@ -144,7 +143,7 @@ def test_server_transport_is_the_share_adapter():
 
 
 def test_server_transport_sends_based_on_for_a_tariff_with_db_ref():
-    """Regression (Backlog-Bugfixes 2026-10-30): the share section never sent ``based_on``."""
+    """The transport sends ``based_on`` for a tariff with ``db_ref``."""
     exchange, fake = client((200, {"status": "accepted", "db_id": COPY["db_ref"]["id"], "version": V1}, {}))
     [item] = contribution_items({"tariff_format": 1, "import_tariffs": [COPY], "export_tariffs": []})
     send_selected(ServerTransport(exchange), [item])
@@ -280,10 +279,10 @@ def test_report_plan_sends_each_entry_alone_at_a_random_time():
 
 def test_used_ref_counts_only_database_versions():
     assert used_ref(COPY, IMPORT, False) == DbRef(**COPY["db_ref"])
-    assert used_ref({**COPY, "fix_cent_kwh": 25}, IMPORT, False) is None  # prices changed since the copy
-    assert used_ref(USER, IMPORT, True) is None  # own tariff never shared
+    assert used_ref({**COPY, "fix_cent_kwh": 25}, IMPORT, False) is None
+    assert used_ref(USER, IMPORT, True) is None
     assert used_ref(CATALOG, IMPORT, True) == DbRef("AT/import/at_x_fix", tariff_version(CATALOG, IMPORT))
-    assert used_ref(CATALOG, IMPORT, False) is None  # seed catalog, not from a package
+    assert used_ref(CATALOG, IMPORT, False) is None
 
 
 def test_share_section_stores_the_db_ref_of_accepted_tariffs(tmp_path):
@@ -356,7 +355,6 @@ def test_cli_report_sends_one_request_per_tariff_in_use(tmp_path, local_server, 
     }), encoding="utf-8")  # fmt: skip
     code = main(["exchange", "report", "--data-dir", str(tmp_path), "--catalog", str(catalog), "--no-delay"])
     assert code == 0, capsys.readouterr().err
-    # catalog tariff and the unchanged copy are the same database version: one report, not two
     assert [path for path, _, _ in _Handler.seen] == ["/tared/v1/usage"]
     assert set(_Handler.seen[0][1]) == {"db_id", "version", "pseudonym"}
 
@@ -371,7 +369,7 @@ def test_cli_stops_when_switched_off(tmp_path, monkeypatch, capsys):
 def test_standalone_editor_gets_the_server_transport_unless_switched_off(monkeypatch):
     from tared.ui.config import config_from_env
 
-    assert config_from_env().contribution_transport is None  # TARED_EXCHANGE_OFF=1 (conftest)
+    assert config_from_env().contribution_transport is None
     monkeypatch.delenv(ENV_OFF)
     monkeypatch.setenv("TARED_EXCHANGE_URL", "https://db.test")
     transport = config_from_env().contribution_transport

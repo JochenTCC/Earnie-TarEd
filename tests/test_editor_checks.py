@@ -34,7 +34,7 @@ def test_rule_hidden_behind_an_earlier_rule_is_reported(ctx_plain):
         (WarningCode.RULE_SHADOWED, {"rule_id": "night", "by": "all"})
     ]
     reversed_order = make(BASE, rules=[NIGHT, ALL_DAY])
-    assert plausibility_warnings(reversed_order, ctx_plain, 2026) == []  # the all-day rule still wins by day
+    assert plausibility_warnings(reversed_order, ctx_plain, 2026) == []
 
 
 def test_rule_that_can_never_match_is_reported(ctx_plain):
@@ -45,7 +45,7 @@ def test_rule_that_can_never_match_is_reported(ctx_plain):
 
 def test_analysis_counts_wins_and_candidates(ctx_plain):
     stats = analyze_rules(make(BASE, rules=[NIGHT]), ctx_plain, 2026)["night"]
-    assert stats.candidates == stats.wins == 730 * 32  # 8 hours = 32 slots a day, 2026 and 2027
+    assert stats.candidates == stats.wins == 730 * 32
 
 
 def test_analysis_without_a_region_ignores_holidays_instead_of_failing(ctx_plain):
@@ -73,7 +73,7 @@ def test_day_curves_for_fixed_and_spot_tariffs(ctx_de):
     curve = day_curve(fixed, ctx_de, date(2026, 12, 2))
     assert len(curve) == 96
     assert (curve[0].cent, curve[48].cent) == (25.0, 32.0)
-    assert day_curve(fixed, ctx_de, date(2026, 12, 25))[48].cent == 27.0  # holiday counts as Sunday
+    assert day_curve(fixed, ctx_de, date(2026, 12, 25))[48].cent == 27.0
 
     spot = make(load_example("spot_evening_surcharge_cap.json"))
     spot_curve = day_curve(spot, ctx_de, date(2026, 7, 15))
@@ -86,7 +86,7 @@ def test_day_curve_on_daylight_saving_days(ctx_plain):
     fixed = make(BASE)
     assert len(day_curve(fixed, ctx_plain, date(2026, 3, 29))) == 92
     spot = make({"id": "s", "type": "spot_hourly", "supplier_id": "x", "vat_percent": 20})
-    assert len(day_curve(spot, ctx_plain, date(2026, 10, 25))) == 100  # the profile is reused for the repeated hour
+    assert len(day_curve(spot, ctx_plain, date(2026, 10, 25))) == 100
 
 
 def test_invoice_check_of_a_fixed_tariff(ctx_de):
@@ -134,6 +134,6 @@ def test_invoice_bands_of_a_spot_tariff_need_the_month_average(ctx_plain):
 def test_invoice_with_grid_fee(ctx_plain):
     fee = flat_grid_fee(8.0)
     result = invoice_check(make(BASE), ctx_plain, date(2026, 10, 1), {BASE_BAND: 100.0}, 39.6, grid_fee=fee)
-    assert result.energy_eur == 39.6  # gross tariff: 30 ct + 8 ct net grid fee with 20 % VAT
+    assert result.energy_eur == 39.6
     assert result.ok
-    assert at("2026-10-01 00:00")  # helper import kept in use
+    assert at("2026-10-01 00:00")

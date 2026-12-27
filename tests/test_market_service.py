@@ -18,8 +18,8 @@ from tared.market.sources import SourceError
 
 VIENNA = ZoneInfo("Europe/Vienna")
 DAY_START = utc("2026-12-14T23:00")  # 2026-12-15 00:00 in Vienna
-MORNING = utc("2026-12-15T09:00")  # 10:00 Vienna: tomorrow is not published yet
-AFTERNOON = utc("2026-12-15T12:00")  # 13:00 Vienna: tomorrow is published
+MORNING = utc("2026-12-15T09:00")  # 10:00 Vienna
+AFTERNOON = utc("2026-12-15T12:00")  # 13:00 Vienna
 
 
 def codes(data):
@@ -53,7 +53,7 @@ def test_energy_charts_is_used_without_token_and_the_result_is_cached(tmp_path):
     assert (data.source, data.complete, data.notes) == ("energy-charts", True, ())
     assert web.hosts() == ["api.energy-charts.info"]
     assert cache_path(tmp_path, "AT").exists()
-    again = service(tmp_path, FakeWeb()).load(VIENNA, MORNING + timedelta(minutes=5))  # no source reachable
+    again = service(tmp_path, FakeWeb()).load(VIENNA, MORNING + timedelta(minutes=5))
     assert (again.source, again.complete, again.prices) == ("energy-charts", True, data.prices)
 
 
@@ -82,8 +82,6 @@ def test_after_the_publish_hour_tomorrow_is_required_and_awattar_can_complete_it
 
 
 def test_tomorrow_from_a_later_auction_sequence_does_not_complete_the_cache(tmp_path):
-    # ENTSO-E publishes AT's EXAA auction (sequence 2) before SDAC (sequence 1); before SDAC is there,
-    # tomorrow must stay missing instead of being cached as complete with the other auction's prices.
     today = ("2026-12-14T23:00Z", "2026-12-15T23:00Z", "PT60M", dict.fromkeys(range(1, 25), 50.0))
     tomorrow = ("2026-12-15T23:00Z", "2026-12-16T23:00Z", "PT60M", dict.fromkeys(range(1, 25), 1100.0))
     web = FakeWeb(entsoe=entsoe_xml([(*today, 1), (*today, 2), (*tomorrow, 2)]), energy_charts=full_day_ahead(24))
@@ -110,7 +108,7 @@ def test_partial_answer_is_reported_and_asked_again_only_after_the_retry_pause(t
     assert first.notes[-1].params["missing_from"].startswith("2026-12-16T00:00")
     calls = len(web.calls)
     soon = market.load(VIENNA, AFTERNOON + timedelta(minutes=5))
-    assert (soon.complete, len(web.calls)) == (False, calls)  # throttled: the sources are not asked again
+    assert (soon.complete, len(web.calls)) == (False, calls)
     web.answers["energy_charts"] = full_day_ahead(48)
     later = market.load(VIENNA, AFTERNOON + timedelta(minutes=11))
     assert (later.complete, later.source) == (True, "energy-charts")
@@ -152,7 +150,7 @@ def test_history_days_fetch_the_lead_days_on_a_fresh_install(tmp_path):
     web = FakeWeb(energy_charts=energy_charts_json(DAY_START - WEEK, 8 * 24))
     data = MarketService("AT", tmp_path, get=web, history_days=7).load(VIENNA, MORNING)
     assert (data.source, data.complete) == ("energy-charts", True)
-    assert web.calls[0][1]["start"] == "2026-12-07"  # 2026-12-08 00:00 Vienna is 12-07 23:00 UTC
+    assert web.calls[0][1]["start"] == "2026-12-07"
     assert DAY_START - WEEK in data.prices
     assert len(data.prices) == 8 * 96
 

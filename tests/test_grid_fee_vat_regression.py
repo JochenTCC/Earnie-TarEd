@@ -1,8 +1,4 @@
-"""Regression: a gross tariff added the net grid fee without VAT (Earnie-TarEd priced 38 ct where Earnie prices 39.6 ct).
-
-The grid fee is always net. Earnie (``grid_fee_on_tariff_basis``) puts the VAT on it for gross tariffs; Earnie-TarEd
-did not until 0.1.i.
-"""
+"""Regression: the VAT of a gross tariff applies to the net grid fee too."""
 
 import pytest
 from conftest import at, flat_grid_fee, make
@@ -17,8 +13,8 @@ NOON = "2026-10-12 12:00"
 
 def test_gross_tariff_puts_the_vat_on_the_grid_fee_only(ctx_plain):
     result = evaluate(make(GROSS), at(NOON), ctx_plain, grid_fee=flat_grid_fee(8.0))
-    assert result.grid_cent == 8.0  # stays net
-    assert result.cent == pytest.approx(30.0 + 8.0 * 1.2)  # 39.6, not 38.0
+    assert result.grid_cent == 8.0
+    assert result.cent == pytest.approx(30.0 + 8.0 * 1.2)
 
 
 def test_net_tariff_puts_the_vat_on_the_whole_sum(ctx_plain):

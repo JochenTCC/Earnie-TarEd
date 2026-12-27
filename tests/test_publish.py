@@ -15,7 +15,7 @@ from tared.publish.service import build_publisher, seconds_to_next_quarter
 from tared.tariff import IMPORT
 
 MORNING = utc("2026-12-15T09:00")  # 10:00 in Vienna
-AFTERNOON = utc("2026-12-15T12:00")  # 13:00: tomorrow's prices are out
+AFTERNOON = utc("2026-12-15T12:00")  # 13:00 in Vienna
 DAY_START = utc("2026-12-14T23:00")
 FIXED = {"id": "user_fix", "type": "fixed_cent", "supplier_id": "user_s", "label": "Fix", "fix_cent_kwh": 30.0, "vat_percent": 20}
 SPOT = {"id": "user_spot", "type": "spot_hourly", "supplier_id": "user_s", "label": "Spot", "settlement_fee_cent_kwh": 1.5, "vat_percent": 20}
@@ -88,7 +88,7 @@ def test_spot_tariff_uses_the_market_data_and_hides_tomorrow_until_it_exists(tmp
     publisher, link = setup(tmp_path, [SPOT], web)
     report = publisher.run_cycle(MORNING)
     assert report.published == ["user_spot"]
-    assert link.state("user_spot") == "0.115"  # 10 ct market + 1.5 ct fee
+    assert link.state("user_spot") == "0.115"
     attributes = link.attributes("user_spot")
     assert (len(attributes["raw_today"]), attributes["raw_tomorrow"], attributes["tomorrow_valid"]) == (96, [], False)
     assert attributes["market"]["source"] == "energy-charts"
@@ -104,7 +104,7 @@ def test_tomorrow_appears_after_the_publication(tmp_path):
     attributes = link.attributes("user_spot")
     assert (len(attributes["raw_today"]), len(attributes["raw_tomorrow"]), attributes["resolution_min"]) == (24, 24, 60)
     assert attributes["raw_tomorrow"][0]["start"] == "2026-12-16T00:00:00+01:00"
-    assert link.state("user_spot") == str(round((100.0 + 13) / 1000 + 0.015, 5))  # 13:00 Vienna is hour 13 of the day
+    assert link.state("user_spot") == str(round((100.0 + 13) / 1000 + 0.015, 5))
 
 
 def test_state_follows_the_clock(tmp_path):
@@ -124,7 +124,7 @@ def test_market_failure_takes_only_market_tariffs_offline(tmp_path):
     assert report.published == ["user_fix"]
     assert sorted(name for name, _ in report.offline) == ["market", "user_spot"]
     assert link.sent["tared/import/user_spot/availability"] == "offline"
-    assert "tared/import/user_spot/state" not in link.sent  # nothing is invented
+    assert "tared/import/user_spot/state" not in link.sent
     assert link.sent["tared/import/user_fix/availability"] == "online"
 
 
@@ -149,9 +149,9 @@ def test_forecaster_plugin_adds_forecast_values_after_the_known_prices(tmp_path)
     attributes = link.attributes("user_spot")
     assert len(attributes["forecast"]) == 96
     assert attributes["forecast"][0]["start"] == "2026-12-16T00:00:00+01:00"
-    assert attributes["forecast"][0]["value"] == 0.215  # 20 ct forecast + 1.5 ct fee
+    assert attributes["forecast"][0]["value"] == 0.215
     assert forecaster.requests == [(utc("2026-12-15T23:00"), utc("2026-12-16T23:00"))]
-    assert attributes["raw_tomorrow"] == []  # a forecast never pretends to be a price
+    assert attributes["raw_tomorrow"] == []
 
 
 def test_failing_forecaster_leaves_exact_prices_intact_and_is_reported(tmp_path):
@@ -176,7 +176,7 @@ def test_missing_forecaster_plugin_is_an_error(tmp_path):
 def test_forecast_key_comes_from_the_environment(tmp_path):
     seen = []
     setup(tmp_path, [FIXED], loader=lambda name, key: seen.append((name, key)), forecast={"method": "plugin", "name": "demo"})
-    assert seen == [("demo", "")]  # build_publisher passes what the environment holds (nothing here)
+    assert seen == [("demo", "")]
     other = build_publisher(tmp_path, link_factory=FakeLink, env={"TARED_FORECAST_KEY": "k"}, forecaster_loader=lambda name, key: seen.append(key))
     assert other.config.forecast.name == "demo"
     assert seen[-1] == "k"

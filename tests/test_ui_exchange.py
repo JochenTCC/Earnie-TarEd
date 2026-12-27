@@ -1,4 +1,4 @@
-"""Editor and tariff database server (0.1.d S3, D4): package download, status of a copy, templates, merge hint."""
+"""Editor and tariff database server: package download, status of a copy, templates, merge hint."""
 
 import json
 import threading
@@ -177,13 +177,13 @@ def test_merged_entry_relinks_the_copy_only_after_confirmation(data_dir, catalog
     app.button(key=f"db_status.ask.{DB_ID}").click().run()
     assert any("merged this entry into AT/import/shared_other" in item.value for item in app.info)
     app.button(key=f"db_status.relink_ask.{DB_ID}").click().run()
-    app.button(key=f"db_status.relink_no.{DB_ID}").click().run()  # declined: nothing changes
+    app.button(key=f"db_status.relink_no.{DB_ID}").click().run()
     assert not app.exception
     app.button(key=f"db_status.relink_ask.{DB_ID}").click().run()
     app.button(key=f"db_status.relink_yes.{DB_ID}").click().run()
     assert not app.exception
     saved = json.loads((data_dir / "user_tariffs.json").read_text(encoding="utf-8"))["import_tariffs"][0]
-    assert saved["db_ref"]["id"] == DB_ID  # the file changes only when the user saves the draft
+    assert saved["db_ref"]["id"] == DB_ID
 
 
 def test_templates_are_behind_an_opt_in_and_copied_as_own_tariff(data_dir, catalog, server):
@@ -193,7 +193,7 @@ def test_templates_are_behind_an_opt_in_and_copied_as_own_tariff(data_dir, catal
                          "direction": "import", "tariff": SHARED, "valid_from": None, "check_state": "unchecked",
                          "reliable": True, "installations_12m": 2, "latest_version": None, "latest_checked_version": None}]  # fmt: skip
     app = start()
-    assert not [button for button in app.button if button.key == "templates.load"]  # opt-in first
+    assert not [button for button in app.button if button.key == "templates.load"]
     app.checkbox(key="templates.opt_in").check().run()
     app.text_input(key="templates.land").input("AT").run()
     app.button(key="templates.load").click().run()
@@ -232,7 +232,7 @@ def test_several_templates_are_saved_at_once_and_a_checked_version_is_named(data
     run_action(app, "import", "copy")
     saved = json.loads((data_dir / "user_tariffs.json").read_text(encoding="utf-8"))["import_tariffs"]
     assert [(raw["id"], raw["db_ref"]["id"]) for raw in saved] == [("user_shared_a", "AT/import/shared_a"), ("user_shared_b", "AT/import/shared_b")]
-    app.checkbox(key="templates.opt_in").uncheck().run()  # opt-in off: the templates leave the table
+    app.checkbox(key="templates.opt_in").uncheck().run()
     assert "Template" not in list(table(app, "import")["origin"])
 
 

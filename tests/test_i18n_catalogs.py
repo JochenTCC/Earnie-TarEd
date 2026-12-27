@@ -59,7 +59,7 @@ def test_every_warning_code_has_a_text(language):
     ],
 )
 def test_monthly_hint_describes_the_fallback(language, stale, expected):
-    """Regression: the hint still said a missing month stops the calculation (stale since 0.1.g)."""
+    """The monthly-rate hint names the fallback and drops the old wording."""
     hint = load_catalog(language)["ui.monthly_hint"]
     assert stale not in hint
     for word in expected:

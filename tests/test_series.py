@@ -83,7 +83,7 @@ def test_spot_series_uses_the_market_price_per_quarter_hour(ctx_plain):
     market = market_for_day("2026-10-12", ctx_plain, [10.0, 20.0])
     series = tariff_price_series(tariff, ctx_plain, at("2026-10-12 00:00"), at("2026-10-12 01:00"), market=market)
     assert [p.supplier_cent for p in series.points] == [10.0, 20.0, 10.0, 20.0]
-    assert [p.cent for p in series.points] == [12.0, 24.0, 12.0, 24.0]  # incl. 20 % VAT
+    assert [p.cent for p in series.points] == [12.0, 24.0, 12.0, 24.0]
 
 
 def test_hourly_resolution_averages_and_hourly_settlement_uses_the_hour_mean(ctx_plain):
@@ -94,14 +94,14 @@ def test_hourly_resolution_averages_and_hourly_settlement_uses_the_hour_mean(ctx
         hourly = tariff_price_series(tariff, ctx_plain, at("2026-10-12 00:00"), at("2026-10-12 01:00"), resolution_min=60, market=market)
         assert hourly.points[0].supplier_cent == 13.0
     quarters = tariff_price_series(hour_settled, ctx_plain, at("2026-10-12 00:00"), at("2026-10-12 01:00"), market=market)
-    assert {p.supplier_cent for p in quarters.points} == {13.0}  # every slot of the hour has the hour price
+    assert {p.supplier_cent for p in quarters.points} == {13.0}
 
 
 def test_missing_market_price_is_an_error_not_a_guess(ctx_plain):
     market = market_for_day("2026-10-12", ctx_plain, [10.0])
     del market[next(iter(market))]
     assert code_of(tariff_price_series, make(SPOT), ctx_plain, at("2026-10-12 00:00"), at("2026-10-12 01:00"), market=market) == ErrorCode.PRICE_MISSING
-    hour = make(SPOT, settlement_mtu="60min")  # one missing slot spoils the hour mean
+    hour = make(SPOT, settlement_mtu="60min")
     assert code_of(tariff_price_series, hour, ctx_plain, at("2026-10-12 00:00"), at("2026-10-12 01:00"), market=market) == ErrorCode.PRICE_MISSING
 
 
@@ -118,7 +118,7 @@ def test_forecast_quality_from_a_given_time(ctx_plain):
     )  # fmt: skip
     assert [p.quality for p in series.points] == [QUALITY_EXACT, QUALITY_EXACT, QUALITY_FORECAST, QUALITY_FORECAST]
     fixed = tariff_price_series(make(FIXED_NIGHT), ctx_plain, at("2026-10-12 00:00"), at("2026-10-12 04:00"), forecast_from=at("2026-10-12 01:00"))
-    assert {p.quality for p in fixed.points} == {QUALITY_EXACT}  # a fixed price is never a forecast
+    assert {p.quality for p in fixed.points} == {QUALITY_EXACT}
 
 
 def test_points_carry_the_market_price_and_the_method(ctx_plain):
@@ -127,18 +127,18 @@ def test_points_carry_the_market_price_and_the_method(ctx_plain):
     assert [p.market_cent for p in quarters.points] == [10.0, 12.0, 14.0, 16.0]
     assert {p.method for p in quarters.points} == {METHOD_EXACT}
     hour_settled = tariff_price_series(make(SPOT, settlement_mtu="60min"), ctx_plain, at("2026-10-12 00:00"), at("2026-10-12 01:00"), market=market)
-    assert [p.market_cent for p in hour_settled.points] == [13.0] * 4  # after hourly settlement
+    assert [p.market_cent for p in hour_settled.points] == [13.0] * 4
     hourly = tariff_price_series(make(SPOT), ctx_plain, at("2026-10-12 00:00"), at("2026-10-12 01:00"), resolution_min=60, market=market)
-    assert hourly.points[0].market_cent == 13.0  # mean over the point
+    assert hourly.points[0].market_cent == 13.0
     fixed = tariff_price_series(make(FIXED_NIGHT), ctx_plain, at("2026-10-12 00:00"), at("2026-10-12 01:00"), market=market)
-    assert {p.market_cent for p in fixed.points} == {None}  # the tariff uses no market price
+    assert {p.market_cent for p in fixed.points} == {None}
 
 
 def test_rule_on_the_market_price_reports_it_too(ctx_plain):
     raw = dict(FIXED_NIGHT, rules=[{"id": "cheap", "when_market_cent_kwh": {"below": 11.0}, "effect": {"mode": "absolute_cent", "value": 5.0}}])
     market = market_for_day("2026-10-12", ctx_plain, [10.0, 12.0])
     series = tariff_price_series(make(raw), ctx_plain, at("2026-10-12 12:00"), at("2026-10-12 12:30"), market=market)
-    assert [(p.market_cent, p.cent) for p in series.points] == [(10.0, 5.0), (12.0, 30.0)]  # gross prices
+    assert [(p.market_cent, p.cent) for p in series.points] == [(10.0, 5.0), (12.0, 30.0)]
 
 
 def test_forecast_points_carry_the_named_method(ctx_plain):
@@ -147,12 +147,12 @@ def test_forecast_points_carry_the_named_method(ctx_plain):
         make(SPOT), ctx_plain, at("2026-10-12 00:00"), at("2026-10-12 03:00"), resolution_min=60,
         market=market, forecast_from=at("2026-10-12 01:30"), forecast_method="mirror",
     )  # fmt: skip
-    assert [p.method for p in series.points] == [METHOD_EXACT, "mirror", "mirror"]  # a mixed hour is a forecast
+    assert [p.method for p in series.points] == [METHOD_EXACT, "mirror", "mirror"]
     unnamed = tariff_price_series(
         make(SPOT), ctx_plain, at("2026-10-12 00:00"), at("2026-10-12 02:00"), resolution_min=60,
         market=market, forecast_from=at("2026-10-12 01:00"),
     )  # fmt: skip
-    assert [p.method for p in unnamed.points] == [METHOD_EXACT, None]  # not invented
+    assert [p.method for p in unnamed.points] == [METHOD_EXACT, None]
     assert unnamed.to_dict()["points"][1]["method"] is None
 
 
@@ -185,7 +185,7 @@ def test_warning_for_windows_not_on_the_hour_in_hourly_tariffs():
     rules = [{"id": "ht", "time": {"from": "17:15", "to": "19:00"}, "effect": {"mode": "add_cent", "value": 1}}]
     hourly = make(SPOT, settlement_mtu="60min", rules=rules)
     assert [w.code for w in check_tariff(hourly)] == [WarningCode.WINDOW_NOT_HOUR_ALIGNED]
-    assert check_tariff(make(SPOT, rules=rules)) == []  # quarter-hour settlement is fine
+    assert check_tariff(make(SPOT, rules=rules)) == []
 
 
 def test_requirement_warning_is_translated():

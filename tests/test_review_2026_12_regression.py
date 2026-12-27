@@ -1,4 +1,4 @@
-"""Bugs found in the code review of December 2026: price sources, publisher loop, exchange jobs, catalog preview."""
+"""Regression: price sources, publisher loop, exchange jobs and catalog preview."""
 
 import http.client
 import json
@@ -41,7 +41,7 @@ from tared.tariff import DbRef
 VIENNA = ZoneInfo("Europe/Vienna")
 DAY_START = utc("2026-12-14T23:00")  # 2026-12-15 00:00 in Vienna
 MORNING = utc("2026-12-15T09:00")
-AFTERNOON = utc("2026-12-15T12:00")  # tomorrow is published
+AFTERNOON = utc("2026-12-15T12:00")  # 13:00 in Vienna
 QUARTERS = (60.0, 120.0, 180.0, 240.0)
 
 
@@ -62,7 +62,7 @@ def load(tmp_path, web, now):
     return MarketService("AT", tmp_path, get=web).load(VIENNA, now)
 
 
-# --- hourly means must not replace quarter-hour prices ------------------------------------------------
+# --- hourly and quarter-hour prices
 
 
 def test_hourly_source_keeps_the_known_quarter_hour_prices(tmp_path):
@@ -121,7 +121,7 @@ def test_two_partial_answers_that_complete_each_other_are_complete(tmp_path):
     assert (data.complete, data.notes[0].params["source"]) == (True, "awattar")
 
 
-# --- cache window and clock -----------------------------------------------------------------------------
+# --- cache window and clock
 
 
 def test_history_is_kept_whole_after_the_end_of_summer_time(tmp_path):
@@ -149,7 +149,7 @@ def test_an_archive_month_from_the_future_does_not_block_the_source(tmp_path):
     assert archive.prices(utc("2026-12-02T00:00"), utc("2026-12-03T00:00")).missing == ()
 
 
-# --- cut connections --------------------------------------------------------------------------------------
+# --- cut connections
 
 
 @pytest.fixture
@@ -196,7 +196,7 @@ def test_a_cut_exchange_answer_is_unreachable(cut_server, monkeypatch):
     assert err.value.code == ErrorCode.EXCHANGE_UNREACHABLE
 
 
-# --- MQTT broker away ---------------------------------------------------------------------------------------
+# --- MQTT broker away
 
 
 @pytest.mark.parametrize("error", [RuntimeError("Message publish failed: not connected"), ValueError("queue size")])
@@ -214,7 +214,7 @@ def test_a_broker_that_is_away_does_not_end_the_publisher(monkeypatch, caplog, e
     assert link.client.calls[-2:] == [("loop_stop",), ("disconnect",)]
 
 
-# --- use reports ----------------------------------------------------------------------------------------------
+# --- use reports
 
 
 class ReportServer:
@@ -267,11 +267,11 @@ def test_a_failed_write_leaves_no_broken_secret(tmp_path, monkeypatch):
     assert list(tmp_path.iterdir()) == []
     secret = install_secret(tmp_path)
     assert install_secret(tmp_path) == secret
-    if os.name == "posix":  # Windows has no group / other permission bits
+    if os.name == "posix":
         assert (tmp_path / exchange_module.SECRET_FILE).stat().st_mode & 0o077 == 0
 
 
-# --- a tariff that changes its kind with a new version ----------------------------------------------------------
+# --- new version with another price kind
 
 
 def versioned(old, new):
@@ -331,7 +331,7 @@ def test_a_fixed_version_today_is_published_while_the_spot_version_of_tomorrow_h
     assert (len(attributes["raw_today"]), attributes["tomorrow_valid"]) == (96, False)
 
 
-# --- preview of a catalog package ---------------------------------------------------------------------------------
+# --- preview of a catalog package
 
 
 def test_the_preview_counts_changed_levies():

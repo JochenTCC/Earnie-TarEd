@@ -1,4 +1,4 @@
-"""Catalog exchange inside the publisher (0.1.d client follow-ups): report use, status, package import."""
+"""Catalog exchange inside the publisher: report use, status, package import."""
 
 import json
 from datetime import timedelta
@@ -91,7 +91,7 @@ class Server:
 
 
 def at_once(refs, secret, start):
-    """Report plan with every report due right away (the real planner spreads them over the day)."""
+    """Report plan with every report due at ``start``."""
     return [UsageReport(start, ref.id, ref.version, "unused") for ref in refs]
 
 
@@ -118,7 +118,7 @@ def setup(tmp_path, signing, server, *, settings=ALL_ON, catalog_doc=None, publi
     return publisher, link
 
 
-# --- configuration -----------------------------------------------------------------------------
+# --- configuration
 
 
 def test_exchange_block_names_every_job():
@@ -154,7 +154,7 @@ def test_packages_need_a_catalog(tmp_path):
     assert err.value.code is ErrorCode.VALUE_INVALID
 
 
-# --- report use and status ---------------------------------------------------------------------
+# --- report use and status
 
 
 def test_reports_go_out_when_due_and_a_restart_does_not_repeat_them(tmp_path, signing):
@@ -167,7 +167,7 @@ def test_reports_go_out_when_due_and_a_restart_does_not_repeat_them(tmp_path, si
     again, _ = setup(tmp_path, signing, server, settings=settings)
     again.run_cycle(NOW + timedelta(hours=3))
     assert server.routes().count("/usage") == 1
-    again.run_cycle(NOW + timedelta(days=1, minutes=1))  # a new day gets a new plan
+    again.run_cycle(NOW + timedelta(days=1, minutes=1))
     assert server.routes().count("/usage") == 2
 
 
@@ -193,7 +193,7 @@ def test_server_failure_never_takes_prices_down_and_keeps_the_report(tmp_path, s
     failed = [note.params["job"] for note in report.notes if note.code is WarningCode.EXCHANGE_JOB_FAILED]
     assert sorted(failed) == ["packages", "report_use", "status"]
     server.down = False
-    publisher.run_cycle(NOW + timedelta(minutes=15))  # retried only after an hour
+    publisher.run_cycle(NOW + timedelta(minutes=15))
     assert server.routes() == ["/usage"]
     publisher.run_cycle(NOW + timedelta(hours=1))
     assert server.routes().count("/status") == 1 and any(route.startswith("/packages/") for route in server.routes())
@@ -215,10 +215,10 @@ def test_status_reaches_the_attributes(tmp_path, signing):
         "checked_version_available": True, "merged_into": {"db_id": "AT/import/at_z_fix", "version": newer},
     }  # fmt: skip
     publisher.run_cycle(NOW + timedelta(hours=6))
-    assert server.routes().count("/status") == 1  # once a day
+    assert server.routes().count("/status") == 1
 
 
-# --- catalog package ---------------------------------------------------------------------------
+# --- catalog package
 
 
 def test_package_without_conflicts_is_imported_and_published_at_once(tmp_path, signing):
@@ -241,7 +241,7 @@ def test_package_that_would_change_local_monthly_rates_is_held(tmp_path, signing
     report = publisher.run_cycle(NOW)
     assert [note.code for note in report.notes] == [WarningCode.PACKAGE_HELD_CONFLICTS]
     assert json.loads((tmp_path / "tariffs.json").read_text(encoding="utf-8")) == local
-    later = publisher.run_cycle(NOW + timedelta(hours=2))  # still reported, not asked again
+    later = publisher.run_cycle(NOW + timedelta(hours=2))
     assert [note.code for note in later.notes] == [WarningCode.PACKAGE_HELD_CONFLICTS] and len(server.requests) == 1
 
 
@@ -275,7 +275,7 @@ def test_catalog_from_a_v1_package_is_an_error(tmp_path, signing):
 
 
 def test_state_of_contract_v1_is_brought_forward(tmp_path, signing):
-    """Format 1 saved status entries without check state and holds of the access-key era: both are dropped."""
+    """A saved format-1 state is taken without notes and becomes format 2."""
     state = {"state_format": 1, "package_next": (NOW + timedelta(days=5)).isoformat(),
              "status_next": (NOW + timedelta(hours=5)).isoformat(), "status": [{"db_id": DB_ID, "version": "a" * 64}],
              "package_held": {"code": "PACKAGE_HELD_DATABASE", "params": {"current": "verified", "offered": "free"}}}  # fmt: skip

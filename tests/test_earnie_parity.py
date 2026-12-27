@@ -1,10 +1,4 @@
-"""Compatibility with Earnie: Earnie-TarEd prices the committed Earnie fixtures (``tests/fixtures/earnie_parity``).
-
-``expected_prices.json`` is Earnie's P3a fixture (9 catalog tariffs x 4 windows: DST spring and autumn, month
-change with SNAP start, SNAP day); ``monthly_fallback.json`` holds Earnie's prices on the edge months of monthly
-tables (72-hour windows across a month change). Both come from Earnie's engine, see ``make_fixture.py``.
-Tolerance as in Earnie's harness: absolute ``1e-4`` ct per slot, no relative tolerance.
-"""
+"""Compatibility with Earnie: Earnie-TarEd prices the committed fixtures in ``tests/fixtures/earnie_parity``."""
 
 import json
 from datetime import datetime, timedelta
@@ -16,9 +10,6 @@ from tared import api
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "earnie_parity"
 TOLERANCE = 1e-4
-# Triaged deviation T1 (Earnie docs/dev/tared-integration.md, P3a triage): on the autumn DST night Earnie
-# groups the hourly mean by wall-clock hour and averages both 02:00 hours (eight quarter-hours) for hourly
-# settled spot tariffs. Earnie-TarEd prices each real hour; that is correct and stays.
 DST_REPEATED_HOUR = {
     ("dst_autumn_2025", "import", "awattar_at"),
     ("dst_autumn_2025", "export", "dynamic_epex"),
@@ -43,7 +34,6 @@ def _params(name: str) -> list:
 
 
 def _series(window: dict, expected: dict) -> tuple[list[datetime], api.PriceSeries]:
-    """Earnie-TarEd's series for one fixture case, ``netznutzung`` as Earnie writes it into a house profile."""
     slots = [datetime.fromisoformat(slot) for slot in window["slots"]]
     tariff = TARIFFS.get(expected["direction"], expected["tariff_id"])
     grid_fee = None
@@ -70,15 +60,15 @@ def test_matches_earnie_fixture(window, expected):
     cents = [p.cent for p in series.points]
     assert len(cents) == len(expected["cent"])
     if (window["name"], expected["direction"], expected["tariff_id"]) in DST_REPEATED_HOUR:
-        repeated = [slot.hour == 2 for slot in slots]  # 02:00 CEST and 02:00 CET
+        repeated = [slot.hour == 2 for slot in slots]
         assert sum(repeated) == 8
         hours = [cents[i : i + 4] for i in range(0, len(cents), 4)]
-        assert all(len(set(hour)) == 1 for hour in hours)  # one price per real hour
-        assert hours[2][0] != hours[3][0]  # the two 02:00 hours are priced apart
-        assert expected["cent"][8:16] == [expected["cent"][8]] * 8  # Earnie: one shared mean
+        assert all(len(set(hour)) == 1 for hour in hours)
+        assert hours[2][0] != hours[3][0]
+        assert expected["cent"][8:16] == [expected["cent"][8]] * 8
         markets = [p.market_cent for p in series.points]
-        assert markets[8] == pytest.approx(sum(window["epex_cent"][8:12]) / 4, abs=TOLERANCE)  # 02:00 CEST alone
-        assert markets[12] == pytest.approx(sum(window["epex_cent"][12:16]) / 4, abs=TOLERANCE)  # 02:00 CET alone
+        assert markets[8] == pytest.approx(sum(window["epex_cent"][8:12]) / 4, abs=TOLERANCE)
+        assert markets[12] == pytest.approx(sum(window["epex_cent"][12:16]) / 4, abs=TOLERANCE)
         others = [(c, e) for c, e, r in zip(cents, expected["cent"], repeated, strict=True) if not r]
         assert [c for c, _ in others] == pytest.approx([e for _, e in others], abs=TOLERANCE)
     else:
@@ -89,12 +79,12 @@ def test_matches_earnie_fixture(window, expected):
 
 def test_fixture_covers_dst_snap_and_t1():
     windows = {window["name"]: window for window in _load("expected_prices.json")["windows"]}
-    assert len(windows["dst_spring_2026"]["slots"]) == 12  # 23-hour day: 00:00-04:00 is 3 h
-    assert len(windows["dst_autumn_2025"]["slots"]) == 20  # 25-hour day: 00:00-04:00 is 5 h
+    assert len(windows["dst_spring_2026"]["slots"]) == 12
+    assert len(windows["dst_autumn_2025"]["slots"]) == 20
     tariffs = {(e["direction"], e["tariff_id"]) for e in windows["dst_autumn_2025"]["expected"]}
     assert {(d, t) for _, d, t in DST_REPEATED_HOUR} <= tariffs
     hourly = {(d, t) for d, t in tariffs if TARIFFS.get(d, t).is_spot and TARIFFS.get(d, t).settlement_mtu == "60min"}
-    assert hourly == {(d, t) for _, d, t in DST_REPEATED_HOUR}  # T1 covers every hourly settled tariff here
+    assert hourly == {(d, t) for _, d, t in DST_REPEATED_HOUR}
 
 
 def _gross_with_grid_fee(name: str) -> list:
@@ -107,13 +97,13 @@ def _gross_with_grid_fee(name: str) -> list:
 
 @pytest.mark.parametrize(("window", "expected"), _gross_with_grid_fee("expected_prices.json"))
 def test_gross_tariff_with_grid_fee_matches_earnie(window, expected):
-    """Acceptance of the 0.1.i bugfix (VAT on the net grid fee of a gross tariff) against Earnie's engine."""
+    """A gross tariff with grid fee matches Earnie, VAT on the net grid fee."""
     _slots, series = _series(window, expected)
     vat = TARIFFS.get(expected["direction"], expected["tariff_id"]).vat_percent
     for point, earnie_cent in zip(series.points, expected["cent"], strict=True):
         assert point.grid_cent > 0
         assert earnie_cent == pytest.approx(point.supplier_cent + point.grid_cent * (1 + vat / 100), abs=TOLERANCE)
-        assert abs(earnie_cent - (point.supplier_cent + point.grid_cent)) > TOLERANCE  # the bug would show here
+        assert abs(earnie_cent - (point.supplier_cent + point.grid_cent)) > TOLERANCE
         assert point.cent == pytest.approx(earnie_cent, abs=TOLERANCE)
 
 
@@ -123,7 +113,7 @@ def test_fixture_covers_a_gross_tariff_with_grid_fee():
 
 @pytest.mark.parametrize(("window", "expected"), _params("monthly_fallback.json"))
 def test_monthly_fallback_matches_earnie(window, expected):
-    if "error" in expected:  # Earnie cannot price the window either
+    if "error" in expected:
         with pytest.raises(api.TaredError) as err:
             _series(window, expected)
         assert err.value.code == api.ErrorCode.PRICE_MISSING
@@ -148,4 +138,4 @@ def test_fallback_fixture_covers_the_catalog_edge_months():
     assert rules == {api.FALLBACK_PRIOR_YEAR, api.FALLBACK_PRIOR_MONTH}
     assert all(len(window["slots"]) == 288 for name, window in windows.items() if name != "prior_month_year_boundary")
     errors = {e["tariff_id"] for window in windows.values() for e in window["expected"] if "error" in e}
-    assert errors == {"at_vkw_pv_flex", "at_oemag_gesetzlicher_marktpreis"}  # before the start / no second step back
+    assert errors == {"at_vkw_pv_flex", "at_oemag_gesetzlicher_marktpreis"}

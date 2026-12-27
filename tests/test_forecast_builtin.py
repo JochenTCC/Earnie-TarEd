@@ -42,7 +42,7 @@ def test_hold_without_any_earlier_price_returns_nothing():
 
 def test_mirror_takes_the_same_time_of_day_from_the_nearest_earlier_day():
     known = {**day_of_prices(DAY_START, 1000.0), **day_of_prices(DAY_START - timedelta(days=1), 0.0)}
-    start = DAY_START + timedelta(days=2)  # the day after tomorrow: tomorrow has no price
+    start = DAY_START + timedelta(days=2)
     result = MirrorForecaster(VIENNA).forecast(known, start, start + timedelta(hours=1))
     assert [result[start + SLOT * i] for i in range(4)] == [1000.0, 1001.0, 1002.0, 1003.0]
 
@@ -52,12 +52,12 @@ def test_mirror_does_not_look_further_back_than_seven_days_and_leaves_gaps():
     near, far = DAY_START + timedelta(days=7), DAY_START + timedelta(days=8)
     result = MirrorForecaster(VIENNA).forecast(known, near, far + SLOT)
     assert near in result
-    assert far not in result  # 8 days back is too old; nothing is invented
+    assert far not in result
 
 
 def test_mirror_follows_the_wall_clock_across_the_summer_to_winter_change():
-    friday_10 = utc("2026-10-23T08:00")  # 10:00 in Vienna (UTC+2)
-    monday_10 = utc("2026-10-26T09:00")  # 10:00 in Vienna (UTC+1) after the clock change
+    friday_10 = utc("2026-10-23T08:00")
+    monday_10 = utc("2026-10-26T09:00")
     result = MirrorForecaster(VIENNA).forecast({friday_10: 7.0}, monday_10, monday_10 + SLOT)
     assert result == {monday_10: 7.0}
 
@@ -73,7 +73,7 @@ def test_library_builds_only_the_free_methods():
     assert isinstance(builtin_forecaster("hold", VIENNA), HoldLastForecaster)
     assert isinstance(builtin_forecaster("mirror", VIENNA), MirrorForecaster)
     with pytest.raises(TaredError) as err:
-        builtin_forecaster("plugin", VIENNA)  # plug-ins and their key belong to the product layer
+        builtin_forecaster("plugin", VIENNA)
     assert err.value.code == ErrorCode.VALUE_INVALID
 
 
@@ -88,7 +88,7 @@ def test_mirror_forecast_is_published_for_the_day_after_the_known_prices(tmp_pat
     attributes = forecast_of(tmp_path, "mirror", 24, lambda hour: 100.0 + hour)
     assert attributes["forecast_method"] == "mirror"
     assert [item["start"][:13] for item in attributes["forecast"][:2]] == ["2026-12-16T00", "2026-12-16T01"]
-    assert [item["value"] for item in attributes["forecast"][:2]] == [0.115, 0.116]  # same hours of today plus 1.5 ct
+    assert [item["value"] for item in attributes["forecast"][:2]] == [0.115, 0.116]
     assert attributes["raw_tomorrow"] == []
     assert attributes["tomorrow_valid"] is False
 
@@ -96,7 +96,7 @@ def test_mirror_forecast_is_published_for_the_day_after_the_known_prices(tmp_pat
 def test_hold_forecast_is_a_constant_line(tmp_path):
     attributes = forecast_of(tmp_path, "hold", 24, lambda hour: 100.0 + hour)
     assert len(attributes["forecast"]) == 24
-    assert {item["value"] for item in attributes["forecast"]} == {0.138}  # 123 EUR/MWh from 23:00 plus 1.5 ct
+    assert {item["value"] for item in attributes["forecast"]} == {0.138}
 
 
 class PartialForecaster:
@@ -111,7 +111,7 @@ def test_forecast_stops_at_the_last_whole_hour_without_a_gap(tmp_path):
     publisher, link = setup(tmp_path, [SPOT], web, loader=lambda name, key: PartialForecaster(), resolution_min=60, forecast={"method": "plugin", "name": "p", "hours": 24})
     report = publisher.run_cycle(MORNING)
     assert report.notes == []
-    assert len(link.attributes("user_spot")["forecast"]) == 2  # 10 quarter hours -> 2 whole hours
+    assert len(link.attributes("user_spot")["forecast"]) == 2
 
 
 def test_no_forecast_section_means_no_forecast(tmp_path):
@@ -128,7 +128,7 @@ def test_cache_keeps_the_history_that_mirroring_needs(tmp_path):
     tomorrow = DAY_START + timedelta(days=1)
     second = MarketService("AT", tmp_path, get=FakeWeb(energy_charts=energy_charts_json(tomorrow, 24)))
     data = second.load(VIENNA, MORNING + timedelta(days=1))
-    assert DAY_START in data.prices  # yesterday is still there
+    assert DAY_START in data.prices
     assert tomorrow in data.prices
     assert min(data.prices) >= MORNING - timedelta(days=8)
 
@@ -159,5 +159,5 @@ def test_afternoon_with_tomorrow_known_mirrors_after_tomorrow(tmp_path):
     publisher.run_cycle(AFTERNOON)
     forecast = link.attributes("user_spot")["forecast"]
     assert forecast[0]["start"].startswith("2026-12-17T00")
-    assert forecast[0]["value"] == 0.139  # tomorrow's 00:00 (hour 24 = 124 EUR/MWh) plus 1.5 ct
+    assert forecast[0]["value"] == 0.139
     assert json.loads(link.sent["tared/import/user_spot/attributes"])["tomorrow_valid"] is True

@@ -1,4 +1,4 @@
-"""Grid areas, 0.1.d2: components, fixed yearly amounts, levy sets, regions, version, package, migration, sharing."""
+"""Grid areas: components, fixed yearly amounts, levy sets, regions, version, package, migration, sharing."""
 
 import copy
 import json
@@ -79,13 +79,13 @@ def code_of(func, *args, **kwargs):
     return err.value.code
 
 
-# --- format and engine -------------------------------------------------------------------------------------------
+# --- format and engine
 
 
 def test_components_and_levies_are_added_to_the_work_price_rules_change_the_work_price_only(ctx_at):
     grid = fee()
     july_noon = grid.slot(ctx_at.to_local(at("2026-07-15 12:00")), ctx_at)
-    assert july_noon.rule_id == "SNAP" and july_noon.work_cent == pytest.approx(4.0)  # 20 % off the work price only
+    assert july_noon.rule_id == "SNAP" and july_noon.work_cent == pytest.approx(4.0)
     assert dict(july_noon.components) == {"grid_loss": 0.4, "renewables_work": 0.5, "renewables_loss": 0.03}
     assert july_noon.total_cent == pytest.approx(4.93)
     assert [part.id for part in grid.fixed] == ["base_fee", "renewables_flat"] and grid.fixed_eur_year == 70.0
@@ -107,13 +107,13 @@ def test_metered_power_without_a_modeled_base_fee_is_an_error_never_zero():
     [
         ({"levy_set": "NOPE"}, ErrorCode.VALUE_INVALID),
         ({"regions": ["99"]}, ErrorCode.VALUE_INVALID),
-        ({"components": [{"id": "work", "cent_kwh": 1}]}, ErrorCode.VALUE_INVALID),  # reserved breakdown key
-        ({"components": [{"id": "renewables_work", "cent_kwh": 1}]}, ErrorCode.VALUE_INVALID),  # clashes with the levy set
+        ({"components": [{"id": "work", "cent_kwh": 1}]}, ErrorCode.VALUE_INVALID),
+        ({"components": [{"id": "renewables_work", "cent_kwh": 1}]}, ErrorCode.VALUE_INVALID),
         ({"components": [{"id": "x"}]}, ErrorCode.FIELD_MISSING),
         ({"components": [{"id": "x", "cent_kwh": {"unmetered_power": 1}}]}, ErrorCode.FIELD_MISSING),
         ({"fixed_eur_year": [{"id": "x", "eur_year": -1}]}, ErrorCode.VALUE_INVALID),
         ({"fixed_eur_year": [{"id": "x", "eur_year": 1, "per": "year"}]}, ErrorCode.TARIFF_UNKNOWN_FIELD),
-        ({"db_ref": {"id": "AT/grid/x", "version": "a" * 64}}, ErrorCode.VALUE_INVALID),  # catalog areas have none
+        ({"db_ref": {"id": "AT/grid/x", "version": "a" * 64}}, ErrorCode.VALUE_INVALID),
     ],
 )
 def test_area_load_checks(change, code):
@@ -151,7 +151,7 @@ def test_series_has_a_breakdown_per_point_and_the_fixed_block_apart(ctx_at):
         "items": [{"id": "base_fee", "label": "Base fee", "eur_year": 50.0},
                   {"id": "renewables_flat", "label": "Renewables flat fee", "eur_year": 20.0}],
     }  # fmt: skip
-    assert data["points"][0]["grid_cent"] == pytest.approx(5.93)  # the fixed amounts are never in a slot price
+    assert data["points"][0]["grid_cent"] == pytest.approx(5.93)
     plain = tariff_price_series(tariff, ctx_at, at("2026-11-02 00:00"), at("2026-11-02 01:00"), resolution_min=60).to_dict()
     assert "grid_fixed" not in plain and "grid_breakdown" not in plain["points"][0]
 
@@ -163,7 +163,7 @@ def test_invoice_check_adds_one_twelfth_of_the_fixed_amounts_with_vat(ctx_at):
     assert check.expected_eur == pytest.approx(check.energy_eur + check.fees_eur + check.grid_fixed_eur, abs=0.01)
 
 
-# --- identity and version ----------------------------------------------------------------------------------------
+# --- identity and version
 
 
 def test_version_covers_components_fixed_amounts_and_levies_not_names():
@@ -180,7 +180,7 @@ def test_version_covers_components_fixed_amounts_and_levies_not_names():
     levies = copy.deepcopy(LEVIES)
     levies["fixed_eur_year"][0]["eur_year"] = 21.0
     assert grid_area_version(AREA, DOC["rule_sets"], {"AT_NE7_LEVIES": levies}) != version
-    assert code_of(grid_area_version, AREA, DOC["rule_sets"]) == ErrorCode.VALUE_INVALID  # levy set not given
+    assert code_of(grid_area_version, AREA, DOC["rule_sets"]) == ErrorCode.VALUE_INVALID
 
 
 def test_copy_as_own_values_keeps_the_version_and_tells_when_it_differs():
@@ -189,13 +189,13 @@ def test_copy_as_own_values_keeps_the_version_and_tells_when_it_differs():
     draft = GridDraft.from_entry(area_document(DOC, "AT-Q"))
     draft.extra["db_ref"] = ref
     document = draft.document()
-    assert grid_differs_from_db(document, HOUSE_GRID_AREA) is False  # saved through the editor unchanged
+    assert grid_differs_from_db(document, HOUSE_GRID_AREA) is False
     draft.base["unmetered_power"] = 5.1
     assert grid_differs_from_db(draft.document(), HOUSE_GRID_AREA) is True
     assert DB_ID.match("AT/grid/AT-VBG") and DB_ID.match("AT/grid/shared_abc") and not DB_ID.match("AT/import/AT-X")
 
 
-# --- package --------------------------------------------------------------------------------------------------------
+# --- package
 
 
 def test_package_needs_a_check_on_every_grid_area():
@@ -220,7 +220,7 @@ def test_operator_file_check_on_the_command_line(tmp_path, capsys):
     path.write_text(json.dumps(DOC), encoding="utf-8")
     assert main(["grid", "check", str(path)]) == 0
     out = capsys.readouterr().out
-    assert "AT/grid/AT-Q" in out and "70" in out and "–" in out  # metered power: base fee not modeled
+    assert "AT/grid/AT-Q" in out and "70" in out and "–" in out
     assert main(["grid", "check", str(path), "--require-check"]) == 2
     broken = copy.deepcopy(DOC)
     broken["areas"][0]["levy_set"] = "NOPE"
@@ -228,7 +228,7 @@ def test_operator_file_check_on_the_command_line(tmp_path, capsys):
     assert main(["grid", "check", str(path)]) == 2
 
 
-# --- migration of grid_monthly_fee_eur ----------------------------------------------------------------------------
+# --- migration of grid_monthly_fee_eur
 
 
 def user_doc(*tariffs):
@@ -251,7 +251,7 @@ def test_migration_moves_one_value_net_into_the_own_area():
     result = migrate(docs, grid_fee_area="user_house")
     assert "grid_monthly_fee_eur" not in result.docs["user_tariffs.json"]["import_tariffs"][0]
     (fixed,) = result.docs["user_grid_fees.json"]["areas"][0]["fixed_eur_year"]
-    assert fixed["id"] == "grid_base_fee" and fixed["eur_year"] == 60.0  # 6 EUR gross a month = 72 / 1.2 net a year
+    assert fixed["id"] == "grid_base_fee" and fixed["eur_year"] == 60.0
     again = migrate(result.docs, grid_fee_area="user_house")
     assert again.changed_files == ()
 
@@ -261,11 +261,11 @@ def test_migration_never_guesses_the_target_or_the_value():
     docs = {"user_tariffs.json": user_doc(GROSS, two), "user_grid_fees.json": {"tariff_format": 1, "areas": [OWN]}}
     assert [b.code for b in plan_migration(docs, grid_fee_area="user_house").blockers] == [ErrorCode.GRID_MONTHLY_FEE_AMBIGUOUS]
     single = {"user_tariffs.json": user_doc(GROSS)}
-    for area in (None, "AT-VBG", "user_missing"):  # no own area, a catalog area, an area that does not exist
+    for area in (None, "AT-VBG", "user_missing"):
         blockers = migrate(single, grid_fee_area=area).blockers
         assert [b.code for b in blockers] == [ErrorCode.GRID_MONTHLY_FEE_NO_TARGET]
     zero = {"user_tariffs.json": user_doc({**GROSS, "grid_monthly_fee_eur": 0})}
-    result = migrate(zero)  # 0 moves nothing and needs no target
+    result = migrate(zero)
     assert not result.blockers and "grid_monthly_fee_eur" not in result.docs["user_tariffs.json"]["import_tariffs"][0]
 
 
@@ -291,7 +291,7 @@ def test_editor_house_migration_moves_the_own_grid_fee_and_the_monthly_fee():
     assert grid is not None and grid.fixed_eur_year == 60.0 and len(grid.rules) == 1
 
 
-# --- sharing and exchange ------------------------------------------------------------------------------------------
+# --- sharing and exchange
 
 
 def own_document():
@@ -305,7 +305,7 @@ def test_grid_payload_is_a_whitelist_and_keeps_the_version():
     payload = grid_contribution_payload(document, "user_house")
     body = payload["grid_area"]
     assert payload["direction"] == "grid" and "id" not in body and "db_ref" not in body
-    assert body["components"] == [{"id": "grid_loss", "cent_kwh": 0.4}]  # free-text labels dropped
+    assert body["components"] == [{"id": "grid_loss", "cent_kwh": 0.4}]
     assert all("label" not in rule and "source" not in rule for rule in body["rules"])
     assert payload_version(payload) == entry_version(area_document(document, "user_house")) == document["areas"][0]["db_ref"]["version"]
     item = grid_contribution_item(document, "user_house", "Own")

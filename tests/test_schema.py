@@ -27,7 +27,7 @@ def test_examples_validate(name):
 @pytest.mark.parametrize(
     "bad",
     [
-        {"id": "x", "type": "fixed_cent", "supplier_id": "s", "fix_cent_kwh": 1},  # without vat_percent
+        {"id": "x", "type": "fixed_cent", "supplier_id": "s", "fix_cent_kwh": 1},
         {"id": "x", "type": "fixed_cent", "supplier_id": "s", "prices_include_vat": False, "fix_cent_kwh": 1},
         {"id": "x", "type": "fixed_cent", "supplier_id": "s", "colour": 1},
         {"id": "x", "type": "gold", "supplier_id": "s"},

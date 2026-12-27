@@ -22,7 +22,7 @@ from streamlit.testing.v1 import AppTest
 import tared.ui as ui_package
 from tared.ui.config import ENV_CATALOG, ENV_DATA_DIR, ENV_LANG
 
-APP = Path(ui_package.__file__).with_name("app.py")  # not imported: importing runs the page
+APP = Path(ui_package.__file__).with_name("app.py")
 
 
 @pytest.fixture
@@ -54,7 +54,7 @@ def create_fixed_tariff(app: AppTest, label: str = "Mein Tarif", price: float = 
 
 def test_start_page_in_both_languages(data_dir):
     english = start("en")
-    assert english.segmented_control(key="view.switch").value == "overview"  # the page starts with the overview
+    assert english.segmented_control(key="view.switch").value == "overview"
     assert english.subheader[0].value == "Tariff overview"
     show_view(english, "edit")
     assert any(item.value.startswith("Create a new tariff") for item in english.info)
@@ -75,14 +75,14 @@ def test_create_and_save_a_fixed_tariff(data_dir):
     assert (tariff["id"], tariff["type"], tariff["fix_cent_kwh"]) == ("user_mein_tarif", "fixed_cent", 30.0)
     assert any("user_mein_tarif" in message.value for message in app.success)
     show_view(app, "overview")
-    assert labels(app, "import") == ["Mein Tarif"]  # listed in the overview as an own tariff
+    assert labels(app, "import") == ["Mein Tarif"]
     assert list(table(app, "import")["origin"]) == ["Own"]
 
 
 def test_invalid_input_shows_a_translated_error_and_no_save_button(data_dir):
     app = start("de")
     app.button(key="new.import").click().run()
-    assert app.error  # no name yet: the first coded problem is shown in German
+    assert app.error
     assert not [b for b in app.button if b.key == "ui.save"]
 
 
@@ -105,7 +105,6 @@ def test_template_adds_rule_rows_and_changes_the_preview(data_dir):
     assert labels == ["Nachttarif"]
     app.button(key=widget_key(app, "tpl.weekend")).click().run()
     assert len([field for field in app.text_input if field.label == "Name"]) == 2
-    # the order of rows can be changed; the first matching row wins
     first_down = next(b for b in app.button if b.key and b.key.endswith(".down"))
     first_down.click().run()
     assert [field.value for field in app.text_input if field.label == "Name"] == ["Wochenende", "Nachttarif"]
@@ -117,7 +116,7 @@ def test_rule_without_region_reports_a_holiday_hint_instead_of_crashing(data_dir
     app.radio(key=widget_key(app, "step_radio")).set_value(2).run()
     app.button(key=widget_key(app, "tpl.weekend")).click().run()
     assert not app.exception
-    assert any("region" in error.value.lower() for error in app.error)  # weekday rule needs a region
+    assert any("region" in error.value.lower() for error in app.error)
 
 
 def test_house_region_removes_the_hint_and_is_saved(data_dir):
@@ -137,7 +136,7 @@ def test_house_region_removes_the_hint_and_is_saved(data_dir):
 def test_grid_fee_is_entered_in_the_main_area_and_saved(data_dir):
     app = start("en")
     assert not [box for box in app.sidebar.selectbox if box.key == "house.grid_choice"]
-    assert any("No catalog grid area matches AT" in item.value for item in app.info)  # no catalog: own values only
+    assert any("No catalog grid area matches AT" in item.value for item in app.info)
     app.selectbox(key="house.grid_choice").select("user_house").run()
     grid_base = app.number_input(key=f"grid{app.session_state['ui.grid_ver']}.base.unmetered_power")
     assert grid_base.format == "%.3f"
@@ -207,7 +206,7 @@ def test_spot_tariff_preview_and_invoice_check(data_dir):
     assert not app.exception
     assert not app.error
     assert any("example market curve" in caption.value for caption in app.caption)
-    assert app.get("vega_lite_chart")  # the price curve is drawn
+    assert app.get("vega_lite_chart")
 
 
 def test_monthly_table_preview_shows_the_month_rate_fallback(data_dir, tmp_path, monkeypatch):
@@ -291,7 +290,7 @@ def test_grid_area_shows_the_version_of_today_and_the_next_change(data_dir, tmp_
     assert any("Work price: 5" in block.value for block in app.code)
     assert any(f"Next change on {first.isoformat()}" in item.value for item in app.caption)
     (coming,) = [block.value for block in app.code if "Work price: 9" in block.value]
-    assert "Grid loss: 0.7" in coming  # a component that changes is shown too
+    assert "Grid loss: 0.7" in coming
     app.button(key="grid.copy.AT-Q").click().run()
     app.button(key="grid.save").click().run()
     assert not app.exception
@@ -318,8 +317,6 @@ def test_old_house_grid_fee_goes_through_the_migration_gate(data_dir):
 
 
 def _overview_catalog(tmp_path: Path) -> Path:
-    """Placeholder catalog for the overview: two import tariffs (one gross, one net) and one export tariff."""
-
     def entry(tariff_id: str, label: str, tariff_type: str, **extra) -> dict:
         return {"id": tariff_id, "label": label, "type": tariff_type, "land": "AT", "supplier_id": f"s_{tariff_id}", "vat_percent": 20, **extra}
 
@@ -348,13 +345,13 @@ def test_overview_shows_both_tabs_with_filters_and_price_basis(data_dir, tmp_pat
     assert [tab.label for tab in app.tabs[:2]] == ["Purchase (2 catalog + 0 own)", "Feed-in (1 catalog + 0 own)"]
     imports = overview_table(app, "import")
     assert list(imports["label"]) == ["Alpha Fix", "Beta Net"]
-    assert list(imports["base_price"]) == pytest.approx([24.0, 12.0])  # gross by default
+    assert list(imports["base_price"]) == pytest.approx([24.0, 12.0])
     assert list(overview_table(app, "export")["label"]) == ["Gamma Feed"]
     app.segmented_control(key="ov.basis").set_value("net").run()
     assert list(overview_table(app, "import")["base_price"]) == pytest.approx([20.0, 10.0])
     app.text_input(key="ov.import.text").set_value("beta").run()
     assert list(overview_table(app, "import")["label"]) == ["Beta Net"]
-    assert list(overview_table(app, "export")["label"]) == ["Gamma Feed"]  # filters are per table
+    assert list(overview_table(app, "export")["label"]) == ["Gamma Feed"]
     app.selectbox(key="ov.import.origin").select("own").run()
     assert not app.tabs[0].dataframe
     assert any(item.value == "No tariff matches these filters." for item in app.caption)
@@ -372,7 +369,7 @@ def test_overview_lists_own_tariffs_and_replaces_the_old_controls(data_dir, tmp_
     assert list(imports["origin"]) == ["Eigener", "Katalog", "Katalog"]
     keys = [button.key for button in app.button]
     assert "new.import" in keys and "new.export" in keys
-    assert not [key for key in keys if key.startswith(("open.", "copy.")) or key == "delete"]  # list and copy expander are gone
+    assert not [key for key in keys if key.startswith(("open.", "copy.")) or key == "delete"]
     assert not app.exception
 
 
@@ -386,7 +383,7 @@ def test_several_catalog_tariffs_are_copied_and_saved_at_once(data_dir, tmp_path
     assert [(raw["id"], raw["label"]) for raw in saved["import_tariffs"]] == [
         ("user_at_alpha", "Alpha Fix (copy)"), ("user_at_beta", "Beta Net (copy)"),
     ]  # fmt: skip
-    assert app.segmented_control(key="view.switch").value == "overview"  # none is opened
+    assert app.segmented_control(key="view.switch").value == "overview"
     assert app.session_state["ui.draft"] is None
     assert "2 copies saved as own tariffs." in [item.value for item in app.success]
     assert labels(app, "import") == ["Alpha Fix (copy)", "Beta Net (copy)", "Alpha Fix", "Beta Net"]
@@ -397,19 +394,19 @@ def test_actions_that_do_not_fit_are_disabled_and_say_why(data_dir, tmp_path, mo
     monkeypatch.setenv(ENV_CATALOG, str(_overview_catalog(tmp_path)))
     app = start()
     assert all(action(app, "import", name).disabled for name in ("open", "copy", "delete"))
-    assert not [button for button in app.button if button.key == "ov.import.compare"]  # the comparison needs no button
+    assert not [button for button in app.button if button.key == "ov.import.compare"]
     select(app, "import", ["Alpha Fix"])
     assert action(app, "import", "open").help.startswith("Open: select exactly one own tariff")
     assert action(app, "import", "delete").help.startswith("Delete: select one or more own tariffs")
     assert not action(app, "import", "copy").disabled
-    assert all(action(app, "export", name).disabled for name in ("open", "copy", "delete"))  # per table
+    assert all(action(app, "export", name).disabled for name in ("open", "copy", "delete"))
 
 
 def test_selection_is_kept_by_tariff_across_a_filter_change(data_dir, tmp_path, monkeypatch):
     monkeypatch.setenv(ENV_CATALOG, str(_overview_catalog(tmp_path)))
     app = start()
     select(app, "import", ["Beta Net"])
-    app.text_input(key="ov.import.text").set_value("alpha").run()  # Beta is hidden, Alpha now sits in row 0
+    app.text_input(key="ov.import.text").set_value("alpha").run()
     assert labels(app, "import") == ["Alpha Fix"]
     assert "Selected (1): Beta Net. 1 of them hidden by the filters." in [item.value for item in app.caption]
     app.text_input(key="ov.import.text").set_value("").run()
@@ -424,21 +421,21 @@ def test_view_switch_keeps_an_unsaved_draft_and_opening_another_asks_first(data_
     create_fixed_tariff(app, "Saved one", 20.0)
     app.button(key="ui.save").click().run()
     app.text_input(key=widget_key(app, "label")).set_value("Saved one, changed").run()
-    show_view(app, "overview")  # nothing is lost by looking at the overview
+    show_view(app, "overview")
     assert not [b for b in app.button if b.key == "leave.discard"]
     show_view(app, "edit")
     assert app.text_input(key=widget_key(app, "label")).value == "Saved one, changed"
     show_view(app, "overview")
     select(app, "import", ["Alpha Fix"])
     run_action(app, "import", "copy")
-    assert [b for b in app.button if b.key == "leave.discard"]  # the unsaved draft asks before it is left
+    assert [b for b in app.button if b.key == "leave.discard"]
     app.button(key="leave.discard").click().run()
     assert app.segmented_control(key="view.switch").value == "edit"
     assert app.text_input(key=widget_key(app, "label")).value == "Alpha Fix (copy)"
     show_view(app, "overview")
     select(app, "import", ["Saved one"])
     run_action(app, "import", "open")
-    assert [b for b in app.button if b.key == "leave.discard"]  # the catalog copy is not saved either
+    assert [b for b in app.button if b.key == "leave.discard"]
     app.button(key="leave.discard").click().run()
     assert app.text_input(key=widget_key(app, "label")).value == "Saved one"
 
@@ -469,8 +466,6 @@ def test_filters_survive_a_visit_to_the_edit_view(data_dir, tmp_path, monkeypatc
 
 
 def _comparison_catalog(tmp_path: Path, count: int = 3) -> Path:
-    """Placeholder import tariffs: two fixed prices and a market-price tariff, plus extra fixed ones up to ``count``."""
-
     def entry(tariff_id: str, label: str, tariff_type: str = "fixed_cent", **extra) -> dict:
         return {"id": tariff_id, "label": label, "type": tariff_type, "land": "AT", "supplier_id": f"s_{tariff_id}", "vat_percent": 20, **extra}
 
@@ -485,7 +480,7 @@ def _comparison_catalog(tmp_path: Path, count: int = 3) -> Path:
 def test_comparison_shows_parameters_and_day_curves(data_dir, tmp_path, monkeypatch):
     monkeypatch.setenv(ENV_CATALOG, str(_comparison_catalog(tmp_path)))
     app = start()
-    select(app, "import", ["One", "Two", "Spot"])  # the comparison shows with the selection, no button
+    select(app, "import", ["One", "Two", "Spot"])
     assert "#### Comparison (3)" in [item.value for item in app.markdown]
     table = comparison(app, "import")
     assert list(table.columns) == ["diff", "parameter", "One", "Two", "Spot"]
@@ -495,12 +490,12 @@ def test_comparison_shows_parameters_and_day_curves(data_dir, tmp_path, monkeypa
     table = comparison(app, "import")
     assert set(table["diff"]) == {"≠"}
     assert "Supplier" in list(table["parameter"]) and "Country" not in list(table["parameter"])
-    assert app.get("vega_lite_chart") or app.get("arrow_vega_lite_chart")  # one chart with all curves
+    assert app.get("vega_lite_chart") or app.get("arrow_vega_lite_chart")
     assert "Market tariff: shown with an example market curve, not a forecast." in [item.value for item in app.caption]
     app.selectbox(key="ov.import.cmp.day").select("holiday").run()
-    assert any("no holiday curve" in item.value for item in app.warning)  # the house has no region: said, not skipped
+    assert any("no holiday curve" in item.value for item in app.warning)
     select(app, "import", [])
-    assert not [item for item in app.markdown if item.value.startswith("#### ")]  # nothing selected: no comparison
+    assert not [item for item in app.markdown if item.value.startswith("#### ")]
     assert comparison(app, "import") is None
     assert not app.exception
 
@@ -512,7 +507,7 @@ def test_one_selected_tariff_shows_its_parameters_and_day_curve(data_dir, tmp_pa
     assert "#### Spot" in [item.value for item in app.markdown]
     table = comparison(app, "import")
     assert list(table.columns) == ["diff", "parameter", "Spot"] and set(table["diff"]) == {""}
-    assert not [toggle for toggle in app.toggle if toggle.key == "ov.import.cmp.diff"]  # nothing to differ from
+    assert not [toggle for toggle in app.toggle if toggle.key == "ov.import.cmp.diff"]
     assert app.get("vega_lite_chart") or app.get("arrow_vega_lite_chart")
     assert not app.exception
 
@@ -520,8 +515,8 @@ def test_one_selected_tariff_shows_its_parameters_and_day_curve(data_dir, tmp_pa
 def test_comparison_with_more_than_five_draws_nothing_and_says_so(data_dir, tmp_path, monkeypatch):
     monkeypatch.setenv(ENV_CATALOG, str(_comparison_catalog(tmp_path, count=6)))
     app = start()
-    select(app, "import", labels(app, "import"))  # all six: the comparison follows the selection
+    select(app, "import", labels(app, "import"))
     assert any(item.value.startswith("6 tariffs are selected; the comparison below the table shows at most 5.") for item in app.info)
-    assert not action(app, "import", "copy").disabled  # a larger selection is fine for the actions
+    assert not action(app, "import", "copy").disabled
     assert comparison(app, "import") is None
     assert not (app.get("vega_lite_chart") or app.get("arrow_vega_lite_chart"))

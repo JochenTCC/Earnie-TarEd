@@ -1,8 +1,4 @@
-"""While aWATTar's hourly means are in use the result says so (``MARKET_DATA_HOURLY``).
-
-Symptom (Earnie production, 2026-12-24 to 2026-12-26): both quarter-hour sources were down, the plan used hourly
-prices for two days, and nothing told the host.
-"""
+"""While aWATTar's hourly means are in use the result says so (``MARKET_DATA_HOURLY``)."""
 
 from datetime import timedelta
 from zoneinfo import ZoneInfo
@@ -15,7 +11,7 @@ from tared.market.service import MarketService
 VIENNA = ZoneInfo("Europe/Vienna")
 DAY_START = utc("2026-12-14T23:00")  # 2026-12-15 00:00 in Vienna
 MORNING = utc("2026-12-15T09:00")
-AFTERNOON = utc("2026-12-15T12:30")  # tomorrow is published
+AFTERNOON = utc("2026-12-15T12:30")  # 13:30 in Vienna
 
 
 def load(tmp_path, web, now):
@@ -36,8 +32,8 @@ BOTH_DAYS = span("2026-12-15T00:00:00+01:00", "2026-12-16T23:45:00+01:00", 192)
 def test_hourly_prices_are_reported_until_a_finer_source_has_replaced_them(tmp_path):
     outage = FakeWeb(awattar=awattar_json(DAY_START, 48))
     assert hourly_params(load(tmp_path, outage, AFTERNOON)) == BOTH_DAYS
-    assert hourly_params(load(tmp_path, FakeWeb(), AFTERNOON + timedelta(minutes=15))) == BOTH_DAYS  # from the cache
-    assert hourly_params(load(tmp_path, FakeWeb(), AFTERNOON + timedelta(hours=1))) == BOTH_DAYS  # still down
+    assert hourly_params(load(tmp_path, FakeWeb(), AFTERNOON + timedelta(minutes=15))) == BOTH_DAYS
+    assert hourly_params(load(tmp_path, FakeWeb(), AFTERNOON + timedelta(hours=1))) == BOTH_DAYS
     fine = FakeWeb(energy_charts=energy_charts_json(DAY_START, 48, step_min=15))
     assert load(tmp_path, fine, AFTERNOON + timedelta(hours=2)).notes == ()
 

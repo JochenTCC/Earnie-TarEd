@@ -1,8 +1,4 @@
-"""AppTests of every edit path of the tariff form: all four steps, both directions, all price kinds, the rule rows,
-the grid-fee parts, the preview tools, and invalid input (coded error, no save button, nothing written).
-
-Complements tests/test_ui_app.py (main flows) with the field-by-field coverage of the form.
-"""
+"""AppTests of the tariff form: steps, directions, price kinds, rules, grid fee, preview, invalid input."""
 
 import json
 from datetime import date
@@ -86,7 +82,7 @@ def expect_refused(app: AppTest, data_dir, fragment: str) -> None:
     assert saved(data_dir) == []
 
 
-# --- step 1: base price, direction and price kinds ---------------------------------------------------------------
+# --- step 1: base price, direction and price kinds
 
 
 def test_fixed_export_tariff_is_saved_as_feed_in(data_dir):
@@ -127,7 +123,7 @@ def test_spot_export_fields_are_saved(data_dir):
     app.radio(key=widget_key(app, "kind")).set_value("spot").run()
     assert not [
         box for box in app.number_input if box.key == widget_key(app, "markup")
-    ]  # import only
+    ]
     app.number_input(key=widget_key(app, "fee_factor")).set_value(0.9).run()
     app.number_input(key=widget_key(app, "fee")).set_value(0.5).run()
     app.number_input(key=widget_key(app, "fix")).set_value(1.0).run()
@@ -162,7 +158,7 @@ def test_kind_switch_back_keeps_the_fixed_price(data_dir):
     assert app.number_input(key=widget_key(app, "price")).value == 22.5
     save(app)
     (tariff,) = saved(data_dir)
-    assert "settlement_mtu" not in tariff  # no spot leftovers in a fixed tariff
+    assert "settlement_mtu" not in tariff
 
 
 def test_supplier_and_regions_are_saved(data_dir):
@@ -199,7 +195,7 @@ def test_vat_percent_is_saved_and_zero_is_allowed(data_dir):
     assert (tariff["prices_include_vat"], tariff["vat_percent"]) == (False, 0.0)
 
 
-# --- invalid input in step 1 ---------------------------------------------------------------------------------------
+# --- invalid input in step 1
 
 
 @pytest.mark.parametrize("label", ["", "   "])
@@ -245,7 +241,7 @@ def test_opened_tariff_is_saved_under_its_id_without_a_duplicate(data_dir):
     )
 
 
-# --- step 3: further costs -----------------------------------------------------------------------------------------
+# --- step 3: further costs
 
 
 def test_monthly_fees_are_saved_and_zero_fees_left_out(data_dir):
@@ -276,7 +272,7 @@ def test_fee_set_back_to_zero_is_removed(data_dir):
     assert "other_monthly_fee_eur" not in saved(data_dir)[0]
 
 
-# --- step 4: advanced ----------------------------------------------------------------------------------------------
+# --- step 4: advanced
 
 
 def test_all_advanced_fields_are_saved(data_dir):
@@ -339,10 +335,10 @@ def test_holiday_field_is_shown_and_editable_for_a_deviating_tariff(data_dir, mo
     assert box.value == mode
     app.text_area(key=widget_key(app, "notes")).set_value("Nur Test").run()
     save(app)
-    assert saved(data_dir)[0]["holidays"] == {"treat_as": mode}  # editing another field keeps it
+    assert saved(data_dir)[0]["holidays"] == {"treat_as": mode}
     step(app, 4)
     app.selectbox(key=widget_key(app, "holiday_mode")).select("sunday").run()
-    assert has_holiday_field(app)  # the choice can be taken back while the step is open
+    assert has_holiday_field(app)
     save(app)
     assert "holidays" not in saved(data_dir)[0]
 
@@ -400,7 +396,7 @@ def test_language_switch_keeps_the_advanced_values(data_dir):
     assert app.checkbox(key=widget_key(app, "individual")).value is True
 
 
-# --- step 2: rule rows ---------------------------------------------------------------------------------------------
+# --- step 2: rule rows
 
 
 def add_row(app: AppTest) -> None:
@@ -430,13 +426,13 @@ def test_all_day_rule_with_days_and_months(data_dir):
     app = start()
     app.sidebar.selectbox(key="house.land").select(
         "DE"
-    ).run()  # land and region so weekday rules can resolve holidays
+    ).run()
     app.sidebar.selectbox(key="house.region.DE").select("BY").run()
     create_fixed_tariff(app, "Winter WE")
     step(app, 2)
     add_row(app)
     app.checkbox(key=rule_keys(app, "all")[0]).check().run()
-    assert rule_keys(app, "from") == []  # no time inputs for an all-day row
+    assert rule_keys(app, "from") == []
     app.multiselect(key=rule_keys(app, "days")[0]).set_value(["sat", "sun"]).run()
     app.multiselect(key=rule_keys(app, "months")[0]).set_value([12, 1, 2]).run()
     app.text_input(key=rule_keys(app, "label")[0]).set_value("Winterwochenende").run()
@@ -577,13 +573,7 @@ def test_new_tariff_starts_at_step_one(data_dir):
 
 
 def test_new_tariff_stays_at_step_one_when_the_browser_resends_the_old_step(data_dir):
-    """Browser acceptance of 2026-11-25 (v0.1.16): after "New tariff" the step radio still showed 4, the next
-    rerun jumped back to step 4 and the typed name was lost.
-
-    The browser keeps a widget's value as long as the widget id stays the same and sends it back on every rerun;
-    dropping the value on the server does not reach it. AppTest does not keep it, so this test sends the old value
-    for the old widget id itself, as the browser does.
-    """
+    """A resent old step leaves a new tariff at step 1."""
     app = start()
     create_fixed_tariff(app, "Alt")
     save(app)
@@ -592,15 +582,15 @@ def test_new_tariff_stays_at_step_one_when_the_browser_resends_the_old_step(data
     app.button(key="new.import").click().run()
     for radio in app.radio:
         if radio.id == old_id:
-            radio.set_value(4)  # the value the browser still holds for this widget
+            radio.set_value(4)
     app.text_input(key=widget_key(app, "label")).set_value("Neu").run()
     assert not app.exception
-    assert step_radio(app).id != old_id  # a new widget: the browser has no old step for it
+    assert step_radio(app).id != old_id
     assert step_radio(app).value == 1
     assert app.text_input(key=widget_key(app, "label")).value == "Neu"
 
 
-# --- leaving and deleting ------------------------------------------------------------------------------------------
+# --- leaving and deleting
 
 
 def test_unsaved_edit_asks_before_a_new_tariff_and_cancel_keeps_it(data_dir):
@@ -618,7 +608,7 @@ def test_unsaved_edit_asks_before_a_new_tariff_and_cancel_keeps_it(data_dir):
     assert saved(data_dir)[0]["fix_cent_kwh"] == 33.0
     assert (
         app.text_input(key=widget_key(app, "label")).value == ""
-    )  # the new export tariff is open
+    )
 
 
 def test_unsaved_invalid_edit_cannot_be_saved_from_the_prompt(data_dir):
@@ -649,7 +639,7 @@ def test_own_tariff_is_deleted_from_the_overview(data_dir):
     assert labels(app, "import") == ["Bleibt"]
 
 
-# --- preview tools -------------------------------------------------------------------------------------------------
+# --- preview tools
 
 
 def test_probe_shows_the_price_of_the_chosen_moment(data_dir):
@@ -665,7 +655,7 @@ def test_probe_shows_the_price_of_the_chosen_moment(data_dir):
     app.time_input(key="ui.probe_time").set_value(time(12, 0)).run()
     noon = "\n".join(block.value for block in app.code)
     assert not app.exception
-    assert night != noon  # 03:00 is outside 08:00–20:00, 12:00 inside
+    assert night != noon
 
 
 def test_invoice_check_compares_the_total(data_dir):
@@ -675,7 +665,7 @@ def test_invoice_check_compares_the_total(data_dir):
     band.set_value(100.0).run()
     app.number_input(key="ui.inv_total").set_value(30.0).run()
     assert not app.exception
-    assert app.success  # 100 kWh × 30 ct = 30 € gross
+    assert app.success
     app.number_input(key="ui.inv_total").set_value(45.0).run()
     assert app.warning
 
@@ -696,7 +686,7 @@ def test_swiss_tariff_names_francs_in_fees_and_invoice(data_dir):
     assert not app.exception
 
 
-# --- house settings and grid fee -----------------------------------------------------------------------------------
+# --- house settings and grid fee
 
 
 def test_unknown_timezone_in_house_file_is_reported_not_thrown(data_dir):
@@ -774,7 +764,7 @@ def test_no_grid_fee_choice_saves_without_area(data_dir):
     assert house.get("grid_area_id") is None
 
 
-# --- import --------------------------------------------------------------------------------------------------------
+# --- import
 
 
 def test_import_of_an_existing_id_needs_the_replace_checkbox(data_dir):
@@ -815,7 +805,7 @@ def test_import_of_an_invalid_tariff_names_it_and_adds_nothing(data_dir):
                 "type": "fixed_cent",
                 "supplier_id": "s",
                 "vat_percent": 20,
-            },  # no price
+            },
         ]
     }
     app.text_area(key="import.text").set_value(json.dumps(raw)).run()

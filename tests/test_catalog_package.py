@@ -1,5 +1,4 @@
-"""Tariff database client, part 1 (Catalog P1-P5): identity and version, validity versions, db_ref,
-signed packages and their import."""
+"""Tariff database client: identity and version, validity versions, db_ref, signed packages and import."""
 
 import json
 from datetime import UTC, date, datetime
@@ -89,7 +88,7 @@ def make_package(signing, tariffs=None, grid=None, *, unchecked=False, **changes
     return build_package(content if unchecked else checked(content), grid or grid_doc(), manifest(**changes), signing[0])
 
 
-# --- P1: identity and version ---------------------------------------------------------------
+# --- identity and version
 
 
 def test_identity_of_catalog_tariff_and_grid_area():
@@ -135,7 +134,6 @@ def test_version_ignores_rule_ids_and_month_row_order():
 
 
 def test_version_ignores_fields_the_type_does_not_use():
-    # The editor drops a settlement fee on a monthly export table; the price never used it (Earnie catalog case).
     export_table = {**MONTHLY, "id": "at_x_feed", "prices_include_vat": False, "vat_percent": 0}
     with_fee = {**export_table, "settlement_fee_cent_kwh": 0.6}
     assert tariff_version(with_fee, EXPORT) == tariff_version(export_table, EXPORT)
@@ -157,7 +155,7 @@ def test_grid_area_version_follows_prices_and_rule_set():
     assert grid_area_version(area, changed) != version
 
 
-# --- P2: validity versions ------------------------------------------------------------------
+# --- validity versions
 
 
 def versions(*entries):
@@ -170,8 +168,8 @@ def test_catalog_versions_price_each_slot_with_its_version():
     tariff = versions({**old, "valid_from": "2026-01-01"}, new)
     ctx = PricingContext("Europe/Vienna")
     assert [version.fix_cent_kwh for version in tariff.periods] == [20.0, 25.0]
-    assert price_cent(tariff, datetime(2026, 12, 31, 22, 45, tzinfo=UTC), ctx) == 20.0  # 23:45 local, old
-    assert price_cent(tariff, datetime(2026, 12, 31, 23, 0, tzinfo=UTC), ctx) == 25.0  # 00:00 local, new
+    assert price_cent(tariff, datetime(2026, 12, 31, 22, 45, tzinfo=UTC), ctx) == 20.0
+    assert price_cent(tariff, datetime(2026, 12, 31, 23, 0, tzinfo=UTC), ctx) == 25.0
 
 
 def test_date_outside_every_version_is_an_error():
@@ -210,10 +208,10 @@ def test_editor_catalog_shows_the_version_valid_today(tmp_path):
     path.write_text(json.dumps(tariffs_doc(entries)), encoding="utf-8")
     assert [entry.raw["fix_cent_kwh"] for entry in read_catalog(path, today=TODAY)] == [20]
     assert [entry.raw["fix_cent_kwh"] for entry in read_catalog(path, today=date(2027, 3, 1))] == [25]
-    assert [entry.raw["fix_cent_kwh"] for entry in read_catalog(path, today=date(2025, 3, 1))] == [25]  # none: newest
+    assert [entry.raw["fix_cent_kwh"] for entry in read_catalog(path, today=date(2025, 3, 1))] == [25]
 
 
-# --- P3: db_ref -----------------------------------------------------------------------------
+# --- db_ref
 
 
 def test_copy_carries_db_ref_and_drops_validity():
@@ -221,7 +219,7 @@ def test_copy_carries_db_ref_and_drops_validity():
     copy = copy_as_template({**BASE, "valid_from": "2026-01-01", "check": CHECK}, set(), "(copy)", ref)
     assert copy["db_ref"] == {"id": "AT/import/at_x_fix", "version": tariff_version(BASE, IMPORT)}
     assert "valid_from" not in copy
-    assert "check" not in copy  # the check covers the database entry, not the user's copy
+    assert "check" not in copy
     assert parse_tariff(copy, IMPORT).db_ref.id == "AT/import/at_x_fix"
     assert differs_from_db(copy, IMPORT) is False
     assert differs_from_db({**copy, "fix_cent_kwh": 21}, IMPORT) is True
@@ -250,7 +248,7 @@ def test_invalid_db_ref_is_rejected(ref):
 
 
 def test_db_ref_of_contract_v1_needs_the_migration():
-    """v1 named the database; v2 has one. The old key is never ignored, the migration removes it."""
+    """A ``db_ref`` with the old ``database`` key is refused with ``DB_REF_LEGACY``."""
     ref = {"database": "free", "id": "AT/import/x", "version": "0" * 64}
     assert code_of(parse_tariff, {**BASE, "id": "user_x", "db_ref": ref}, IMPORT) == ErrorCode.DB_REF_LEGACY
 
@@ -278,7 +276,7 @@ def test_check_is_not_part_of_the_version_and_not_allowed_in_user_files():
     assert code_of(parse_tariff_documents, None, user) == ErrorCode.CHECK_NOT_IN_USER_FILE
 
 
-# --- P4: package check ----------------------------------------------------------------------
+# --- package check
 
 
 def test_valid_package_passes(signing):
@@ -295,7 +293,7 @@ def test_expired_package_is_usable_with_a_warning(signing):
 
 def test_unknown_key_and_built_in_keys(signing):
     document = make_package(signing)
-    assert code_of(verify_package, document, today=TODAY) == ErrorCode.PACKAGE_KEY_UNKNOWN  # no built-in key yet
+    assert code_of(verify_package, document, today=TODAY) == ErrorCode.PACKAGE_KEY_UNKNOWN
     other = {KEY_ID: public_key_text(Ed25519PrivateKey.generate().public_key())}
     assert code_of(verify_package, document, trusted_keys=other, today=TODAY) == ErrorCode.PACKAGE_SIGNATURE_INVALID
 
@@ -315,7 +313,7 @@ def test_any_change_breaks_the_package(signing):
 @pytest.mark.parametrize(
     ("change", "code"),
     [
-        ({"tared_package": 1}, ErrorCode.PACKAGE_FORMAT_UNSUPPORTED),  # format 1 (two databases) was never published
+        ({"tared_package": 1}, ErrorCode.PACKAGE_FORMAT_UNSUPPORTED),
         ({"tared_package": 3}, ErrorCode.PACKAGE_FORMAT_UNSUPPORTED),
         ({"tared_package": True}, ErrorCode.PACKAGE_FORMAT_UNSUPPORTED),
         ({"extra": 1}, ErrorCode.TARIFF_UNKNOWN_FIELD),
@@ -355,7 +353,7 @@ def test_package_content_must_load_and_carry_identities(signing):
     assert code_of(verify_package, make_package(signing, tariffs=no_land), trusted_keys=signing[1]) == ErrorCode.FIELD_MISSING
 
 
-# --- P5: import -----------------------------------------------------------------------------
+# --- import
 
 
 def package_with(signing, tariffs, grid=None):
@@ -408,7 +406,7 @@ def test_apply_keeps_or_drops_local_rows_and_stamps_the_package(signing):
         "package_id": "2026-10-a", "issued_at": "2026-10-29T08:00:00+00:00", "valid_until": "2026-12-31",
     }  # fmt: skip
     assert grid == grid_doc()
-    assert plan.package.tariffs.get("package") is None  # the package itself is unchanged
+    assert plan.package.tariffs.get("package") is None
 
 
 def test_kept_row_goes_into_the_version_of_its_month(signing):
@@ -429,13 +427,13 @@ def test_written_catalog_loads_and_names_its_package(signing, tmp_path):
     assert catalog_package(tariffs_path)["package_id"] == "2026-10-a"
     assert load_tariffs(tariffs_path).imports["at_x_fix"].check.state == "checked"
     stale = json.loads(tariffs_path.read_text(encoding="utf-8"))
-    stale["package"]["database"] = "verified"  # a catalog imported from a v1 package
+    stale["package"]["database"] = "verified"
     tariffs_path.write_text(json.dumps(stale), encoding="utf-8")
     assert code_of(catalog_package, tariffs_path) == ErrorCode.TARIFF_UNKNOWN_FIELD
     assert sorted(path.name for path in tariffs_path.parent.iterdir()) == ["grid_fees.json", "tariffs.json"]
 
 
-# --- CLI ------------------------------------------------------------------------------------
+# --- CLI
 
 
 def write_package(tmp_path, signing, tariffs):
@@ -449,14 +447,14 @@ def test_cli_verify_and_import(tmp_path, signing, capsys):
     package_path, keys_path = write_package(tmp_path, signing, tariffs_doc([MONTHLY]))
     assert main(["package", "verify", str(package_path), "--trusted-keys", str(keys_path)]) == 0
     assert "2026-10-a" in capsys.readouterr().out
-    assert main(["package", "verify", str(package_path)]) == 2  # built-in keys do not know the test key
+    assert main(["package", "verify", str(package_path)]) == 2
     catalog, grid = tmp_path / "tariffs.json", tmp_path / "grid_fees.json"
     catalog.write_text(json.dumps(tariffs_doc([{**MONTHLY, "monthly_rates": [{"year": 2026, "month": 11, "tariff_cent_kwh": 9.9}]}])), encoding="utf-8")
     common = ["package", "import", str(package_path), "--trusted-keys", str(keys_path), "--catalog", str(catalog), "--grid-catalog", str(grid)]
     assert main([*common, "--dry-run"]) == 0
     assert "import/at_x_monthly/2026-11" in capsys.readouterr().out
     assert not grid.exists()
-    assert main(common) == 2  # undecided conflict
+    assert main(common) == 2
     assert "package" not in json.loads(catalog.read_text(encoding="utf-8"))
     assert main([*common, "--keep-local", "import/at_x_monthly/2026-11"]) == 0
     written = json.loads(catalog.read_text(encoding="utf-8"))

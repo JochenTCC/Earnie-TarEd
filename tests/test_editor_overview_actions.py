@@ -1,4 +1,4 @@
-"""Tariff overview model (Editor P4b): selection kept by row key, and which action fits the selection."""
+"""Tariff overview model: selection kept by row key, and which action fits the selection."""
 
 import json
 from datetime import date
@@ -57,11 +57,11 @@ def test_the_stamp_changes_with_the_shown_rows_only(rows):
 
 
 def test_selection_survives_a_filter_change_by_key(rows):
-    selected = merge_selection(set(), rows, [2, 3])  # Alpha, Beta
+    selected = merge_selection(set(), rows, [2, 3])
     assert selected == {"catalog:at_alpha", "catalog:at_beta"}
     shown = filter_rows(rows, OverviewFilter(text="beta"))
     assert selected_positions(shown, selected) == [0]
-    after = merge_selection(selected, shown, [])  # the user unselects Beta; the hidden Alpha stays
+    after = merge_selection(selected, shown, [])
     assert after == {"catalog:at_alpha"}
     assert selected_positions(rows, after) == [2]
 
@@ -94,7 +94,7 @@ def test_which_action_fits_the_selection(rows, labels, expected):
 
 def test_compare_is_no_action_and_takes_at_most_five():
     assert COMPARE_LIMIT == 5
-    assert "compare" not in {str(action) for action in Action}  # shown with the selection, no button
+    assert "compare" not in {str(action) for action in Action}
 
 
 def test_copies_get_ids_unique_among_own_tariffs_and_each_other(rows):
@@ -102,7 +102,7 @@ def test_copies_get_ids_unique_among_own_tariffs_and_each_other(rows):
     made = copies(chosen, {"user_at_alpha"}, "(copy)", lambda row: None)
     assert [(raw["id"], raw["label"]) for raw in made] == [("user_at_alpha_2", "Alpha (copy)"), ("user_at_beta", "Beta (copy)")]
     for raw in made:
-        parse_tariff(raw, IMPORT)  # each copy is a valid own tariff
+        parse_tariff(raw, IMPORT)
     twice = copies(pick(rows, "Alpha") * 2, set(), "(copy)", lambda row: None)
     assert [raw["id"] for raw in twice] == ["user_at_alpha", "user_at_alpha_2"]
     with pytest.raises(ValueError, match="copy_not_own"):

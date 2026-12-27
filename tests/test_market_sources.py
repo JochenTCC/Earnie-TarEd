@@ -31,7 +31,7 @@ def test_energy_charts_hourly_is_expanded_and_converted_to_cent():
 
 def test_energy_charts_quarter_hourly_and_null_slots():
     prices = parse_energy_charts(energy_charts_json(START, 1, price=lambda i: None if i == 1 else 50.0 + i, step_min=15))
-    assert START + SLOT not in prices  # no price is not a price
+    assert START + SLOT not in prices
     assert prices[START] == 5.0
     assert prices[START + SLOT * 3] == 5.3
 
@@ -55,7 +55,6 @@ def test_awattar_bad_answers_are_source_errors(text):
 
 
 def test_entsoe_hourly_period_and_a03_gaps_are_carried_forward():
-    # position 3 is omitted: ENTSO-E means "same price as before"
     xml = entsoe_xml([("2026-12-14T23:00Z", "2026-12-15T03:00Z", HOUR, {1: 100.0, 2: 80.0, 4: 60.0})])
     prices = parse_entsoe(xml)
     hours = [prices[START + SLOT * 4 * i] for i in range(4)]
@@ -73,7 +72,6 @@ def test_entsoe_finer_resolution_wins_over_coarser():
 
 
 def test_entsoe_only_the_first_classification_sequence_counts():
-    # AT 2026-12-03: sequence 2 (EXAA, published before SDAC) had 1102.76 EUR/MWh where SDAC had 815.5.
     quarter = "2026-12-14T23:00Z", "2026-12-15T00:00Z", "PT15M"
     for order in ((1, 2), (2, 1)):
         xml = entsoe_xml([(*quarter, {1: 815.5, 2: 815.5, 3: 815.5, 4: 815.5}, 1) if seq == 1 else (*quarter, {1: 1102.76, 2: 1102.76, 3: 1102.76, 4: 1102.76}, 2) for seq in order])

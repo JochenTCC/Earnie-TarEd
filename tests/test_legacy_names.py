@@ -1,5 +1,4 @@
-"""Names from before the rename Edibert -> Earnie-TarEd: old environment variables and the old data folder stop
-loudly (the old package root key: test_catalog_package)."""
+"""Old Edibert names: environment variables and the old data folder stop with an error."""
 
 import pytest
 
@@ -17,7 +16,6 @@ def code_of(func, *args):
 
 
 def test_old_exchange_off_switch_is_not_ignored():
-    # EDIBERT_EXCHANGE_OFF=1 must never turn into "exchange on" after the rename.
     error = code_of(exchange_off, {"EDIBERT_EXCHANGE_OFF": "1"})
     assert error.code == ErrorCode.LEGACY_ENVIRONMENT
     assert "TARED_EXCHANGE_OFF" in error.params["names"]
@@ -38,7 +36,7 @@ def test_old_data_folder_stops_when_the_default_is_used(tmp_path, monkeypatch):
     from pathlib import Path
 
     assert code_of(check_data_dir, Path("tared_data")).code == ErrorCode.LEGACY_DATA_DIR
-    check_data_dir(Path("elsewhere"))  # an explicit folder is the user's choice
+    check_data_dir(Path("elsewhere"))
     (tmp_path / "tared_data").mkdir()
     check_data_dir(Path("tared_data"))
 

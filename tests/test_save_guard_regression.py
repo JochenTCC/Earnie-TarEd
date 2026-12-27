@@ -1,7 +1,4 @@
-"""Regression: a host can refuse a tariff before the editor writes it (``UiConfig.save_guard``).
-
-Earnie rejects monthly rates of 0 and below; the editor saved them and Earnie's pages stopped loading.
-"""
+"""Regression: a host can refuse a tariff before the editor writes it (``UiConfig.save_guard``)."""
 
 import json
 from datetime import date
@@ -44,7 +41,7 @@ def start(data_dir: Path, catalog: Path | None = None, open_id: str | None = Non
 
 
 def monthly(tariff_id: str, cent: float) -> dict:
-    today = date.today()  # the preview prices the current month
+    today = date.today()
     rates = [{"year": today.year, "month": today.month, "tariff_cent_kwh": cent}]
     return {"id": tariff_id, "label": tariff_id, "type": "monthly_table", "land": "AT", "supplier_id": "user_s", "monthly_rates": rates, "vat_percent": 0}
 
@@ -62,7 +59,7 @@ def test_a_refused_draft_has_no_save_button_and_leaves_the_file_unchanged(tmp_pa
     assert not [b for b in app.button if b.key == f"{P}ui.save"]
     label = f"{P}{app.session_state[P + 'ui.ver']}.label"
     app.text_input(key=label).set_value("Changed").run()
-    app.button(key=f"{P}new.export").click().run()  # the prompt for unsaved changes must not save it either
+    app.button(key=f"{P}new.export").click().run()
     assert app.button(key=f"{P}leave.save").disabled
     assert any("Host refuses" in caption.value for caption in app.caption)
     assert path.read_bytes() == before

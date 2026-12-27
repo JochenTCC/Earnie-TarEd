@@ -25,8 +25,7 @@ def test_octopus_go_shape_cheap_window_00_to_05(ctx_plain):
 
 
 def test_vkw_strom_duo_window_averages_to_the_catalog_monthly_mean(ctx_plain):
-    # Earnie catalog 'at_vkw_strom_duo': 9.40 ct net, summer window 10-16 at 8.40 ct net.
-    # The catalog models the Apr-Sep mean (9.15) as a monthly table; the real window must average to it.
+    # Earnie catalog 'at_vkw_strom_duo': 9.40 ct net, summer window 10-16 at 8.40 ct net
     tariff = make(
         {"id": "duo", "type": "fixed_cent", "supplier_id": "vkw", "fix_cent_kwh": 9.40,
          "prices_include_vat": False, "vat_percent": 20.0},
@@ -40,7 +39,7 @@ def test_vkw_strom_duo_window_averages_to_the_catalog_monthly_mean(ctx_plain):
 
 
 def test_ht_nt_with_quarter_hour_boundaries(ctx_plain):
-    # shape of a published grid-operator table: high tariff 17:15-19:15, low tariff 00:00-07:00
+    # shape of a published grid-operator table
     tariff = make(STANDARD, rules=[
         {"id": "ht", "time": {"from": "17:15", "to": "19:15"}, "effect": {"mode": "absolute_cent", "value": 17.0}},
         {"id": "nt", "time": {"from": "00:00", "to": "07:00"}, "effect": {"mode": "absolute_cent", "value": 3.0}},
@@ -68,9 +67,9 @@ def test_window_over_midnight_uses_local_time_across_dst(ctx_plain):
         {"id": "night", "time": {"from": "22:00", "to": "06:00"}, "effect": {"mode": "absolute_cent", "value": 20.0}}
     ])  # fmt: skip
     utc = UTC
-    assert price_cent(tariff, datetime(2026, 10, 12, 20, 30, tzinfo=utc), ctx_plain) == 20.0  # 22:30 CEST
-    assert price_cent(tariff, datetime(2026, 10, 12, 19, 30, tzinfo=utc), ctx_plain) == 30.0  # 21:30 CEST
-    assert price_cent(tariff, datetime(2026, 10, 25, 21, 30, tzinfo=utc), ctx_plain) == 20.0  # 22:30 CET
+    assert price_cent(tariff, datetime(2026, 10, 12, 20, 30, tzinfo=utc), ctx_plain) == 20.0
+    assert price_cent(tariff, datetime(2026, 10, 12, 19, 30, tzinfo=utc), ctx_plain) == 30.0
+    assert price_cent(tariff, datetime(2026, 10, 25, 21, 30, tzinfo=utc), ctx_plain) == 20.0
 
 
 def test_effects_add_and_percent(ctx_plain):
@@ -95,7 +94,7 @@ def test_monthly_table_is_strict_beyond_the_fallback(ctx_plain):
     tariff = make({"id": "m", "type": "monthly_table", "supplier_id": "s", "vat_percent": 20,
                    "monthly_rates": [{"year": 2026, "month": 10, "tariff_cent_kwh": 9.0}]})  # fmt: skip
     assert price_cent(tariff, at("2026-10-12 12:00"), ctx_plain) == 9.0
-    december = at("2026-12-02 12:00")  # neither 2025-12 nor 2026-11: no second step back
+    december = at("2026-12-02 12:00")
     with pytest.raises(TaredError) as err:
         price_cent(tariff, december, ctx_plain)
     assert err.value.code == ErrorCode.PRICE_MISSING

@@ -69,7 +69,7 @@ def test_paho_link_sets_will_credentials_tls_and_publishes_retained(monkeypatch)
     link.publish("tared/x", "1")
     assert client.published == [("tared/x", "1", 1, True)]
     client.on_connect(client, None, None, 0, None)
-    assert client.published[-1] == ("tared/status", "online", 1, True)  # again after a reconnect
+    assert client.published[-1] == ("tared/status", "online", 1, True)
     link.close()
     assert client.published[-1] == ("tared/status", "offline", 1, True)
     assert client.calls[-2:] == [("loop_stop",), ("disconnect",)]
@@ -123,7 +123,7 @@ def test_forecaster_is_loaded_from_the_entry_point_group(monkeypatch):
     point = SimpleNamespace(name="demo", value="pkg:Demo", load=lambda: Demo)
     monkeypatch.setattr(forecast, "entry_points", lambda group: [point] if group == "tared.forecasters" else [])
     assert forecast.available_forecasters() == {"demo": "pkg:Demo"}
-    assert forecast.load_forecaster("demo", " k-1 ").key == "k-1"  # the key is handed over, validation is the plug-in's job
+    assert forecast.load_forecaster("demo", " k-1 ").key == "k-1"
     with pytest.raises(TaredError) as err:
         forecast.load_forecaster("other", "k-1")
     assert err.value.code == ErrorCode.FORECASTER_UNAVAILABLE

@@ -36,11 +36,7 @@ def host_page(
     guard: str | None = None,
     catalog: str | None = None,
 ) -> None:
-    """A host page: one own widget, then the editor once per prefix (AppTest runs this as a script).
-
-    ``guard``: warning text of the host's delete guard (``None``: no guard). Every ``on_change`` call is
-    recorded in ``host.changes``.
-    """
+    """AppTest script of a host page: own widget, one editor per prefix; ``guard`` = delete warning text."""
     from pathlib import Path
 
     import streamlit as st
@@ -138,9 +134,9 @@ def test_create_and_save_writes_the_user_file_and_shows_the_notice(tmp_path):
     assert saved["tariff_format"] == 1
     (tariff,) = saved["import_tariffs"]
     assert (tariff["id"], tariff["fix_cent_kwh"]) == ("user_mein_tarif", 30.0)
-    assert any("user_mein_tarif" in message.value for message in app.success)  # visible after st.rerun()
+    assert any("user_mein_tarif" in message.value for message in app.success)
     app.run()
-    assert not app.success  # a notice is shown once
+    assert not app.success
 
 
 def test_rejected_input_leaves_the_file_unchanged(tmp_path):
@@ -148,7 +144,7 @@ def test_rejected_input_leaves_the_file_unchanged(tmp_path):
     create_fixed_tariff(app)
     save(app)
     before = (tmp_path / "user_tariffs.json").read_bytes()
-    app.button(key=f"{PREFIX}new.import").click().run()  # no name yet
+    app.button(key=f"{PREFIX}new.import").click().run()
     assert any("Name" in error.value for error in app.error)
     assert not [b for b in app.button if b.key == f"{PREFIX}ui.save"]
     assert (tmp_path / "user_tariffs.json").read_bytes() == before
@@ -165,14 +161,14 @@ def _saved_tariff(data_dir: Path, label: str = "Gespeichert", price: float = 25.
 def test_open_tariff_opens_it_once_and_keeps_the_edits(tmp_path):
     tariff_id = _saved_tariff(tmp_path)
     app = start(tmp_path, open_tariff=[IMPORT, tariff_id])
-    assert app.segmented_control(key=f"{PREFIX}view.switch").value == "edit"  # the host's request lands in the form
+    assert app.segmented_control(key=f"{PREFIX}view.switch").value == "edit"
     label = app.text_input(key=widget_key(app, "label"))
     assert label.value == "Gespeichert"
     label.set_value("Geändert").run()
-    app.run()  # the same request on a later rerun does not reopen the saved version
+    app.run()
     assert app.text_input(key=widget_key(app, "label")).value == "Geändert"
     show_view(app, "overview", PREFIX)
-    app.run()  # nor does it switch back to the form
+    app.run()
     assert app.segmented_control(key=f"{PREFIX}view.switch").value == "overview"
 
 
@@ -191,8 +187,7 @@ def test_without_host_house_the_editor_keeps_its_own_house_settings(tmp_path):
 
 
 def test_next_month_rate_of_a_monthly_table_is_written_to_the_user_file(tmp_path):
-    """TE4, file side: the rate table is a ``st.data_editor`` that AppTest cannot drive, so the save path
-    is checked at model level: open a saved table tariff, add the next month, save."""
+    """An added month is saved to the user file."""
     path = tmp_path / "user_tariffs.json"
     raw = {"id": "user_table", "label": "Table", "type": "monthly_table", "supplier_id": "user_s",
            "monthly_rates": [{"year": 2026, "month": 10, "tariff_cent_kwh": 12.0}], "vat_percent": 20}  # fmt: skip
@@ -230,7 +225,7 @@ def test_new_tariff_starts_with_the_land_of_the_host_house_and_saves_it(tmp_path
     app = start(tmp_path)
     create_fixed_tariff(app)
     land = app.selectbox(key=widget_key(app, "land"))
-    assert land.value == "AT"  # visible start value from the host house
+    assert land.value == "AT"
     land.select("DE").run()
     save(app)
     (tariff,) = json.loads((tmp_path / "user_tariffs.json").read_text(encoding="utf-8"))["import_tariffs"]
@@ -265,7 +260,7 @@ def test_without_a_guard_warning_delete_is_immediate_and_reported(tmp_path):
     run_action(app, IMPORT, "delete", PREFIX)
     assert _user_ids(tmp_path) == []
     assert app.session_state["host.changes"] == [("delete", IMPORT, tariff_id)]
-    assert app.session_state[PREFIX + "ui.draft"] is None  # the open tariff was the deleted one
+    assert app.session_state[PREFIX + "ui.draft"] is None
     assert "1 eigene(r) Tarif(e) gelöscht." in [item.value for item in app.success]
 
 
@@ -319,7 +314,7 @@ def test_overview_filters_start_with_the_house_land_and_narrow_per_tab(tmp_path)
     assert app.selectbox(key=f"{PREFIX}ov.export.kind").options == ["Alle", "Börsenpreis + Aufschlag · viertelstündlich"]
     app.selectbox(key=f"{PREFIX}ov.import.land.AT").select("").run()
     app.selectbox(key=f"{PREFIX}ov.import.kind").select("fixed").run()
-    assert labels(app, IMPORT) == ["Zeta", "Delta"]  # "Nur Wien" is offered in another federal state than the house (8)
+    assert labels(app, IMPORT) == ["Zeta", "Delta"]
     assert labels(app, EXPORT) == ["Alpha"]
 
 
@@ -359,7 +354,7 @@ def test_save_in_the_prompt_writes_the_draft_and_then_leaves(tmp_path):
 def test_an_invalid_draft_cannot_be_saved_from_the_prompt(tmp_path):
     app = start(tmp_path)
     app.button(key=f"{PREFIX}new.import").click().run()
-    app.number_input(key=widget_key(app, "price")).set_value(20.0).run()  # changed, but no name
+    app.number_input(key=widget_key(app, "price")).set_value(20.0).run()
     app.button(key=f"{PREFIX}new.export").click().run()
     assert app.button(key=f"{PREFIX}leave.save").disabled
 
@@ -369,7 +364,7 @@ def test_saved_or_opened_tariff_is_left_without_asking(tmp_path):
     app = start(tmp_path, open_tariff=[IMPORT, tariff_id])
     app.run()
     assert not unsaved_marked(app)
-    create_fixed_tariff(app)  # new tariff: leaves the opened one at once
+    create_fixed_tariff(app)
     assert not leave_prompt_shown(app)
     save(app)
     assert not unsaved_marked(app)
@@ -401,7 +396,7 @@ def test_an_unsaved_catalog_copy_is_not_in_the_table_until_saved(tmp_path):
     select(app, IMPORT, ["Zeta"], PREFIX)
     run_action(app, IMPORT, "copy", PREFIX)
     show_view(app, "overview", PREFIX)
-    assert labels(app, IMPORT) == ["Zeta", "Beta"]  # nothing to delete or open yet
+    assert labels(app, IMPORT) == ["Zeta", "Beta"]
     show_view(app, "edit", PREFIX)
     save(app)
     show_view(app, "overview", PREFIX)
@@ -413,7 +408,6 @@ def test_an_unsaved_catalog_copy_is_not_in_the_table_until_saved(tmp_path):
 def test_overview_renders_both_tabs_in_the_embedded_editor(tmp_path):
     app = start(tmp_path / "data", catalog=_catalog(tmp_path))
     assert [tab.label for tab in app.tabs[:2]] == ["Bezug (4 Katalog + 0 eigene)", "Einspeisung (1 Katalog + 0 eigene)"]
-    # house AT / 8: "Nur Wien" is hidden by "my region only", "Delta" by the land filter
     assert list(overview_table_labels(app, "import")) == ["Zeta", "Beta"]
     assert list(overview_table_labels(app, "export")) == ["Alpha"]
     assert app.segmented_control(key=f"{PREFIX}ov.basis").value == "gross"

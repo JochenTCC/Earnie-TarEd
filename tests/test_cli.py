@@ -61,7 +61,7 @@ def test_price_with_grid_fee_shows_grid_lines(capsys):
     assert code == 0
     assert "Netzentgelt: 14,92 ct/kWh" in out
     assert "Angewendete Netzregel: ht" in out
-    assert "Preis inkl. 20,00 % USt: 32,064 ct/kWh" in out  # (11.8 + 14.92) * 1.2
+    assert "Preis inkl. 20,00 % USt: 32,064 ct/kWh" in out
 
 
 def test_series_with_market_csv_table_and_json(capsys, tmp_path):

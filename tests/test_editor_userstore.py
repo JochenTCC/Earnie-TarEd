@@ -25,12 +25,12 @@ def test_save_replace_and_delete(tmp_path):
     path = tmp_path / "data" / "user_tariffs.json"
     save_user_tariff(path, IMPORT_RAW, IMPORT)
     save_user_tariff(path, EXPORT_RAW, EXPORT)
-    save_user_tariff(path, {**IMPORT_RAW, "fix_cent_kwh": 31.0}, IMPORT)  # same ID replaces
+    save_user_tariff(path, {**IMPORT_RAW, "fix_cent_kwh": 31.0}, IMPORT)
     document = read_document(path)
     assert [t["fix_cent_kwh"] for t in document["import_tariffs"]] == [31.0]
     assert [t["id"] for t in document["export_tariffs"]] == ["user_e"]
     assert user_tariff_ids(path) == {IMPORT: {"user_a"}, EXPORT: {"user_e"}}
-    assert set(load_tariffs(None, path).imports) == {"user_a"}  # the engine can read what the editor wrote
+    assert set(load_tariffs(None, path).imports) == {"user_a"}
     delete_user_tariff(path, "user_a", IMPORT)
     assert read_document(path)["import_tariffs"] == []
     assert read_document(path)["export_tariffs"][0]["id"] == "user_e"
@@ -67,7 +67,7 @@ def test_copy_as_template_gets_a_user_id_and_label():
     assert copy["id"] == "user_at_vkw_strom_duo_2"
     assert copy["label"] == "VKW Strom Duo (copy)"
     assert copy["supplier_id"] == "user_vkw"
-    assert catalog["id"] == "at_vkw_strom_duo"  # the original is not changed
+    assert catalog["id"] == "at_vkw_strom_duo"
 
 
 def test_import_single_tariff_is_renamed_and_validated():
@@ -94,7 +94,7 @@ def test_import_document_with_both_directions_and_export_detection():
     items = parse_import_text(json.dumps(document), IMPORT, {IMPORT: set(), EXPORT: set()})
     assert [(i.direction, i.raw["id"]) for i in items] == [(IMPORT, "user_a"), (EXPORT, "user_e")]
     (single,) = parse_import_text(json.dumps(EXPORT_RAW), IMPORT, {IMPORT: set(), EXPORT: set()})
-    assert single.direction == EXPORT  # a fixed feed-in price can only be an export tariff
+    assert single.direction == EXPORT
 
 
 def test_import_rejects_non_json_and_unknown_root_fields():

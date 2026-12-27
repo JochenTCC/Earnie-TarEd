@@ -1,4 +1,4 @@
-"""Trust level and "check overdue" of tariff-database versions (0.1.d, contract v2)."""
+"""Trust level and ``check overdue`` of tariff-database versions (contract v2)."""
 
 from datetime import date
 
@@ -25,7 +25,7 @@ def test_trust_level_order(state, reliable, level):
 
 def test_check_overdue_after_interval_plus_30_days():
     checked = date(2026, 1, 10)
-    assert not api.check_overdue("checked", checked, date(2026, 5, 11))  # 121 days
+    assert not api.check_overdue("checked", checked, date(2026, 5, 11))
     assert api.check_overdue("checked", checked, date(2026, 5, 12))
     assert api.check_overdue("released_by_supplier", checked, date(2026, 6, 1))
     assert not api.check_overdue("unchecked", checked, date(2027, 6, 1))

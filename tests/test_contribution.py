@@ -1,4 +1,4 @@
-"""Sharing client (Catalog P6): whitelist payload, individual refusal, selection, transport, share section."""
+"""Sharing client: whitelist payload, individual refusal, selection, transport, share section."""
 
 import json
 from pathlib import Path
@@ -84,7 +84,7 @@ def test_individual_tariff_is_always_refused(direction):
 
 
 def test_invalid_tariff_is_refused_with_its_own_code():
-    raw = full_tariff(meter_number="AT0000")  # unknown field: never shared, never silently dropped
+    raw = full_tariff(meter_number="AT0000")
     with pytest.raises(TaredError) as caught:
         contribution_payload(raw, IMPORT)
     assert caught.value.code is ErrorCode.TARIFF_UNKNOWN_FIELD
@@ -157,11 +157,11 @@ def test_refused_items_are_never_sent():
     assert rec.sent == []
 
 
-# --- regressions: share without reason / without land / without based_on (Backlog-Bugfixes, 2026-10-30) ---
+# --- share without land and without based_on
 
 
 def test_tariff_without_land_is_refused_locally():
-    """Valid locally, but the server needs the land for the database ID and rejected it without a visible reason."""
+    """Sharing a tariff without land is refused with ``CONTRIBUTION_LAND_MISSING``."""
     raw = {k: v for k, v in full_tariff().items() if k not in ("land", "regions")}
     with pytest.raises(TaredError) as caught:
         contribution_payload(raw, IMPORT)
@@ -171,7 +171,7 @@ def test_tariff_without_land_is_refused_locally():
 
 
 def test_db_ref_of_a_shared_tariff_reaches_the_transport():
-    """A tariff shared before carries its db_ref, so the server makes a new version instead of a new entry."""
+    """Sharing hands ``db_ref`` to the transport, not in the payload."""
     ref = {"id": "AT/import/shared_abc", "version": "a" * 64}
     [item] = contribution_items({"tariff_format": 1, "import_tariffs": [full_tariff(db_ref=ref)], "export_tariffs": []})
     rec = Recorder()
@@ -196,7 +196,7 @@ def test_result_message_names_each_rejected_tariff_with_its_reason():
     assert result_message(t, [shared], [SendResult(SendStatus.ACCEPTED)])[1] == "success"
 
 
-# --- the share section in the editor (AppTest) ---
+# --- share section in the editor (AppTest)
 
 pytest.importorskip("streamlit")
 from streamlit.testing.v1 import AppTest
@@ -265,7 +265,7 @@ def test_without_transport_the_section_says_sharing_is_off_and_cannot_send(tmp_p
 
 def test_send_delivers_the_selected_payloads_and_reports(tmp_path):
     app = start(tmp_path, ShareDefault.OPT_IN, with_transport=True)
-    assert app.button(key=f"{PREFIX}share.send").disabled  # nothing selected yet
+    assert app.button(key=f"{PREFIX}share.send").disabled
     share_box(app).check().run()
     app.button(key=f"{PREFIX}share.send").click().run()
     assert not app.exception

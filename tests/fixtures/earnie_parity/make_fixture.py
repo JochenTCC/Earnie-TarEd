@@ -1,20 +1,8 @@
-"""Regenerate the Earnie parity fixtures of this folder with Earnie's own pricing engine.
+"""Regenerate the Earnie parity fixtures of this folder with Earnie's pricing engine.
 
-Run from the root of an Earnie checkout that still has its engine (before Earnie P3b), with Earnie's venv:
+Run from the root of an Earnie checkout that still has its engine, with Earnie's venv:
 
     python <tared>/tests/fixtures/earnie_parity/make_fixture.py
-
-Writes next to this file:
-
-* ``tariffs.json`` / ``grid_fees.json``: the tariffs and grid areas the fixtures use, copied from Earnie's
-  ``share/config`` catalog, plus one placeholder tariff for the prior-month fallback (no catalog table hits it).
-  Both engines price from these two files.
-* ``expected_prices.json``: Earnie's committed P3a fixture (``tests/fixtures/tared_parity``), copied as is
-  after checking that the excerpt above reproduces it.
-* ``monthly_fallback.json``: Earnie's prices on the edge months of the monthly tables (72-hour windows across a
-  month change), the fallback Earnie took per month, or the error when Earnie cannot price the window.
-
-Not a test module; pytest does not collect it. Earnie's code is only read and run, nothing is written there.
 """
 
 from __future__ import annotations

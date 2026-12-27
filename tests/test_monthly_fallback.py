@@ -1,4 +1,4 @@
-"""Monthly-table fallback as in Earnie: exact month, same month of the previous year, previous month."""
+"""Monthly-table fallback, as in Earnie."""
 
 from datetime import UTC, datetime, timedelta
 
@@ -36,7 +36,7 @@ def test_prior_year_wins_over_prior_month(ctx_plain):
     tariff = table((2025, 11, 7.0), (2026, 10, 10.0))
     result = evaluate(tariff, at("2026-11-03 12:00"), ctx_plain)
     assert result.base_cent == 7.0
-    assert result.cent == 8.4  # the fallback rate goes through VAT like any rate
+    assert result.cent == 8.4
     assert fallback_of(result) == {
         "tariff_id": "m", "direction": "import", "month": "2026-11", "used_month": "2025-11", "rule": FALLBACK_PRIOR_YEAR,
     }  # fmt: skip
@@ -50,7 +50,7 @@ def test_prior_month(ctx_plain):
 
 
 def test_prior_month_crosses_the_year_boundary(ctx_plain):
-    """Earnie's ``previous_calendar_month``: January looks at December of the year before."""
+    """January without a rate takes December of the year before."""
     result = evaluate(table((2026, 12, 11.0)), at("2027-01-15 12:00"), ctx_plain)
     assert result.base_cent == 11.0
     assert fallback_of(result) == {
@@ -61,9 +61,9 @@ def test_prior_month_crosses_the_year_boundary(ctx_plain):
 @pytest.mark.parametrize(
     "when",
     [
-        "2025-03-10 12:00",  # before the table starts (Earnie fails too)
-        "2025-06-30 23:45",  # the month right before the start: no step forward
-        "2026-11-01 00:00",  # two months after the end: no fallback of a fallback
+        "2025-03-10 12:00",
+        "2025-06-30 23:45",
+        "2026-11-01 00:00",
     ],
 )
 def test_missing_after_all_three_steps_is_an_error(ctx_plain, when):
@@ -87,7 +87,7 @@ def test_series_reports_each_fallback_month_once(ctx_plain):
     tariff = table((2025, 10, 4.0), (2026, 9, 6.0), direction=EXPORT)
     series = tariff_price_series(tariff, ctx_plain, at("2026-09-30 00:00"), at("2026-10-03 00:00"), resolution_min=60)
     assert len(series.points) == 72
-    assert [p.cent for p in series.points[:24]] == [7.2] * 24  # net + 20 % VAT
+    assert [p.cent for p in series.points[:24]] == [7.2] * 24
     assert [p.cent for p in series.points[24:]] == [4.8] * 48
     fallbacks = [w for w in series.warnings if w.code == WarningCode.MONTH_RATE_FALLBACK]
     assert [dict(w.params) for w in fallbacks] == [

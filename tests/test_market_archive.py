@@ -27,7 +27,7 @@ def stamp_price(stamp: int) -> float:
 
 
 def charts(skip=lambda stamp: False):
-    """Energy-Charts answer for the requested dates: quarter-hourly from 2025-10, hourly before (UTC days)."""
+    """Energy-Charts answer for the requested UTC days: hourly for older dates, quarter-hourly for newer."""
 
     def answer(params):
         first = datetime.fromisoformat(params["start"]).replace(tzinfo=UTC)
@@ -53,7 +53,7 @@ def cent_at(moment: datetime) -> float:
 
 def test_autumn_dst_night_keeps_both_repeated_hours(tmp_path):
     web = FakeWeb(energy_charts=charts())
-    start, end = utc("2025-10-25T22:00"), utc("2025-10-26T03:00")  # 00:00 CEST to 04:00 CET: five hours
+    start, end = utc("2025-10-25T22:00"), utc("2025-10-26T03:00")
     result, _ = archive(tmp_path, web)
     data = result.prices(start, end)
     assert (len(data.prices), data.complete, data.notes) == (20, True, ())
@@ -64,7 +64,7 @@ def test_autumn_dst_night_keeps_both_repeated_hours(tmp_path):
     series = tariff_price_series(spot, ctx, start, end, resolution_min=60, market=data.prices)
     assert [p.start.strftime("%H:%M%z") for p in series.points][2:4] == ["02:00+0200", "02:00+0100"]
     first, second = series.points[2], series.points[3]
-    assert first.market_cent != second.market_cent  # each real hour has its own mean
+    assert first.market_cent != second.market_cent
     assert first.market_cent == pytest.approx(sum(cent_at(utc("2025-10-26T00:00") + SLOT * i) for i in range(4)) / 4)
 
 
@@ -73,7 +73,7 @@ def test_months_are_cached_and_not_asked_again(tmp_path):
     start, end = utc("2025-09-30T22:00"), utc("2025-11-01T00:15")
     data = archive(tmp_path, web)[0].prices(start, end)
     assert data.complete
-    assert len(web.calls) == 3  # September, October, November (one slot of it)
+    assert len(web.calls) == 3
     assert [call[1]["start"] for call in web.calls] == ["2025-08-31", "2025-09-30", "2025-10-31"]
     files = sorted(path.name for path in (tmp_path / ARCHIVE_DIR / "AT").iterdir())
     assert files == ["2025-09.json", "2025-10.json", "2025-11.json"]
@@ -102,7 +102,7 @@ def test_rate_limit_is_waited_out(tmp_path):
     result, waits = archive(tmp_path, web)
     data = result.prices(utc("2025-03-01T00:00"), utc("2025-03-01T01:00"))
     assert data.complete
-    assert waits == [7.0, 120.0]  # Retry-After, else a growing pause (second attempt: 2 x 60 s)
+    assert waits == [7.0, 120.0]
 
 
 def test_rate_limit_without_end_is_reported_then_an_error(tmp_path):
@@ -132,19 +132,19 @@ def test_gaps_are_reported_and_never_filled(tmp_path):
     assert data.missing == (utc("2025-11-05T10:15"),)
     assert utc("2025-11-05T10:15") not in data.prices
     assert data.notes[-1].code == WarningCode.MARKET_RANGE_INCOMPLETE
-    again = FakeWeb()  # asked long after the month: the gap is final, no new request
+    again = FakeWeb()
     archive(tmp_path, again, now=NOW + timedelta(days=1))[0].prices(utc("2025-11-05T10:00"), utc("2025-11-05T11:00"))
     assert again.calls == []
 
 
 def test_the_current_month_is_asked_again_after_the_retry_pause(tmp_path):
-    now = utc("2026-10-26T10:00")  # tomorrow's prices are not there yet
+    now = utc("2026-10-26T10:00")
     published_until = utc("2026-10-26T23:00")
     web = FakeWeb(energy_charts=charts(skip=lambda stamp: stamp >= published_until.timestamp()))
     first = archive(tmp_path, web, now=now)[0].prices(utc("2026-10-26T22:00"), utc("2026-10-27T00:00"))
     assert len(first.missing) == 4
     archive(tmp_path, web, now=now + timedelta(minutes=5))[0].prices(utc("2026-10-26T22:00"), utc("2026-10-27T00:00"))
-    assert len(web.calls) == 1  # inside the retry pause
+    assert len(web.calls) == 1
     web.answers["energy_charts"] = charts()
     later = archive(tmp_path, web, now=now + timedelta(hours=3))[0].prices(utc("2026-10-26T22:00"), utc("2026-10-27T00:00"))
     assert len(web.calls) == 2
@@ -172,7 +172,7 @@ def test_damaged_cache_is_reported_and_rebuilt(tmp_path):
 @pytest.mark.parametrize(
     ("start", "end"),
     [
-        (datetime(2025, 3, 1, 0, 0), datetime(2025, 3, 1, 1, 0)),  # naive: no instant without a time zone
+        (datetime(2025, 3, 1, 0, 0), datetime(2025, 3, 1, 1, 0)),
         (utc("2025-03-01T00:10"), utc("2025-03-01T01:00")),
         (utc("2025-03-01T01:00"), utc("2025-03-01T01:00")),
     ],
@@ -198,9 +198,9 @@ def test_market_range_uses_the_archive(tmp_path, monkeypatch):
 
 
 def test_known_at_follows_the_publish_hour():
-    prices = {utc("2026-10-25T23:00") + SLOT * i: 1.0 for i in range(96 * 3)}  # 26, 27 and 28 October (Vienna)
-    morning = known_at(prices, utc("2026-10-26T10:00"), VIENNA)  # 11:00: tomorrow not published
-    afternoon = known_at(prices, utc("2026-10-26T11:00"), VIENNA)  # 12:00: tomorrow published
+    prices = {utc("2026-10-25T23:00") + SLOT * i: 1.0 for i in range(96 * 3)}
+    morning = known_at(prices, utc("2026-10-26T10:00"), VIENNA)
+    afternoon = known_at(prices, utc("2026-10-26T11:00"), VIENNA)
     assert max(morning).astimezone(VIENNA).isoformat() == "2026-10-26T23:45:00+01:00"
     assert max(afternoon).astimezone(VIENNA).isoformat() == "2026-10-27T23:45:00+01:00"
     with pytest.raises(TaredError):
@@ -236,8 +236,8 @@ def test_other_http_errors_stay_source_errors(monkeypatch):
 
 def test_a_gap_in_the_timestamps_is_not_filled():
     start = utc("2025-03-01T00:00")
-    data = json.loads(energy_charts_json(start, 2))  # two hourly values ...
-    data["unix_seconds"].append(int((start + timedelta(hours=4)).timestamp()))  # ... and one after a gap
+    data = json.loads(energy_charts_json(start, 2))
+    data["unix_seconds"].append(int((start + timedelta(hours=4)).timestamp()))
     data["price"].append(50.0)
     prices = parse_energy_charts(json.dumps(data))
     hours = [start, start + timedelta(hours=1), start + timedelta(hours=4)]

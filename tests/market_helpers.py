@@ -38,11 +38,7 @@ def awattar_json(start: datetime, hours: int, price=lambda index: 90.0 + index) 
 
 
 def entsoe_xml(periods: list[tuple]) -> str:
-    """``periods``: (start, end, resolution, {position: EUR/MWh}[, sequence]) as ENTSO-E writes them (A03).
-
-    ``sequence`` is the ``classificationSequence_AttributeInstanceComponent.position`` of the series
-    (AT: 1 = SDAC, 2 = the earlier EXAA auction); without it the element is left out.
-    """
+    """ENTSO-E XML (A03) for (start, end, resolution, {position: EUR/MWh}[, classification sequence])."""
     series = ""
     for start, end, resolution, points, *rest in periods:
         body = "".join(f"<Point><position>{pos}</position><price.amount>{value}</price.amount></Point>" for pos, value in points.items())

@@ -1,4 +1,4 @@
-"""Capacity charge (section 5b): loading, month amount, ladder, price-series block and CLI."""
+"""Capacity charge: loading, month amount, ladder, price-series block and CLI."""
 
 import copy
 import json
@@ -64,7 +64,7 @@ def code_of(func, *args, **kwargs):
 def test_example_file_loads_and_prices(ctx_plain):
     config = parse_grid_fee_config({"area_id": "user_capacity_example", "include_status": ["entwurf"]})
     fee = resolve_grid_fee(config, parse_grid_fee_catalog(load_example("grid_fee_capacity_example.json"), USER))
-    assert capacity_charge_eur(fee.capacity[0], 12.0) == 21.0  # 10 * 1.50 + 2 * 3.00
+    assert capacity_charge_eur(fee.capacity[0], 12.0) == 21.0
 
 
 @pytest.mark.parametrize(
@@ -76,7 +76,7 @@ def test_month_amount_applies_minimum_and_bands(peak, amount):
 
 
 def test_month_amount_is_rounded_to_cents():
-    assert capacity_charge_eur(charge(), 3.333) == 5.0  # 3.333 * 1.50 = 4.9995
+    assert capacity_charge_eur(charge(), 3.333) == 5.0
 
 
 def test_negative_peak_is_rejected():
@@ -89,12 +89,12 @@ def test_negative_peak_is_rejected():
         {"basis": "monthly_peak_60min"},
         {"min_kw": -1},
         {"bands": []},
-        {"bands": [{"up_to_kw": 10, "cent_per_kw_month": 150}]},  # last band must be open-ended
+        {"bands": [{"up_to_kw": 10, "cent_per_kw_month": 150}]},
         {"bands": [{"up_to_kw": None, "cent_per_kw_month": 150}, {"up_to_kw": None, "cent_per_kw_month": 300}]},
         {"bands": [{"up_to_kw": 10, "cent_per_kw_month": 150}, {"up_to_kw": 8, "cent_per_kw_month": 300},
                    {"up_to_kw": None, "cent_per_kw_month": 300}]},
         {"bands": [{"up_to_kw": None, "cent_per_kw_month": -1}]},
-        {"valid_from": "2027-01-15"},  # a charge covers whole months
+        {"valid_from": "2027-01-15"},
         {"valid_to": "2027-12-30"},
         {"valid_from": "2027-06-01", "valid_to": "2027-05-31"},
         {"status": "gilt"},
@@ -161,10 +161,10 @@ def test_charge_for_month_before_start_gap_and_after_end():
     first = {**CHARGE, "valid_to": "2027-06-30"}
     second = {**CHARGE, "id": "lp_b", "valid_from": "2027-09-01", "valid_to": "2027-12-31"}
     fee = grid_fee(first, second)
-    assert charge_for_month(fee.capacity, date(2026, 12, 5), "user_home") is None  # not introduced yet
+    assert charge_for_month(fee.capacity, date(2026, 12, 5), "user_home") is None
     assert charge_for_month(fee.capacity, date(2027, 3, 1), "user_home").id == "lp_2027"
     assert charge_for_month(fee.capacity, date(2027, 10, 31), "user_home").id == "lp_b"
-    for month in (date(2027, 7, 1), date(2028, 1, 1)):  # gap, outdated list
+    for month in (date(2027, 7, 1), date(2028, 1, 1)):
         with pytest.raises(TaredError) as err:
             charge_for_month(fee.capacity, month, "user_home")
         assert err.value.code == ErrorCode.CAPACITY_CHARGE_MISSING
@@ -217,7 +217,7 @@ def test_ladder_steps(ctx_plain):
 
 
 def test_state_month_is_local_time(ctx_plain):
-    state = CapacityState(5.0, datetime.fromisoformat("2027-01-31T23:30:00+00:00"))  # 00:30 on 1 Feb in Vienna
+    state = CapacityState(5.0, datetime.fromisoformat("2027-01-31T23:30:00+00:00"))
     with pytest.raises(TaredError) as err:
         capacity_ladder(charge(), state, date(2027, 1, 1), ctx_plain)
     assert err.value.code == ErrorCode.CAPACITY_STATE_MONTH_MISMATCH
@@ -245,11 +245,11 @@ def test_series_carries_a_capacity_block_per_month(ctx_plain):
     )
     assert [point.cent for point in series.points] == [point.cent for point in without.points]
     block = series.to_dict()["capacity"]
-    assert [entry["month"] for entry in block] == ["2027-01", "2027-02"]  # December 2026: not introduced yet
+    assert [entry["month"] for entry in block] == ["2027-01", "2027-02"]
     january, february = block
     assert january["state"] == {"peak_15min_kw": 4.0, "as_of": "2027-01-31T12:00:00"}
     assert january["free_up_to_kw"] == 4.0
-    assert january["days_remaining"] == 31  # the range starts before January, so the whole month counts
+    assert january["days_remaining"] == 31
     assert january["unit"] == "EUR once per month, net"
     assert february["state"] == {"peak_15min_kw": 0.0, "as_of": None}
     assert february["free_up_to_kw"] == 2.0

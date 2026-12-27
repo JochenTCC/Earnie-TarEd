@@ -99,7 +99,7 @@ def test_template_labels_follow_the_language_and_ids_stay_unique():
     assert en[0].label == "Night tariff"
     assert de[0].id == "night"
     assert en[0].id == "night_2"
-    assert de[0].value == 24.0  # 30 * 0.8, a suggestion to correct
+    assert de[0].value == 24.0
 
 
 def test_unknown_template_is_an_error():
@@ -140,10 +140,10 @@ def test_own_grid_values_are_the_user_area_user_house(ctx_plain):
     document = draft.document()
     assert document["tariff_format"] == 1 and document["areas"][0]["rule_set"] == HOUSE_GRID_AREA
     grids = parse_grid_fee_catalog(document, USER)
-    assert HouseSettings(grid_area_id=None).grid_fee(grids) is None  # no grid fee
+    assert HouseSettings(grid_area_id=None).grid_fee(grids) is None
     metered = HouseSettings(grid_area_id=HOUSE_GRID_AREA, power_metering="metered_power")
     with pytest.raises(TaredError) as err:
-        metered.grid_fee(grids)  # the base fee of metered power is not modeled: an error, never 0
+        metered.grid_fee(grids)
     assert err.value.code == ErrorCode.GRID_METERING_NOT_MODELED
 
 

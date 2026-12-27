@@ -1,8 +1,4 @@
-"""AppTest helpers for the tariff overview: views, tables, row selection and actions.
-
-AppTest cannot click a table row. The selection is set the way the spike of Editor P4a found: write the table
-widget's state (``{"selection": {"rows": [...], "columns": []}}``) before ``run()``.
-"""
+"""AppTest helpers for the tariff overview: views, tables, row selection and actions."""
 
 from streamlit.testing.v1 import AppTest
 
@@ -16,7 +12,7 @@ def show_view(app: AppTest, view: str, prefix: str = "") -> None:
 def table(app: AppTest, direction: str):
     """The table of the overview tab ``direction`` as a DataFrame (the overview's tabs come first on the page)."""
     frames = app.tabs[DIRECTIONS.index(direction)].dataframe
-    (frame,) = [frame for frame in frames if "parameter" not in frame.value.columns]  # not the comparison table
+    (frame,) = [frame for frame in frames if "parameter" not in frame.value.columns]
     return frame.value
 
 
@@ -61,7 +57,7 @@ def open_own(app: AppTest, direction: str, tariff_id: str, prefix: str = "") -> 
 
 
 def action(app: AppTest, direction: str, name: str, prefix: str = ""):
-    """The action button ``open`` / ``copy`` / ``delete`` / ``compare`` of the ``direction`` table."""
+    """The action button ``open`` / ``copy`` / ``delete`` of the ``direction`` table."""
     return app.button(key=f"{prefix}ov.{direction}.{name}")
 
 

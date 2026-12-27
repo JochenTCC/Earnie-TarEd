@@ -62,7 +62,7 @@ def test_modul3_example_levels(ctx_de):
     assert fee.work_cent(ctx_de.to_local(at("2026-10-12 03:00")), ctx_de) == (1.0, "nt")
     assert fee.work_cent(ctx_de.to_local(at("2026-10-12 12:00")), ctx_de) == (9.98, None)
     assert fee.work_cent(ctx_de.to_local(at("2026-10-12 16:00")), ctx_de) == (14.92, "ht")
-    assert fee.work_cent(ctx_de.to_local(at("2026-10-12 20:00")), ctx_de) == (9.98, None)  # end exclusive
+    assert fee.work_cent(ctx_de.to_local(at("2026-10-12 20:00")), ctx_de) == (9.98, None)
 
 
 def test_example_file_loader_accepts_wrapper_and_bare_object(tmp_path):
@@ -94,7 +94,7 @@ def test_catalog_area_snap_needs_quarter_hour_meter(ctx_at):
     assert without.work_cent(noon, ctx_at) == (7.0, None)
     reasons = {(item.rule_id, item.reason, item.detail) for item in without.skipped}
     assert ("SNAP", SKIP_NO_QUARTER_HOUR_METER, None) in reasons
-    assert ("WiNAP", SKIP_STATUS, "entwurf") in reasons  # not included by default
+    assert ("WiNAP", SKIP_STATUS, "entwurf") in reasons
 
 
 def test_metering_selects_the_base_price():
@@ -121,7 +121,6 @@ def test_unknown_area():
         ({"area_id": "AT-VBG", "colour": 1}, ErrorCode.TARIFF_UNKNOWN_FIELD),
         ({"area_id": "AT-VBG", "power_metering": "none"}, ErrorCode.VALUE_INVALID),
         ({"area_id": "AT-VBG", "include_status": ["maybe"]}, ErrorCode.VALUE_INVALID),
-        # own values moved to user grid areas; the old fields are unknown now
         ({"area_id": None, "base_cent_kwh": 5.0}, ErrorCode.TARIFF_UNKNOWN_FIELD),
         ({"area_id": "user_x", "rules": []}, ErrorCode.TARIFF_UNKNOWN_FIELD),
         ({"area_id": "user_x", "holidays": {"treat_as": "sunday"}}, ErrorCode.TARIFF_UNKNOWN_FIELD),
@@ -193,7 +192,6 @@ def test_merged_view_keeps_the_origin_and_resolves_user_areas():
 
 
 def test_an_id_in_both_files_is_a_collision():
-    # The prefix rules already keep the files apart; the merge checks anyway.
     user = parse_grid_fee_catalog(USER_DOC, USER)
     assert code_of(merge_grid_fee_catalogs, user, user) == ErrorCode.GRID_ID_COLLISION
 
@@ -213,7 +211,7 @@ def test_save_user_grid_area_creates_replaces_and_validates(tmp_path):
     path = tmp_path / "data" / "user_grid_fees.json"
     save_user_grid_area(path, flat_user_grid_area("user_a", 5.0))
     save_user_grid_area(path, flat_user_grid_area("user_b", 6.0))
-    save_user_grid_area(path, flat_user_grid_area("user_a", 4.0, label="A"))  # same ID replaces
+    save_user_grid_area(path, flat_user_grid_area("user_a", 4.0, label="A"))
     document = json.loads(path.read_text(encoding="utf-8"))
     assert document["tariff_format"] == 1
     assert [(area["id"], area["base_cent_kwh"]["metered_power"]) for area in document["areas"]] == [("user_b", 6.0), ("user_a", 4.0)]
@@ -236,6 +234,6 @@ def test_grid_rules_use_the_holiday_calendar(ctx_de, ctx_plain):
         {"id": "we", "weekdays": "weekend", "effect": {"mode": "absolute_cent", "value": 4.0}}]},
         "areas": [{"id": "user_a", "base_cent_kwh": {"unmetered_power": 9.0, "metered_power": 9.0}, "rule_set": "user_we"}]}  # fmt: skip
     fee = resolve_grid_fee(parse_grid_fee_config({"area_id": "user_a"}), parse_grid_fee_catalog(document, USER))
-    christmas = at("2026-12-25 12:00")  # Friday
+    christmas = at("2026-12-25 12:00")
     assert fee.work_cent(ctx_de.to_local(christmas), ctx_de) == (4.0, "we")
     assert code_of(fee.work_cent, ctx_plain.to_local(christmas), ctx_plain) == ErrorCode.HOLIDAY_REGION_MISSING

@@ -1,7 +1,4 @@
-"""Validity versions of a catalog grid area (DatedGrid P1): selection by day, checks, callers without a slot.
-
-All numbers are placeholders, no real price sheet.
-"""
+"""Validity versions of a catalog grid area: selection by day, checks, callers without a slot."""
 
 import copy
 import json
@@ -60,7 +57,7 @@ def dated(first=None, second=None, change=(None, "2027-06-30", "2027-07-01", Non
         area |= {key: value for key, value in (("valid_from", start), ("valid_to", end)) if value is not None}
     old |= first or {}
     new |= second or {}
-    doc["areas"] = [new, old]  # the file order does not matter
+    doc["areas"] = [new, old]
     return doc
 
 
@@ -79,7 +76,7 @@ def tariff():
     return parse_tariff(NET, IMPORT)
 
 
-# --- selection by day -------------------------------------------------------------------------------------------
+# --- selection by day
 
 
 @pytest.mark.parametrize(
@@ -98,7 +95,7 @@ def test_the_price_changes_at_local_midnight(change, before, after):
 
 def test_series_across_the_change_uses_house_time_not_utc():
     fee = resolved(dated())
-    start, end = datetime(2027, 6, 30, 21, 45, tzinfo=UTC), datetime(2027, 6, 30, 22, 15, tzinfo=UTC)  # 23:45 to 00:15
+    start, end = datetime(2027, 6, 30, 21, 45, tzinfo=UTC), datetime(2027, 6, 30, 22, 15, tzinfo=UTC)
     series = tariff_price_series(tariff(), VIENNA, start, end, grid_fee=fee)
     assert [dict(point.grid_breakdown)["work"] for point in series.points] == [5.0, 8.0]
     assert series.to_dict()["grid_fixed"]["total_eur_year"] == 70.0
@@ -144,12 +141,12 @@ def test_three_versions_and_the_next_change():
     assert fee.next_version(date(2028, 1, 1)) is None
 
 
-# --- checks on load ---------------------------------------------------------------------------------------------
+# --- checks on load
 
 
 @pytest.mark.parametrize("change", [
     (None, "2027-07-31", "2027-07-01", None),
-    (None, None, "2027-07-01", None),  # the older one needs an end
+    (None, None, "2027-07-01", None),
     ("2027-01-01", "2027-12-31", "2027-01-01", "2027-12-31"),
 ])  # fmt: skip
 def test_overlapping_versions_are_refused(change):
@@ -185,7 +182,7 @@ def test_user_files_have_no_versions():
     assert error_of(parse_grid_fee_catalog, doc, USER).code == ErrorCode.GRID_ID_COLLISION
 
 
-# --- capacity charges ---------------------------------------------------------------------------------------------
+# --- capacity charges
 
 
 def charge(charge_id, cent, **dates):
@@ -218,7 +215,7 @@ def test_a_charge_outside_its_version_is_refused():
     assert error.code == ErrorCode.VALUE_INVALID and "capacity_charges[0]" in error.params["field"]
 
 
-# --- callers without a slot ----------------------------------------------------------------------------------------
+# --- callers without a slot
 
 
 def test_invoice_check_uses_the_version_of_its_month():
@@ -274,7 +271,7 @@ def test_grid_check_lists_every_version(tmp_path, capsys):
     assert "70" in out and "86" in out
 
 
-# --- identity, copy, use reference, import ------------------------------------------------------------------------
+# --- identity, copy, use reference, import
 
 
 def test_area_document_names_a_version_by_day():
@@ -336,7 +333,7 @@ def test_a_running_exchange_reads_the_reference_again_in_a_new_month(tmp_path):
 
 def test_package_import_sees_a_change_in_any_version():
     old, new = dated(), dated()
-    new["areas"][1]["base_cent_kwh"]["unmetered_power"] = 5.5  # the older version, not the last entry of the ID
+    new["areas"][1]["base_cent_kwh"]["unmetered_power"] = 5.5
     new["areas"].reverse()
     old["areas"].reverse()
     changes = _changes("grid", _grouped(old, "areas"), _grouped(new, "areas"))
@@ -347,7 +344,7 @@ def test_catalog_origin_is_kept():
     assert parse_grid_fee_catalog(dated()).origin == {"AT-Q": CATALOG}
 
 
-# --- found by the code review of 2026-12-26 --------------------------------------------------------------------------
+# --- export tariffs, publisher and month change
 
 
 def test_invoice_bands_of_an_export_tariff_ignore_the_validity_of_the_grid_area():
@@ -380,9 +377,9 @@ def published_house(tmp_path, doc, **tariff_fields):
 
 
 @pytest.mark.parametrize(("doc", "tariff_fields"), [
-    (dated(change=(None, "2027-05-31", "2027-06-01", "2027-06-30")), {}),  # the area ends
-    (dated({"capacity_charges": [charge("old", 100)]}), {}),  # no capacity charge known from tomorrow on
-    (DOC, {"valid_to": "2027-06-30"}),  # the tariff ends
+    (dated(change=(None, "2027-05-31", "2027-06-01", "2027-06-30")), {}),
+    (dated({"capacity_charges": [charge("old", 100)]}), {}),
+    (DOC, {"valid_to": "2027-06-30"}),
 ])  # fmt: skip
 def test_the_last_valid_day_is_published_without_tomorrow(tmp_path, doc, tariff_fields):
     publisher, link = published_house(tmp_path, doc, **tariff_fields)
@@ -390,7 +387,7 @@ def test_the_last_valid_day_is_published_without_tomorrow(tmp_path, doc, tariff_
     attributes = link.attributes("user_fix")
     assert (len(attributes["raw_today"]), attributes["raw_tomorrow"], attributes["tomorrow_valid"]) == (96, [], False)
     offline = publisher.run_cycle(datetime(2027, 7, 1, 10, tzinfo=UTC)).offline
-    assert [name for name, _ in offline] == ["user_fix"]  # never priced with the old version
+    assert [name for name, _ in offline] == ["user_fix"]
 
 
 def month_jobs(tmp_path, refs):
@@ -405,7 +402,7 @@ def test_the_reference_follows_the_month_of_the_house_not_utc(tmp_path):
     jobs = month_jobs(tmp_path, lambda: {TariffRef("AT-Q", "grid"): next(versions)})
     jobs.tick(datetime(2027, 6, 30, 21, 45, tzinfo=UTC), JUNE)
     assert list(jobs.refs.values()) == ["old"]
-    jobs.tick(datetime(2027, 6, 30, 22, 15, tzinfo=UTC), JULY)  # 00:15 in Vienna
+    jobs.tick(datetime(2027, 6, 30, 22, 15, tzinfo=UTC), JULY)
     assert list(jobs.refs.values()) == ["new"]
 
 

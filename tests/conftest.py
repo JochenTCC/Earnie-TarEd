@@ -21,7 +21,6 @@ EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
 
 @pytest.fixture(autouse=True)
 def _no_server_exchange(monkeypatch):
-    """No test reaches the tariff database server; exchange tests pass their own environment or fake."""
     monkeypatch.setenv("TARED_EXCHANGE_OFF", "1")
 
 

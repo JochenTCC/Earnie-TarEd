@@ -133,11 +133,11 @@ def test_broken_files_and_root_fields(tmp_path):
 def test_every_tariff_needs_a_vat_rate(direction):
     raw = {"id": "x", "type": "fixed_cent" if direction == IMPORT else "fixed", "supplier_id": "s", "fix_cent_kwh": 30.0, "k_push_cent": 5.0}
     with pytest.raises(TaredError) as err:
-        parse_tariff(raw, direction)  # prices_include_vat defaults to true
+        parse_tariff(raw, direction)
     assert (err.value.code, err.value.params) == (ErrorCode.VAT_PERCENT_MISSING, {"tariff_id": "x"})
-    for include_vat in (True, False):  # net prices get the rate added, so they need it as much as gross ones
+    for include_vat in (True, False):
         assert code_of(parse_tariff, {**raw, "prices_include_vat": include_vat}, direction) == ErrorCode.VAT_PERCENT_MISSING
-    assert parse_tariff({**raw, "vat_percent": 0}, direction).vat_percent == 0.0  # an explicit 0 is fine
+    assert parse_tariff({**raw, "vat_percent": 0}, direction).vat_percent == 0.0
     assert parse_tariff({**raw, "prices_include_vat": False, "vat_percent": 20}, direction).vat_percent == 20.0
 
 

@@ -1,4 +1,4 @@
-"""Tariff overview model (Editor P4a): rows, columns, filters, price basis and the monthly value."""
+"""Tariff overview model: rows, columns, filters, price basis and the monthly value."""
 
 import json
 from datetime import date
@@ -79,7 +79,7 @@ def test_rows_own_first_then_catalog_with_origin(catalog):
     rows = build_rows(IMPORT, USER, catalog)
     assert [row.origin for row in rows[:2]] == [Origin.OWN, Origin.CATALOG]
     assert rows[0].key == "own:user_mine"
-    assert [row.tariff.id for row in rows].count("at_versions") == 1  # one validity version only
+    assert [row.tariff.id for row in rows].count("at_versions") == 1
     assert counts(rows) == {Origin.OWN: 1, Origin.CATALOG: 7, Origin.TEMPLATE: 0}
     assert [row.tariff.id for row in build_rows(EXPORT, USER, catalog)] == ["at_feed_fix", "at_feed_spot"]
 
@@ -112,7 +112,7 @@ def test_import_values_of_fixed_and_spot(catalog):
     rows = build_rows(IMPORT, USER, catalog)
     fixed = row_values(by_label(rows, "Fix Gross"), Basis.GROSS, TODAY).values
     assert fixed["kind"] == "fixed" and fixed["base_price"] == 24.0
-    assert fixed["markup_percent"] is None and fixed["markup_cent"] is None  # no effect on a fixed price
+    assert fixed["markup_percent"] is None and fixed["markup_cent"] is None
     assert fixed["monthly_fee"] == pytest.approx(4.2)
     assert fixed["supplier"] == "supplier_at_fix" and fixed["origin"] == "catalog"
     spot = row_values(by_label(rows, "Spot Net"), Basis.NET, TODAY).values
@@ -128,7 +128,7 @@ def test_import_values_of_fixed_and_spot(catalog):
 def test_export_values(catalog):
     rows = build_rows(EXPORT, USER, catalog)
     fixed = row_values(by_label(rows, "Feed Fix"), Basis.GROSS, TODAY).values
-    assert fixed["remuneration"] == 8.0  # 0 % VAT: gross equals net
+    assert fixed["remuneration"] == 8.0
     assert fixed["market_factor"] is None and fixed["fixed_deduction"] is None and fixed["fixed_addition"] is None
     spot = row_values(by_label(rows, "Feed Spot"), Basis.NET, TODAY).values
     assert spot["remuneration"] is None
@@ -145,7 +145,7 @@ def test_gross_and_net_on_one_basis(catalog):
     assert row_values(net_stored, Basis.NET, TODAY).values["base_price"] == 25.0
     spot = row_values(by_label(rows, "Spot Net"), Basis.GROSS, TODAY).values
     assert spot["markup_cent"] == pytest.approx(1.8) and spot["price_cap"] == pytest.approx(48.0)
-    assert spot["markup_percent"] == 2.0  # a percentage is no price
+    assert spot["markup_percent"] == 2.0
     assert on_basis(None, gross_stored.tariff, Basis.NET) is None
     with pytest.raises(ValueError, match="basis"):
         on_basis(1.0, gross_stored.tariff, "half")  # type: ignore[arg-type]
@@ -156,7 +156,7 @@ def test_monthly_table_shows_this_month_or_stays_empty(catalog):
     now = row_values(by_label(rows, "Monthly Now"), Basis.GROSS, TODAY)
     assert now.values["base_price"] == 12.0 and not now.month_missing
     old = row_values(by_label(rows, "Monthly Old"), Basis.GROSS, TODAY)
-    assert old.values["base_price"] is None and old.month_missing  # no fallback to October
+    assert old.values["base_price"] is None and old.month_missing
     assert month_value(by_label(rows, "Monthly Old").tariff, date(2026, 10, 3)) == 11.0
     with pytest.raises(ValueError, match="monthly"):
         month_value(by_label(rows, "Fix Gross").tariff, TODAY)
@@ -166,7 +166,7 @@ def test_filter_by_land_kind_origin_and_text(catalog):
     rows = build_rows(IMPORT, USER, catalog)
     labels = lambda chosen: [row.tariff.label for row in filter_rows(rows, chosen)]
     assert "Germany Fix" not in labels(OverviewFilter(land="AT", region_only=False))
-    assert "My Fix" in labels(OverviewFilter(land="AT", region_only=False))  # no land: no restriction
+    assert "My Fix" in labels(OverviewFilter(land="AT", region_only=False))
     assert labels(OverviewFilter(land="DE", region_only=False)) == ["My Fix", "Germany Fix"]
     assert labels(OverviewFilter(kind="spot:60min", region_only=False)) == ["Spot Net"]
     assert labels(OverviewFilter(kind="monthly", region_only=False)) == ["Monthly Now", "Monthly Old"]
@@ -183,7 +183,7 @@ def test_my_region_only(catalog):
     assert "Vienna Only" not in labels(OverviewFilter(house_land="AT", house_region="8"))
     assert "Vienna Only" in labels(OverviewFilter(house_land="AT", house_region="9"))
     assert "Vienna Only" in labels(OverviewFilter(house_land="AT", house_region="8", region_only=False))
-    assert "Vienna Only" in labels(OverviewFilter(house_land="AT", house_region=None))  # no house region: not checked
+    assert "Vienna Only" in labels(OverviewFilter(house_land="AT", house_region=None))
 
 
 def test_invalid_or_unsupported_entries_fail_loud(catalog):

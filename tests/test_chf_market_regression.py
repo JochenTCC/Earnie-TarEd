@@ -1,4 +1,4 @@
-"""Regression: market prices are EUR, a CHF tariff added its Rappen to EUR cents without converting."""
+"""Regression: CHF tariffs with market prices, which are given in EUR, are priced in Swiss francs."""
 
 import json
 from datetime import datetime, timedelta
@@ -63,7 +63,7 @@ def rates(web, tmp_path, start, end, now):
 
 def test_spot_price_is_converted_before_the_fee():
     result = api.evaluate(tariff(), NOON, ctx(), 10.0, exchange_rates=RATES)
-    assert result.cent == pytest.approx(10.70)  # 10 EUR cent = 9.30 Rappen, plus 1.40
+    assert result.cent == pytest.approx(10.70)
 
 
 def test_series_converts_with_the_rate_of_each_local_month():
@@ -98,7 +98,7 @@ def test_rates_are_fetched_once_per_month(tmp_path):
     assert rates(web, tmp_path, *span, now).rates == RATES
     assert web.months == [(2026, 11), (2026, 12)]
     assert rates(web, tmp_path, *span, now + timedelta(hours=1)).rates == RATES
-    rates(web, tmp_path, *span, now + timedelta(days=2))  # a published rate is final
+    rates(web, tmp_path, *span, now + timedelta(days=2))
     assert len(web.months) == 2
 
 
@@ -194,11 +194,11 @@ def test_publisher_converts_and_names_the_currency(tmp_path):
 
 def test_editor_curve_is_in_the_tariffs_currency():
     curve = day_curve(tariff(), ctx(), NOON.date(), market_profile=(10.0,) * 96)
-    assert curve[0].cent == pytest.approx(11.4)  # the example curve is in the tariff's currency
+    assert curve[0].cent == pytest.approx(11.4)
 
 
 def test_swiss_tariff_without_currency_is_in_francs():
-    """The editor writes no ``currency``; before the fix such a tariff was priced one to one too."""
+    """A Swiss tariff without ``currency`` is priced in francs."""
     swiss = api.parse_tariff({k: v for k, v in SPOT_CHF.items() if k != "currency"}, IMPORT)
     assert swiss.price_currency == "CHF"
     assert api.evaluate(swiss, NOON, ctx(), 10.0, exchange_rates=RATES).cent == pytest.approx(10.70)
@@ -220,7 +220,7 @@ def test_publisher_forecast_does_not_date_the_rate_into_the_future(tmp_path):
     link = Link()
     web = Bazg(RATES, energy_charts_json(utc("2026-12-14T23:00"), 48, price=lambda i: 100.0))
     publisher = build_publisher(tmp_path, link_factory=lambda settings: link, get=web, env={})
-    for clock in ("00:00", "12:00", "12:15"):  # from noon on the forecast starts more than a day after the first request
+    for clock in ("00:00", "12:00", "12:15"):
         assert publisher.run_cycle(utc(f"2026-12-15T{clock}")).offline == []
     assert json.loads(link.sent["tared/import/user_ch/attributes"])["forecast"][0]["value"] == 0.107
-    assert web.months == [(2026, 12)]  # one request a day, also with a forecast
+    assert web.months == [(2026, 12)]

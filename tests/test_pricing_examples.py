@@ -9,10 +9,10 @@ from tared.tariff import evaluate, price_cent
 
 def test_day_night_weekday_night_and_weekend(ctx_de):
     tariff = make(load_example("fixed_day_night.json"))
-    assert price_cent(tariff, at("2026-10-12 12:00"), ctx_de) == 32.0  # Monday noon: base
-    assert price_cent(tariff, at("2026-10-12 23:00"), ctx_de) == 25.0  # Monday night
-    assert price_cent(tariff, at("2026-10-17 12:00"), ctx_de) == 27.0  # Saturday noon
-    assert price_cent(tariff, at("2026-10-17 23:00"), ctx_de) == 25.0  # first matching rule wins
+    assert price_cent(tariff, at("2026-10-12 12:00"), ctx_de) == 32.0
+    assert price_cent(tariff, at("2026-10-12 23:00"), ctx_de) == 25.0
+    assert price_cent(tariff, at("2026-10-17 12:00"), ctx_de) == 27.0
+    assert price_cent(tariff, at("2026-10-17 23:00"), ctx_de) == 25.0
 
 
 def test_night_window_includes_start_and_excludes_end(ctx_de):
@@ -25,7 +25,7 @@ def test_night_window_includes_start_and_excludes_end(ctx_de):
 
 def test_holiday_counts_as_sunday_by_default(ctx_de):
     tariff = make(load_example("fixed_day_night.json"))
-    assert price_cent(tariff, at("2026-12-25 12:00"), ctx_de) == 27.0  # Friday, Christmas Day
+    assert price_cent(tariff, at("2026-12-25 12:00"), ctx_de) == 27.0
 
 
 def test_holiday_mode_weekday_ignores_holidays(ctx_de):
@@ -36,9 +36,8 @@ def test_holiday_mode_weekday_ignores_holidays(ctx_de):
 
 def test_holiday_mode_own_suppresses_weekday_rules_on_holidays(ctx_de):
     tariff = make(load_example("fixed_day_night.json"), holidays={"treat_as": "own"})
-    # the "weekend" rule has a weekday filter without the holiday token, so it does not apply
     assert price_cent(tariff, at("2026-12-25 12:00"), ctx_de) == 32.0
-    assert price_cent(tariff, at("2026-12-25 23:00"), ctx_de) == 25.0  # night rule has no filter
+    assert price_cent(tariff, at("2026-12-25 23:00"), ctx_de) == 25.0
 
 
 def test_holiday_token_rule(ctx_de):
@@ -53,17 +52,17 @@ def test_holiday_token_rule(ctx_de):
 
 def test_extra_holiday_dates(ctx_de):
     tariff = make(load_example("fixed_day_night.json"), extra_holiday_dates=["2026-12-24"])
-    assert price_cent(tariff, at("2026-12-24 12:00"), ctx_de) == 27.0  # Thursday counts as holiday
+    assert price_cent(tariff, at("2026-12-24 12:00"), ctx_de) == 27.0
 
 
 def test_spot_markup_cap_vat_and_winter_surcharge(ctx_at):
     tariff = make(load_example("spot_evening_surcharge_cap.json"))
-    assert price_cent(tariff, at("2026-12-15 18:00"), ctx_at, epex_cent=10.0) == 16.56  # (10*1.03+1.5+2)*1.2
-    assert price_cent(tariff, at("2026-07-15 18:00"), ctx_at, epex_cent=10.0) == 14.16  # no surcharge
+    assert price_cent(tariff, at("2026-12-15 18:00"), ctx_at, epex_cent=10.0) == 16.56
+    assert price_cent(tariff, at("2026-07-15 18:00"), ctx_at, epex_cent=10.0) == 14.16
     capped = evaluate(tariff, at("2026-12-15 18:00"), ctx_at, epex_cent=40.0)
     assert capped.after_rule_cent == pytest.approx(44.7)
     assert capped.after_limits_cent == 30.0
-    assert capped.cent == 36.0  # cap applies before VAT
+    assert capped.cent == 36.0
 
 
 def test_spot_tariff_needs_a_market_price(ctx_at):
@@ -95,7 +94,7 @@ def test_export_spot_formula_and_floor(ctx_plain):
 
 
 def test_matches_earnie_documented_examples(ctx_plain):
-    # Documented in the Earnie user docs: aWATTar AT (5 ct -> 7.98) and VKW Dynamisch (10 ct -> 13.44)
+    # values documented in the Earnie user docs
     awattar = make({"id": "a", "type": "spot_hourly", "supplier_id": "s", "settlement_fee_cent_kwh": 1.5,
                     "markup_percent": 3.0, "prices_include_vat": False, "vat_percent": 20.0})  # fmt: skip
     vkw = make({"id": "v", "type": "spot_hourly", "supplier_id": "s", "settlement_fee_cent_kwh": 1.2,

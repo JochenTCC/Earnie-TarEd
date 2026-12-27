@@ -18,7 +18,7 @@ HOME = api.flat_user_grid_area("user_home", 5.353, label="Home", land="AT")
 
 
 def old_docs() -> dict:
-    """Files as Earnie 2.7 leaves them: catalog stamped with earnie_data_model, the rest untagged."""
+    """Old-format files: tariff catalog stamped with ``earnie_data_model``, the others untagged."""
     return {
         "tariffs.json": {"earnie_data_model": 4, "catalog_as_of": "2026-10", "import_tariffs": [{**FIXED, "id": "at_a", "vat_percent": 20}]},
         "user_tariffs.json": {"import_tariffs": [{**FIXED, "id": "user_gross"}, {**FIXED, "id": "user_net", "prices_include_vat": False}],
@@ -31,7 +31,7 @@ ANSWERS = {"vat_percent:import:user_gross": 20, "vat_percent:import:user_net": 1
 
 
 def load_all(tmp_path, docs: dict) -> tuple:
-    """The migrated documents must load through the normal strict API."""
+    """``(tariffs, grid fees)`` of the documents, written to ``tmp_path`` and loaded by the strict API."""
     for name, document in docs.items():
         (tmp_path / name).write_text(json.dumps(document), encoding="utf-8")
     tariffs = api.load_tariffs(tmp_path / "tariffs.json", tmp_path / "user_tariffs.json")
@@ -50,12 +50,12 @@ def test_plan_lists_changes_and_questions_without_changing_anything():
     assert plan.blockers == ()
     assert plan.needed and plan.can_run
     by_id = {question.id: question for question in plan.questions}
-    assert set(by_id) == set(ANSWERS)  # gross and net tariffs both need the rate
+    assert set(by_id) == set(ANSWERS)
     gross = by_id["vat_percent:import:user_gross"]
     assert (gross.code, gross.file, gross.kind, gross.required, gross.default) == ("VAT_PERCENT", "user_tariffs.json", "number", True, 20.0)
     assert gross.params == {"tariff_id": "user_gross", "label": "user_gross", "direction": "import", "prices": "gross", "land": "AT"}
     assert by_id["vat_percent:import:user_net"].params["prices"] == "net"
-    assert by_id["vat_percent:export:user_feed"].default is None  # no land, no prefill
+    assert by_id["vat_percent:export:user_feed"].default is None
 
 
 def test_migrate_tags_files_swaps_the_old_key_creates_user_areas_and_writes_answers(tmp_path):
@@ -65,7 +65,7 @@ def test_migrate_tags_files_swaps_the_old_key_creates_user_areas_and_writes_answ
     docs = result.docs
     assert all(document["tariff_format"] == 1 for document in docs.values())
     assert "earnie_data_model" not in docs["tariffs.json"]
-    assert docs["tariffs.json"]["catalog_as_of"] == "2026-10"  # content dates stay
+    assert docs["tariffs.json"]["catalog_as_of"] == "2026-10"
     assert docs["user_grid_fees.json"] == {"tariff_format": 1, "rule_sets": {}, "areas": [HOME]}
     user = {t["id"]: t for t in docs["user_tariffs.json"]["import_tariffs"] + docs["user_tariffs.json"]["export_tariffs"]}
     assert (user["user_gross"]["vat_percent"], user["user_feed"]["vat_percent"]) == (20.0, 0.0)
@@ -86,7 +86,7 @@ def test_a_second_run_changes_nothing():
 
 
 def test_the_old_key_is_removed_from_every_track_file():
-    docs = {"grid_fees.json": {**GRID, "earnie_data_model": 4}}  # stamped by side effect in Earnie
+    docs = {"grid_fees.json": {**GRID, "earnie_data_model": 4}}
     result = api.migrate(docs)
     assert result.docs["grid_fees.json"] == {"tariff_format": 1, **GRID}
 
@@ -137,7 +137,7 @@ def test_an_existing_user_area_with_other_values_blocks_and_changes_nothing():
 def test_blockers_name_the_code_and_the_file(docs, areas, code, file):
     plan = api.plan_migration(docs, user_grid_areas=areas)
     assert [(blocker.code, blocker.file) for blocker in plan.blockers] == [(code, file)]
-    assert plan.blockers[0].message  # English, for logs
+    assert plan.blockers[0].message
     result = api.migrate(docs, user_grid_areas=areas)
     assert result.blockers == plan.blockers
     assert result.changed_files == ()
@@ -145,7 +145,6 @@ def test_blockers_name_the_code_and_the_file(docs, areas, code, file):
 
 
 def test_vat_questions_and_blockers_are_independent():
-    # A user tariff without a rate is a question, not a blocker; validation fills the prefill for checking only.
     docs = {"user_tariffs.json": {"import_tariffs": [{**FIXED, "id": "user_x", "label": "Mine"}]}}
     plan = api.plan_migration(docs)
     assert plan.blockers == ()
@@ -165,7 +164,7 @@ def test_missing_files_may_be_left_out_or_none():
 
 
 def test_db_ref_of_contract_v1_loses_its_database_key():
-    """One tariff database (contract v2): ``db_ref.database`` is ``DB_REF_LEGACY`` on load; the migration drops it."""
+    """``db_ref.database`` is ``DB_REF_LEGACY`` on load; migration drops it."""
     ref = {"id": "AT/import/shared_abc", "version": "a" * 64}
     tariff = {"id": "user_x", "type": "fixed_cent", "supplier_id": "user_x", "fix_cent_kwh": 20, "vat_percent": 20,
               "db_ref": {"database": "free", **ref}}  # fmt: skip
