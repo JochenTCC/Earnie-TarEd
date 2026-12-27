@@ -1,17 +1,13 @@
 # Earnie parity fixtures
 
-Compatibility tests against Earnie (`tests/test_earnie_parity.py`, backlog `0.1.g`, shared with `0.1.r`).
+Test input and expected prices for `tests/test_earnie_parity.py`.
 
 | File | Content |
 |---|---|
-| `tariffs.json` | Excerpt of Earnie's catalog `share/config/tariffs.json` (`catalog_as_of` inside): the tariffs the fixtures price, plus the placeholder `parity_prior_month` (placeholder prices) for the prior-month fallback. |
+| `tariffs.json` | Excerpt of Earnie's catalog `share/config/tariffs.json` (`catalog_as_of` inside), plus the placeholder tariff `parity_prior_month` with placeholder prices. |
 | `grid_fees.json` | Excerpt of Earnie's `share/config/grid_fees.json`: areas `AT-VBG`, `AT-WIEN` and their rule set. |
-| `expected_prices.json` | Earnie's committed P3a fixture (`tests/fixtures/tared_parity/expected_prices.json` in Earnie), unchanged: 9 tariffs x 4 windows (DST spring 2026, month change with SNAP start, SNAP day, DST autumn 2025). |
-| `monthly_fallback.json` | Earnie's prices on the edge months of the monthly tables (72-hour windows across a month change), the fallback Earnie took per month (`prior_year` / `prior_month`), or Earnie's error. |
-| `make_fixture.py` | Regenerates all four with Earnie's engine (run from an Earnie checkout before Earnie P3b). |
+| `expected_prices.json` | Earnie's prices: 9 tariffs x 4 windows. |
+| `monthly_fallback.json` | Earnie's prices, fallback (`prior_year` / `prior_month`) or error on the edge months of the monthly tables. |
+| `make_fixture.py` | Regenerates the four files; usage in the script. |
 
-**Unverified data.** The catalog excerpts are published supplier and grid-operator prices as Earnie's catalog holds them; they are not checked against the price sheets here and carry no personal data. They serve only as test input: both engines price the same input, so the values need not be current.
-
-`netznutzung` for import cases is what Earnie writes into a house profile: `{area_id, power_metering: unmetered_power, quarter_hour_meter: true, include_status: [verordnet]}`. Day-ahead prices are the deterministic pattern of Earnie's harness (`epex_cent` per window, negative values included).
-
-Known, triaged deviation **T1** (Earnie `docs/dev/tared-integration.md`, P3a triage): on the autumn DST night Earnie averages both 02:00 hours for hourly settled spot tariffs; Earnie-TarEd prices each real hour. The test asserts this difference explicitly.
+**Unverified data.** The catalog excerpts are published supplier and grid-operator prices as Earnie's catalog holds them. They are not checked against the price sheets, need not be current and carry no personal data. Day-ahead prices are synthetic.
