@@ -218,12 +218,13 @@ class Publisher:
         settings = self.config.forecast
         if self.forecaster is None or settings is None or data is None or not tariff.any_version_uses_market_price or not points:
             return ()
-        start = points[-1].end
+        start = points[-1].end.astimezone(UTC)
+        wanted_end = start + timedelta(hours=settings.hours)
         label = settings.name or settings.method
         try:
-            extra = self.forecaster.forecast(data.prices, start.astimezone(UTC), (start + timedelta(hours=settings.hours)).astimezone(UTC))
-            end = _covered_end(extra, start.astimezone(UTC), start.astimezone(UTC) + timedelta(hours=settings.hours))
-            if end <= start.astimezone(UTC):
+            extra = self.forecaster.forecast(data.prices, start, wanted_end)
+            end = _covered_end(extra, start, wanted_end)
+            if end <= start:
                 return ()
             series = tariff_price_series(
                 tariff, self.ctx, start, end,

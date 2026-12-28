@@ -16,6 +16,8 @@ Fix is implemented and committed, acceptance (real tariff check, Home Assistant 
   - **Acceptance:** on the last Sunday in October the published price changes correctly from 02:00 to 03:00 in both hours, and `next` names the price that follows.
 - [ ] **`tared series --market-csv` fails on the day of the autumn clock change** *(found and fixed 2026-12-28, not released)* — the prices of the repeated hour replaced those of the first one, so the command reported a missing price or showed wrong prices from 02:00 to 03:00.
   - **Acceptance:** `tared series` with a market file for the last Sunday in October (times with UTC offset) lists 25 hours, each with its own price.
+- [ ] **Price forecast one hour short across the spring clock change** *(found and fixed 2026-12-28, not released)* — a forecast of 24 hours that spanned the last Sunday in March reached only 23 hours; its prices were right.
+  - **Acceptance:** on the Saturday before the last Sunday in March, in the morning before the prices for Sunday are out, the published forecast reaches as many hours as set in `hours`.
 - [ ] **Code review of December 2026: price sources, publisher loop, exchange jobs** *(found and fixed 2026-12-25, not released)*
   - Hourly prices replaced known quarter-hour prices until the next noon; they now only fill gaps, with a notice.
   - A cut answer, or a broker that is away, ended the stand-alone publisher; prices then stayed on their last value.
@@ -31,7 +33,6 @@ Fix is implemented and committed, acceptance (real tariff check, Home Assistant 
 
 ## New Bugs (do not remove - even if empty)
 
-- [ ] **Price forecast one hour short across the spring clock change** *(found 2026-12-28 in a review; not fixed)* — a forecast of 24 hours that spans the last Sunday in March reaches only 23 hours; its prices are right.
 - [ ] **A tariff ID with a space at its end gets past the import's collision check** *(found 2026-12-26 in a review; not fixed; older than `v0.1.21`)* — importing such an ID next to the same one without the space writes a second entry, and the whole file then fails to load with `ID_COLLISION`.
 - [ ] **A package import whose grid area does not fit the house ends the publisher** *(found 2026-12-26 in a review, by reading, not reproduced; older than `v0.1.21`; not fixed)* — the publisher stops instead of taking the tariffs offline.
 - [ ] **Overview shows CHF tariffs under a EUR heading** *(found 2026-12-23 in a code review; not fixed)* — with an Austrian and a Swiss tariff selected, the column "Grundgebühr EUR/Monat" lists francs, and the comparison chart draws Rappen and EUR cents on one axis.
