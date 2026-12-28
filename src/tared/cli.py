@@ -22,7 +22,7 @@ import json
 import os
 import subprocess
 import sys
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 from tared._fields import get_date, invalid, missing
@@ -182,7 +182,7 @@ def _load_market(path: Path | None, ctx: PricingContext) -> dict[datetime, float
             if moment is None or len(row) < 2:
                 raise invalid("market-csv", row)
             try:
-                market[ctx.to_local(moment)] = float(row[1])
+                market[ctx.to_local(moment).astimezone(UTC)] = float(row[1])
             except ValueError as exc:
                 raise invalid("market-csv", row[1]) from exc
     return market

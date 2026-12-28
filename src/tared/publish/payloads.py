@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from tared.market.service import MarketData
@@ -62,7 +62,8 @@ def market_block(data: MarketData | None) -> dict[str, Any] | None:
 
 
 def current_point(points: tuple[PricePoint, ...], now: datetime) -> PricePoint | None:
-    return next((point for point in points if point.start <= now < point.end), None)
+    moment = now.astimezone(UTC)
+    return next((point for point in points if point.start.astimezone(UTC) <= moment < point.end.astimezone(UTC)), None)
 
 
 def components(point: PricePoint | None) -> dict[str, float] | None:
@@ -91,7 +92,8 @@ def attributes(
     today = _on(points, now.date())
     tomorrow = _on(points, now.date() + timedelta(days=1))
     current = current_point(points, now)
-    upcoming = next((point for point in points if point.start >= (current.end if current else now)), None)
+    following = (current.end if current else now).astimezone(UTC)
+    upcoming = next((point for point in points if point.start.astimezone(UTC) >= following), None)
     values = [eur(point.cent) for point in today]
     return {
         "tariff_id": tariff_id,
