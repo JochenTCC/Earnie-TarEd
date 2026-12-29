@@ -144,8 +144,7 @@ def _invoice(t: Translator, tariff: Tariff, ctx: PricingContext, grid_fee: GridF
 
 def store(t: Translator, config: UiConfig, draft: TariffDraft, validation: Validation) -> None:
     """Write the validated draft to the user file, tell the host and leave the success notice."""
-    save_user_tariff(config.user_file, validation.raw, draft.direction)
-    draft.id = validation.raw["id"]
+    draft.id = save_user_tariff(config.user_file, validation.raw, draft.direction)
     state.mark_saved()
     if config.on_change is not None:
         config.on_change("save", draft.direction, draft.id)

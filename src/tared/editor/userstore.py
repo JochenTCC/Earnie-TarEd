@@ -41,27 +41,32 @@ def read_document(path: Path) -> dict[str, Any]:
     return result
 
 
-def save_user_tariff(path: Path, raw: Mapping[str, Any], direction: str) -> None:
-    """Add or replace a tariff (same ID and direction) after validating it; other entries stay untouched."""
-    parse_tariff(raw, direction)
+def _entry_id(item: Mapping[str, Any]) -> str:
+    return str(item.get("id", "")).strip()
+
+
+def save_user_tariff(path: Path, raw: Mapping[str, Any], direction: str) -> str:
+    """Add or replace a tariff (same ID and direction) after validating it; returns the stored ID."""
+    tariff_id = parse_tariff(raw, direction).id
     document = read_document(path)
-    section = [item for item in document.get(SECTIONS[direction], []) if item.get("id") != raw["id"]]
-    section.append(dict(raw))
+    section = [item for item in document.get(SECTIONS[direction], []) if _entry_id(item) != tariff_id]
+    section.append({**raw, "id": tariff_id})
     document[SECTIONS[direction]] = section
     other = SECTIONS[EXPORT if direction == IMPORT else IMPORT]
     document.setdefault(other, [])
     write_json_atomic(path, document)
+    return tariff_id
 
 
 def delete_user_tariff(path: Path, tariff_id: str, direction: str) -> None:
     document = read_document(path)
-    document[SECTIONS[direction]] = [i for i in document.get(SECTIONS[direction], []) if i.get("id") != tariff_id]
+    document[SECTIONS[direction]] = [i for i in document.get(SECTIONS[direction], []) if _entry_id(i) != tariff_id]
     write_json_atomic(path, document)
 
 
 def user_tariff_ids(path: Path) -> dict[str, set[str]]:
     document = read_document(path)
-    return {d: {item.get("id", "") for item in document.get(SECTIONS[d], [])} for d in (IMPORT, EXPORT)}
+    return {d: {_entry_id(item) for item in document.get(SECTIONS[d], [])} for d in (IMPORT, EXPORT)}
 
 
 def copy_as_template(
@@ -108,6 +113,8 @@ def _direction_of(raw: Mapping[str, Any], hint: str) -> str:
 
 def _item(raw: Mapping[str, Any], direction: str, taken: Mapping[str, set[str]]) -> ImportItem:
     data = dict(raw)
+    if isinstance(data.get("id"), str):
+        data["id"] = data["id"].strip()
     renamed = None
     tariff_id = str(data.get("id", ""))
     if tariff_id and not tariff_id.startswith(USER_PREFIX):
