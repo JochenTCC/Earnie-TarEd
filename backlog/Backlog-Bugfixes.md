@@ -32,10 +32,11 @@ Fix is implemented and committed, acceptance (real tariff check, Home Assistant 
   - **Acceptance:** on Earnie's *Tarife* page a new monthly feed-in tariff with 0.0 has no save button and names the month. Needs Earnie's pin raise to `v0.1.21`.
 - [ ] **A tariff ID with a space at its end gets past the import's collision check** *(found 2026-12-26 in a review; fixed 2026-12-29, not released; older than `v0.1.21`)* — importing such an ID next to the same one without the space wrote a second entry, and the whole file then failed to load with `ID_COLLISION`. Both now count as the same tariff.
   - **Acceptance:** import a saved tariff again as JSON with a space behind its ID: the import asks before it replaces, and the tariff is there once.
+- [ ] **A package import whose grid area does not fit the house ends the publisher** *(found 2026-12-26 in a review; fixed 2026-12-29, not released; older than `v0.1.21`)* — the publisher stopped, or went on with the old prices when the area was missing from the package. Now the purchase tariffs go offline with the reason in the log, feed-in tariffs go on.
+  - **Acceptance:** after an import with an area that does not fit, the sensors of the purchase tariffs show `offline`, the publisher goes on, and the log names the area.
 
 ## New Bugs (do not remove - even if empty)
 
-- [ ] **A package import whose grid area does not fit the house ends the publisher** *(found 2026-12-26 in a review, by reading, not reproduced; older than `v0.1.21`; not fixed)* — the publisher stops instead of taking the tariffs offline.
 - [ ] **Overview shows CHF tariffs under a EUR heading** *(found 2026-12-23 in a code review; not fixed)* — with an Austrian and a Swiss tariff selected, the column "Grundgebühr EUR/Monat" lists francs, and the comparison chart draws Rappen and EUR cents on one axis.
 
 ## Minor improvements (do not remove - even if empty)

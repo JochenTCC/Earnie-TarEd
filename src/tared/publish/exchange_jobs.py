@@ -319,11 +319,11 @@ class CatalogExchange:
             return
         tariffs, grid_fees = apply_package_import(plan, {})
         write_catalog_pair(self.catalog, tariffs, grid_path, grid_fees)
+        result.imported = True
         self.refs = dict(self._refs())
         self.checks = self._catalog_checks()
         state.package_held = None
         result.notes.extend(package.warnings)
-        result.imported = True
         log.info("Imported catalog package %s.", manifest.package_id)
 
     @staticmethod

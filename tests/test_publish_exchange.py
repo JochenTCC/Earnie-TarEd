@@ -95,13 +95,14 @@ def at_once(refs, secret, start):
     return [UsageReport(start, ref.id, ref.version, "unused") for ref in refs]
 
 
-def setup(tmp_path, signing, server, *, settings=ALL_ON, catalog_doc=None, published=("at_x_fix",), planner=at_once):
-    save_house(tmp_path / "house.json", HouseSettings(timezone="Europe/Vienna", land="AT"))
+def setup(tmp_path, signing, server, *, settings=ALL_ON, catalog_doc=None, published=("at_x_fix",), planner=at_once,
+          house=None):  # fmt: skip
+    save_house(tmp_path / "house.json", house or HouseSettings(timezone="Europe/Vienna", land="AT"))
     catalog = tmp_path / "tariffs.json"
     catalog.write_text(json.dumps(catalog_doc or tariffs_doc(BASE, package={"package_id": "2026-11-a",
                        "issued_at": "2026-11-01T00:00:00+00:00", "valid_until": "2027-01-31"})), encoding="utf-8")  # fmt: skip
     (tmp_path / "grid_fees.json").write_text(json.dumps(grid_doc()), encoding="utf-8")
-    document = {"mqtt": MQTT, "tariffs": [{"id": item} for item in published], "exchange": settings}
+    document = {"mqtt": MQTT, "tariffs": [item if isinstance(item, dict) else {"id": item} for item in published], "exchange": settings}
     (tmp_path / "publish.json").write_text(json.dumps(document), encoding="utf-8")
     link = FakeLink()
 

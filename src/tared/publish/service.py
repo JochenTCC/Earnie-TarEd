@@ -46,7 +46,7 @@ from tared.series import (
     tariff_price_series,
 )
 from tared.store import TariffSet, load_tariffs
-from tared.tariff import CHF, IMPORT, Tariff, version_at
+from tared.tariff import CHF, EXPORT, IMPORT, Tariff, version_at
 
 log = logging.getLogger(__name__)
 
@@ -92,11 +92,23 @@ class Publisher:
         self.tz = ZoneInfo(house.timezone)
         self.ctx = house.context()
         self.rate_notes: list[TaredWarning] = []
-        self._take(tariffs)
+        self.blocked: dict[str, TaredError] = {}  # by direction
+        self.grid_fee = house.grid_fee(grids())
+        self.items = self._pick(tariffs)
 
-    def _take(self, tariffs: TariffSet) -> None:
-        self.grid_fee = self.house.grid_fee(self._grids())
-        self.items: list[tuple[TariffRef, Tariff]] = [(ref, tariffs.get(ref.direction, ref.id)) for ref in self.config.tariffs]
+    def _pick(self, tariffs: TariffSet) -> list[tuple[TariffRef, Tariff]]:
+        return [(ref, tariffs.get(ref.direction, ref.id)) for ref in self.config.tariffs]
+
+    def _load_again(self, reload: Callable[[], TariffSet]) -> None:
+        self.blocked = {}
+        try:
+            self.grid_fee = self.house.grid_fee(self._grids())
+        except TaredError as err:
+            self.blocked[IMPORT] = err
+        try:
+            self.items = self._pick(reload())
+        except TaredError as err:
+            self.blocked = {IMPORT: err, EXPORT: err}
 
     # -- topics
 
@@ -122,6 +134,8 @@ class Publisher:
         self.rate_notes = []
         for ref, tariff in self.items:
             try:
+                if ref.direction in self.blocked:
+                    raise self.blocked[ref.direction]
                 self._publish_tariff(ref, tariff, local, data, report)
             except TaredError as err:
                 log.warning("Tariff %s is offline: %s", ref.id, err)
@@ -135,8 +149,8 @@ class Publisher:
             return
         tick = self.exchange.tick(now, now.astimezone(self.tz).date())
         report.notes.extend(tick.notes)
-        if tick.imported and self.reload is not None:
-            self._take(self.reload())
+        if self.reload is not None and (tick.imported or self.blocked):
+            self._load_again(self.reload)
 
     def _market_data(self, local: datetime, report: CycleReport) -> MarketData | None:
         if not any(tariff.any_version_uses_market_price for _, tariff in self.items):
