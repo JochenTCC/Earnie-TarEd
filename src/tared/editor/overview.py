@@ -12,7 +12,7 @@ from typing import Any
 from tared.editor.catalog import CatalogEntry, applies_to_region, type_key
 from tared.editor.userstore import SECTIONS, copy_as_template
 from tared.exchange import Template
-from tared.tariff import EXPORT, IMPORT, DbRef, Tariff, parse_tariff
+from tared.tariff import CHF, EUR, EXPORT, IMPORT, DbRef, Tariff, parse_tariff
 from tared.trust import trust_level
 
 
@@ -36,8 +36,8 @@ class Unit(StrEnum):
 
     TEXT = "text"  # plain text
     CODE = "code"  # a code the UI translates
-    CENT = "cent"  # [ct/kWh] on the chosen basis
-    EUR_MONTH = "eur_month"  # [EUR per month] on the chosen basis
+    CENT = "cent"  # [ct/kWh], CHF: [Rappen/kWh], on the chosen basis
+    FEE_MONTH = "fee_month"  # [EUR per month] or [CHF per month] on the chosen basis
     PERCENT = "percent"
     COUNT = "count"
     DATE = "date"
@@ -70,7 +70,8 @@ _DIRECTION_COLUMNS = {
     ),
 }
 _TAIL = (
-    Column("monthly_fee", Unit.EUR_MONTH, True),
+    Column("monthly_fee", Unit.FEE_MONTH, True),
+    Column("currency", Unit.TEXT, False),
     Column("land", Unit.TEXT, False),
     Column("regions", Unit.TEXT, False),
     Column("time_rules", Unit.COUNT, False),
@@ -182,6 +183,12 @@ def lands_of(rows: Iterable[OverviewRow]) -> list[str]:
     return sorted({row.tariff.land for row in rows if row.tariff.land})
 
 
+def currencies_of(rows: Iterable[OverviewRow]) -> list[str]:
+    """Price currencies present, EUR first."""
+    present = {row.tariff.price_currency for row in rows}
+    return [currency for currency in (EUR, CHF) if currency in present]
+
+
 def kinds_of(rows: Iterable[OverviewRow]) -> list[str]:
     """Price kinds present, in the order of the editor's price kinds."""
     present = {row.kind for row in rows}
@@ -239,6 +246,7 @@ def row_values(row: OverviewRow, basis: Basis, today: date) -> RowValues:
         "origin": str(row.origin),
         "kind": row.kind,
         "monthly_fee": on_basis(sum(tariff.fees.values()), tariff, basis) if tariff.fees else None,
+        "currency": tariff.price_currency,
         "land": tariff.land,
         "regions": ", ".join(tariff.regions) or None,
         "time_rules": len(tariff.rules),

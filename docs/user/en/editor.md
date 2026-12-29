@@ -10,9 +10,10 @@ The page has two views, switched at the top: **Overview** and **Edit**. Next to 
 
 The overview has a tab for **Purchase** and one for **Feed-in**. Each lists every tariff at hand: your own tariffs (origin **Own**), the tariffs of the catalog file (**Catalog**; of a tariff with several validity versions only the one valid today) and, once loaded, templates of the tariff database (**Template**). The tab title counts them.
 
-The parameters are columns: supplier, origin, price kind (fixed price, market price with its settlement interval, monthly prices), base price or remuneration, markups or deductions on the market price, monthly fee and check state. **Show all columns** adds country, regions, number of time rules, lowest and highest price, requirements, validity and last check. Click a column header to sort.
+The parameters are columns: supplier, origin, price kind (fixed price, market price with its settlement interval, monthly prices), base price or remuneration, markups or deductions on the market price, monthly fee and check state. **Show all columns** adds currency, country, regions, number of time rules, lowest and highest price, requirements, validity and last check. Click a column header to sort.
 
 - **Prices** above the tabs puts every price column on one basis: **gross** (default) or **net**. Tariffs store their prices with or without VAT; the table converts them with each tariff's VAT rate. This converts parameters, it is not a cost calculation.
+- Every price is in the tariff's own currency, francs and Rappen for a Swiss tariff; nothing is converted. As soon as a tariff in Swiss francs is listed, the column **Currency** appears.
 - A market-price tariff has no fixed base price; its cell stays empty and the price kind says it is a market price.
 - A monthly table shows the rate of the current month; the month is in the column header. If a tariff has no rate for this month, the cell stays empty and a line below the table names the tariff. No other month is shown in its place.
 
@@ -36,7 +37,7 @@ An action that does not fit the selection is greyed out; hover over it to see wh
 The comparison appears below the table whenever one to five tariffs are selected and follows the selection. With one tariff it shows that tariff's parameters and its price curve.
 
 - **Parameters:** the selected tariffs as columns, the parameters as rows, on the same gross or net basis as the table. A row marked **≠** differs between the tariffs; **Differences only** hides the others.
-- **Price curve of one day:** one curve per tariff in one chart, for the chosen **month** and **day type** (weekday, Saturday, Sunday, holiday). It is computed like the preview of the form: with the house's country, region and grid fee, and market-price tariffs on an example market curve (a note says so; it is not a forecast). If a tariff has no curve for the chosen day, a message says why: the house has no federal state / canton for the holiday calendar, the month has no holiday, or the tariff has no price that day (for example no monthly rate).
+- **Price curve of one day:** one curve per tariff in one chart (tariffs in euro and in Swiss francs in one chart each), for the chosen **month** and **day type** (weekday, Saturday, Sunday, holiday). It is computed like the preview of the form: with the house's country, region and grid fee, and market-price tariffs on an example market curve (a note says so; it is not a forecast). If a tariff has no curve for the chosen day, a message says why: the house has no federal state / canton for the holiday calendar, the month has no holiday, or the tariff has no price that day (for example no monthly rate).
 - At most five tariffs are compared. With more selected (for example to copy or delete them), nothing is drawn and a note says so; Earnie-TarEd never picks five for you.
 
 The comparison shows prices, not costs. A comparison of yearly costs from your meter data is planned separately.

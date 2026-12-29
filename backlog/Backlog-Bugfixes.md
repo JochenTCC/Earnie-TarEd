@@ -34,10 +34,11 @@ Fix is implemented and committed, acceptance (real tariff check, Home Assistant 
   - **Acceptance:** import a saved tariff again as JSON with a space behind its ID: the import asks before it replaces, and the tariff is there once.
 - [ ] **A package import whose grid area does not fit the house ends the publisher** *(found 2026-12-26 in a review; fixed 2026-12-29, not released; older than `v0.1.21`)* — the publisher stopped, or went on with the old prices when the area was missing from the package. Now the purchase tariffs go offline with the reason in the log, feed-in tariffs go on.
   - **Acceptance:** after an import with an area that does not fit, the sensors of the purchase tariffs show `offline`, the publisher goes on, and the log names the area.
+- [ ] **Overview shows CHF tariffs under a EUR heading** *(found 2026-12-23 in a code review; fixed 2026-12-29, not released)* — the column "Grundgebühr EUR/Monat" listed francs, and the comparison chart drew Rappen and EUR cents on one axis. The overview now names the currency, and the comparison has one chart per currency.
+  - **Acceptance:** with an Austrian and a Swiss tariff listed, the column *Währung* appears, the fee heading names no currency, and the comparison draws two charts.
 
 ## New Bugs (do not remove - even if empty)
 
-- [ ] **Overview shows CHF tariffs under a EUR heading** *(found 2026-12-23 in a code review; not fixed)* — with an Austrian and a Swiss tariff selected, the column "Grundgebühr EUR/Monat" lists francs, and the comparison chart draws Rappen and EUR cents on one axis.
 
 ## Minor improvements (do not remove - even if empty)
 - [ ] Does it make sense to have "2. Zeitfenster" enabled for tariffs built on Börsenpreis? Check and remove

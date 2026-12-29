@@ -13,6 +13,7 @@ from tared.editor.overview import (
     Basis,
     Column,
     OverviewRow,
+    Unit,
     columns,
     row_values,
 )
@@ -45,11 +46,13 @@ class ParameterLine:
     differs: bool
 
 
-def _comparable(value: Any) -> Any:
+def _comparable(column: Column, row: OverviewRow, value: Any) -> Any:
     if isinstance(value, list):
         return tuple(value)
     if isinstance(value, float):
-        return round(value, 6)
+        value = round(value, 6)
+    if value is not None and column.unit in (Unit.CENT, Unit.FEE_MONTH):
+        return value, row.tariff.price_currency
     return value
 
 
@@ -62,7 +65,8 @@ def parameter_lines(rows: Sequence[OverviewRow], basis: Basis, today: date) -> l
         if column.id == "label":
             continue
         values = tuple(cell[column.id] for cell in cells)
-        lines.append(ParameterLine(column, values, len({_comparable(value) for value in values}) > 1))
+        distinct = {_comparable(column, row, value) for row, value in zip(rows, values, strict=True)}
+        lines.append(ParameterLine(column, values, len(distinct) > 1))
     return lines
 
 
@@ -70,7 +74,8 @@ def parameter_lines(rows: Sequence[OverviewRow], basis: Basis, today: date) -> l
 class CurvePoint:
     row_key: str
     hour: float
-    cent: float
+    cent: float  # [ct/kWh], CHF: [Rappen/kWh]
+    currency: str
 
 
 @dataclass(frozen=True)
@@ -138,5 +143,5 @@ def day_curves(
             continue
         for point in curve:
             hour = point.start.hour + point.start.minute / 60
-            points.append(CurvePoint(row.key, hour, round(_net(point.cent, row, basis), 4)))
+            points.append(CurvePoint(row.key, hour, round(_net(point.cent, row, basis), 4), row.tariff.price_currency))
     return Curves(day_key, tuple(points), tuple(gaps), tuple(notes))

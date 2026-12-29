@@ -11,7 +11,7 @@ import pandas as pd
 import streamlit as st
 
 from tared.editor.catalog import catalog_package, read_catalog
-from tared.editor.comparison import day_curves, parameter_lines
+from tared.editor.comparison import CurvePoint, day_curves, parameter_lines
 from tared.editor.overview import (
     COMPARE_LIMIT,
     DIRECTIONS,
@@ -26,6 +26,7 @@ from tared.editor.overview import (
     columns,
     copies,
     counts,
+    currencies_of,
     filter_rows,
     kinds_of,
     lands_of,
@@ -49,6 +50,7 @@ from tared.editor.userstore import (
 from tared.errors import TaredError
 from tared.i18n import Translator
 from tared.identity import db_ref_for
+from tared.tariff import CHF, EUR
 from tared.ui import preview, state
 from tared.ui.config import UiConfig
 from tared.ui.number_columns import localized_number_column
@@ -103,14 +105,16 @@ def _filters(t: Translator, direction: str, rows: list[OverviewRow], house_land:
     )  # fmt: skip
 
 
-def _header(t: Translator, column: Column, month: str | None) -> str:
+def _header(t: Translator, column: Column, month: str | None, currencies: Sequence[str]) -> str:
+    if column.unit == Unit.FEE_MONTH:
+        return t.t(f"ui.ov.col.{column.id}", currency=currencies[0]) if len(currencies) == 1 else t.t(f"ui.ov.col.{column.id}_mixed")
     label = t.t(f"ui.ov.col.{column.id}")
     return t.t("ui.ov.col_month", label=label, month=month) if month and column.id in PRICE_COLUMNS else label
 
 
-def _column_config(t: Translator, column: Column, month: str | None):
-    label = _header(t, column, month)
-    if column.unit in (Unit.CENT, Unit.EUR_MONTH, Unit.PERCENT):
+def _column_config(t: Translator, column: Column, month: str | None, currencies: Sequence[str]):
+    label = _header(t, column, month, currencies)
+    if column.unit in (Unit.CENT, Unit.FEE_MONTH, Unit.PERCENT):
         return localized_number_column(label)
     if column.unit == Unit.COUNT:
         return st.column_config.NumberColumn(label, format="%d")
@@ -137,6 +141,7 @@ def _table(t: Translator, direction: str, shown: list[OverviewRow], basis: Basis
            selected: set[str]) -> list[int]:  # fmt: skip
     cols = columns(direction)
     values = [row_values(row, basis, today) for row in shown]
+    currencies = currencies_of(shown)
     month = today.strftime("%Y-%m") if any(row.tariff.type == "monthly_table" for row in shown) else None
     frame = pd.DataFrame(
         [{column.id: _cell(t, column, item.values[column.id]) for column in cols} for item in values],
@@ -146,8 +151,8 @@ def _table(t: Translator, direction: str, shown: list[OverviewRow], basis: Basis
     event = st.dataframe(
         frame,
         hide_index=True,
-        column_order=[column.id for column in cols if all_columns or column.default],
-        column_config={column.id: _column_config(t, column, month) for column in cols},
+        column_order=[column.id for column in cols if all_columns or column.default or (column.id == "currency" and currencies != [EUR])],
+        column_config={column.id: _column_config(t, column, month, currencies) for column in cols},
         placeholder="",
         on_select="rerun",
         selection_mode="multi-row",
@@ -247,14 +252,14 @@ def _parameters(t: Translator, direction: str, chosen: list[OverviewRow], basis:
         name = f"ov.{direction}.cmp.diff"
         only = st.toggle(t.t("ui.ov.cmp_diff_only"), value=state.kept(name, False), key=state.k(name))
         state.keep(name, only)
-    titles = _headers(chosen)
+    titles, currencies = _headers(chosen), currencies_of(chosen)
     lines = [line for line in parameter_lines(chosen, basis, today) if line.differs or not only]
     if not lines:
         st.caption(t.t("ui.ov.cmp_no_diff"))
         return
     frame = pd.DataFrame(
         [
-            {"diff": "≠" if line.differs else "", "parameter": _header(t, line.column, None),
+            {"diff": "≠" if line.differs else "", "parameter": _header(t, line.column, None, currencies),
              **{title: _text(t, line.column, value) for title, value in zip(titles, line.values, strict=True)}}
             for line in lines
         ],
@@ -272,6 +277,24 @@ def _gap_text(t: Translator, label: str, gap, month: int) -> str:
     if gap.reason == "error":
         return t.t("ui.ov.cmp_gap.error", label=label, message=t.error(gap.error))
     return t.t(f"ui.ov.cmp_gap.{gap.reason}", label=label, month=t.t(f"month.{month}"))
+
+
+def _curve_chart(t: Translator, points: Sequence[CurvePoint], currency: str, titles: Mapping[str, str], basis: Basis) -> None:
+    frame = pd.DataFrame([{"hour": p.hour, "cent": p.cent, "tariff": titles[p.row_key]} for p in points])
+    shown = list(dict.fromkeys(frame["tariff"]))
+    unit = "ui.ov.cmp_chart_y_chf" if currency == CHF else "ui.ov.cmp_chart_y"
+    chart = (
+        alt.Chart(frame)
+        .mark_line(interpolate="step-after")
+        .encode(
+            x=alt.X("hour:Q", title=t.t("ui.chart_x"), scale=alt.Scale(domain=[0, 24])),
+            y=alt.Y("cent:Q", title=t.t(unit, basis=t.t(f"ui.ov.basis.{basis}"))),
+            color=alt.Color("tariff:N", title=None, legend=alt.Legend(values=shown),
+                            scale=alt.Scale(domain=list(titles.values()), scheme="tableau10")),
+            tooltip=["tariff", "hour", "cent"],
+        )
+    )  # fmt: skip
+    st.altair_chart(chart, width="stretch")
 
 
 def _chart(t: Translator, config: UiConfig, direction: str, chosen: list[OverviewRow], basis: Basis, today: date) -> None:
@@ -299,20 +322,13 @@ def _chart(t: Translator, config: UiConfig, direction: str, chosen: list[Overvie
         st.warning(_gap_text(t, titles[gap.row_key], gap, month))
     for row_key, note in curves.notes:
         st.warning(f"{titles[row_key]}: {t.warning(note)}")
-    if not curves.points:
-        return
-    frame = pd.DataFrame([{"hour": p.hour, "cent": p.cent, "tariff": titles[p.row_key]} for p in curves.points])
-    chart = (
-        alt.Chart(frame)
-        .mark_line(interpolate="step-after")
-        .encode(
-            x=alt.X("hour:Q", title=t.t("ui.chart_x"), scale=alt.Scale(domain=[0, 24])),
-            y=alt.Y("cent:Q", title=t.t("ui.ov.cmp_chart_y", basis=t.t(f"ui.ov.basis.{basis}"))),
-            color=alt.Color("tariff:N", title=None, sort=list(titles.values()), scale=alt.Scale(scheme="tableau10")),
-            tooltip=["tariff", "hour", "cent"],
-        )
-    )
-    st.altair_chart(chart, width="stretch")
+    currencies = currencies_of(chosen)
+    if len(currencies) > 1:
+        st.caption(t.t("ui.ov.cmp_currencies"))
+    for currency in currencies:
+        points = [point for point in curves.points if point.currency == currency]
+        if points:
+            _curve_chart(t, points, currency, titles, basis)
 
 
 def _comparison(t: Translator, config: UiConfig, direction: str, chosen: list[OverviewRow], basis: Basis, today: date) -> None:
