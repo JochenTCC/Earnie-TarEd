@@ -112,7 +112,7 @@ def setup(tmp_path, signing, server, *, settings=ALL_ON, catalog_doc=None, publi
         config = parse_publish_config(document)
         client = ExchangeClient(ExchangeConfig("https://db.test"), server, env={})
         return CatalogExchange(client, exchange_settings, tmp_path, catalog, config.tariffs,
-                               lambda: used_ref_map(tmp_path, catalog, config.tariffs),
+                               lambda: used_ref_map(tmp_path, catalog, config.tariffs, skip_unknown_area=True),
                                trusted_keys=signing[1], planner=planner)  # fmt: skip
 
     publisher = build_publisher(tmp_path, catalog=catalog, link_factory=lambda _: link, get=FakeWeb(), env={}, exchange_factory=factory)

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import time
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
@@ -30,6 +31,8 @@ from tared.store import USER_PREFIX
 from tared.tariff import DbRef
 from tared.trust import trust_level
 
+log = logging.getLogger(__name__)
+
 
 def _client() -> ExchangeClient:
     config = exchange_config_from_env()
@@ -44,8 +47,10 @@ def used_refs(data_dir: Path, catalog: Path | None, config_path: Path | None) ->
     return list(used_ref_map(data_dir, catalog, refs).values())
 
 
-def used_ref_map(data_dir: Path, catalog: Path | None, refs: Sequence[TariffRef]) -> dict[TariffRef, DbRef]:
-    """Database version per tariff ref, plus the house grid area; unknown tariff: ``TARIFF_NOT_FOUND``."""
+def used_ref_map(
+    data_dir: Path, catalog: Path | None, refs: Sequence[TariffRef], *, skip_unknown_area: bool = False
+) -> dict[TariffRef, DbRef]:
+    """Database version per tariff ref, plus the house grid area; an unknown tariff or area raises."""
     user = read_document(data_dir / "user_tariffs.json")
     raws: dict[tuple[str, str], Any] = {(d, raw.get("id")): raw for d, section in SECTIONS.items() for raw in user.get(section, [])}
     from_package = False
@@ -61,7 +66,13 @@ def used_ref_map(data_dir: Path, catalog: Path | None, refs: Sequence[TariffRef]
         found = used_ref(raw, ref.direction, from_package)
         if found is not None:
             result[ref] = found
-    grid = house_grid_ref(data_dir, catalog, from_package)
+    try:
+        grid = house_grid_ref(data_dir, catalog, from_package)
+    except TaredError as err:
+        if not skip_unknown_area or err.code != ErrorCode.GRID_AREA_UNKNOWN:
+            raise
+        log.warning("No database version for the grid area: %s", err)
+        grid = None
     if grid is not None:
         result[grid[0]] = grid[1]
     return result

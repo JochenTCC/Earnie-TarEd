@@ -147,15 +147,20 @@ class CatalogExchange:
         self._refs = refs
         self.refs: dict[TariffRef, DbRef] = dict(refs())
         self._refs_month: tuple[int, int] | None = None
+        self._refs_open = False
         self.checks: dict[tuple[str, str], CatalogCheck] = self._catalog_checks()
 
     # -- one tick
 
+    def _read_refs(self) -> None:
+        self.refs, self.checks = dict(self._refs()), self._catalog_checks()
+        self._refs_open = False
+
     def _refresh_refs(self, day: date, result: TickResult) -> None:
         month = (day.year, day.month)
-        if self._refs_month not in (None, month):
+        if self._refs_open or self._refs_month not in (None, month):
             try:
-                self.refs = dict(self._refs())
+                self._read_refs()
             except TaredError as err:
                 log.warning("The database versions in use cannot be read again: %s", err)
                 result.notes.append(_job_failed(JOB_REPORT, err))
@@ -172,7 +177,7 @@ class CatalogExchange:
             (self.settings.report_use, JOB_REPORT, self._reports),
         )
         for enabled, name, job in jobs:
-            if not enabled:
+            if not enabled or (self._refs_open and name != JOB_PACKAGE):
                 continue
             try:
                 job(now, result)
@@ -320,8 +325,8 @@ class CatalogExchange:
         tariffs, grid_fees = apply_package_import(plan, {})
         write_catalog_pair(self.catalog, tariffs, grid_path, grid_fees)
         result.imported = True
-        self.refs = dict(self._refs())
-        self.checks = self._catalog_checks()
+        self.refs, self.checks, self._refs_open = {}, {}, True
+        self._read_refs()
         state.package_held = None
         result.notes.extend(package.warnings)
         log.info("Imported catalog package %s.", manifest.package_id)

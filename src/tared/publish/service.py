@@ -326,4 +326,4 @@ def _exchange_from_env(settings: ExchangeSettings, data_dir: Path, catalog: Path
     log.info("Catalog exchange with %s: report use %s, status %s, packages %s.", exchange_config.base_url,
              settings.report_use, settings.status, settings.packages)  # fmt: skip
     return CatalogExchange(ExchangeClient(exchange_config, env=env), settings, data_dir, catalog, config.tariffs,
-                           lambda: used_ref_map(data_dir, catalog, config.tariffs))  # fmt: skip
+                           lambda: used_ref_map(data_dir, catalog, config.tariffs, skip_unknown_area=True))  # fmt: skip
