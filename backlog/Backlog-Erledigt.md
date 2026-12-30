@@ -1,6 +1,6 @@
 # Completed Items
 
-Archive of completed work in short form. Open todos → [Backlog.md](Backlog.md) · Bugfixes → [Backlog-Bugfixes.md](Backlog-Bugfixes.md).
+Archive of completed work in short form. Open todos → [Sprint.md](Sprint.md) · Bugfixes → [Backlog-Bugfixes.md](Backlog-Bugfixes.md).
 
 ### DatedGrid P1 — validity versions of a grid area (2026-12-26)
 

@@ -2,7 +2,7 @@
 
 Completed items → [Backlog-Erledigt.md](Backlog-Erledigt.md) (sections `### Bugfix …` / `### Document Review …`)
 
-Feature roadmap → [Backlog.md](Backlog.md)
+Work of the running sprint → [Sprint.md](Sprint.md)
 
 ## Classification
 

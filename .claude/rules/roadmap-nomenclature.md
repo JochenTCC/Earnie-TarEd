@@ -4,7 +4,9 @@ description: Roadmap, backlog numbering, epics/phases and commit syntax
 
 # Roadmap and versioning nomenclature
 
-## 1. Backlog versioning (`backlog/Backlog.md`)
+## 1. Sprints and version chapters
+
+* **Increment and sprint:** eight weeks with four sprints (`2027/1 S1` … `S4`), the same calendar as Earnie. `backlog/Sprint.md` holds the running sprint, the private future backlog the rest (`backlog.md` §1). The package versions stay SemVer.
 
 * **Cycle logic:** Development steps proceed alphabetically up to the release `.0` (e.g. `0.1.a` → `0.1.b` → quality gate `0.1.r` → release `0.1.0` → next minor `0.2.0`).
 * **Placeholders:** Future minors that are not yet numbered are `N.+1` (e.g. `0.+1`).

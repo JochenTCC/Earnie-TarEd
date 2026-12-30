@@ -15,7 +15,7 @@ Commit and push approval is implied by the end-session request. Still: never com
 
 ```
 Session conclusion:
-- [ ] 1. Backlog sync (Backlog.md / Backlog-Bugfixes.md / Backlog-Erledigt.md) per backlog.md
+- [ ] 1. Backlog sync (Sprint.md / Backlog-Bugfixes.md / Backlog-Erledigt.md) per backlog.md
 - [ ] 2. Bugfix in this session? → new regression test committed with it, or exception noted in the backlog (bugfix-regression-test, hard rule)
 - [ ] 3. Anonymize user names in Backlog-Bugfixes.md / Backlog-Erledigt.md (backlog-anonymize-users.md)
 - [ ] 4. Tests green: .venv\Scripts\python.exe -m pytest -q with PYTHONPATH=src (UTF-8 env)

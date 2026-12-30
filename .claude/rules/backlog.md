@@ -10,7 +10,10 @@ Ported from the Earnie repo and reduced to what Earnie-TarEd needs. Backlog file
 
 ## 1. File structure and responsibilities
 
-* **`backlog/Backlog.md`:** Open features (sorted by version). Repeated `### Version …` headings are intentional — move blocks, do not merge them.
+* **`backlog/Sprint.md`:** Work of the **running sprint** only (two weeks; heading `## Sprint <year>/<increment> S<n> (<from> to <to>)`).
+* **Future backlog (private, outside this repo):** everything open that is not in the running sprint, plus research items: `../Earnie-Projekt/Entwicklungsplan/Backlog-Zukunft-TarEd.md`, sorted by increment, same format and IDs. Model since 2026-12-30.
+* **`ROADMAP.md`** (repo root): goals of the running increment and the themes after it; no exact dates, no IDs, no business details.
+* **Sprint planning** (one commit per repo): the items of the sprint move from the private file into `backlog/Sprint.md` (short) and the internal `Sprint.md` (full text, §8), IDs unchanged, without references to private content. Unfinished items stay in `Sprint.md` for the next sprint; new items outside the sprint go to the private file. Tracker rows switch the repo part of `backlog` (skill `tracker-sync`).
 * **`backlog/Backlog-Bugfixes.md`:** Open bugs, deviations, regressions. Contains the dedicated chapters `## Bugfix Verifications Pending` and `## Document Review Findings`.
 * **`backlog/Backlog-Erledigt.md`:** Archive of completed features, bugfixes, and document-review findings, in short form (§8).
 
@@ -21,7 +24,7 @@ Ported from the Earnie repo and reduced to what Earnie-TarEd needs. Backlog file
 * **Archive format (`backlog/Backlog-Erledigt.md`):**
   * Structure: `### <Topic, Bugfix or Document Review …> (YYYY-MM-DD)`, newest on top, date according to Europe/Vienna.
   * Checkboxes: entries are `- [x] …`.
-* **References:** Operational reference tables belong in user docs, not in `backlog/Backlog.md`.
+* **References:** Operational reference tables belong in user docs, not in `backlog/Sprint.md`.
 
 ## 3. Bugfix 3-step workflow
 

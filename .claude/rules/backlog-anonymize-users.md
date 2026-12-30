@@ -14,7 +14,7 @@ Before staging or committing `backlog/Backlog-Bugfixes.md` or `backlog/Backlog-E
 |-------|------|
 | Person/customer names in paths or prose, GitHub user names of reporters, meter numbers, addresses, postal codes | GitHub orgs/repos (`JochenTCC`), product and supplier names, technical IDs, `UserA`-style aliases already in use |
 
-`backlog/Backlog.md` is out of scope unless the user asks.
+`backlog/Sprint.md` is out of scope unless the user asks.
 
 ## Stable aliases (required)
 

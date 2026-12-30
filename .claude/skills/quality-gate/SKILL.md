@@ -92,7 +92,7 @@ CI scans `main` and pull requests (`.github/workflows/sonarcloud.yml`). **Do not
 
 ## 7. Backlog — no version bump
 
-Tick the open `X.Y.r` items in `backlog/Backlog.md` with measured numbers (pytest count, coverage, vulture hits, removals vs deferred, split files, Sonar status and new-issue counts). **Never** change the package version in this skill.
+Tick the open `X.Y.r` items in `backlog/Sprint.md` with measured numbers (pytest count, coverage, vulture hits, removals vs deferred, split files, Sonar status and new-issue counts). **Never** change the package version in this skill.
 
 ## Do not
 
